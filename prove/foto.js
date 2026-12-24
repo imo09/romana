@@ -1,5 +1,5 @@
 // uso: node foto.js <file.html> <out.png> [larghezza] [altezza] [scuro] [fullPage]
-const { chromium } = require('/opt/npm-tools/node_modules/playwright');
+const { chromium } = require('playwright');
 (async () => {
   const [file, out, w = 960, h = 900, scuro = '', full = '1'] = process.argv.slice(2);
   const b = await chromium.launch({ channel: 'chrome' });

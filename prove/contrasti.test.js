@@ -1,5 +1,5 @@
 // verifica dei contrasti a schermo: ogni testo visibile contro il suo fondo reale, in chiaro e in scuro
-const { chromium } = require('/opt/npm-tools/node_modules/playwright');
+const { chromium } = require('playwright');
 const FILE = 'file://' + process.argv[2], SOLO = process.argv[3];
 const misura = () => {
   const rgb = (s) => { const m = s.match(/[\d.]+/g).map(Number); return { r: m[0], g: m[1], b: m[2], a: m[3] === undefined ? 1 : m[3] }; };

@@ -1,0 +1,734 @@
+// romana - motore: calcoli puri, nessun accesso al DOM
+const P = (() => {
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const CASSA = 'cassa', VD = 3; // id fisso della Cassa: due telefoni che la accendono ne ottengono una sola. VD: versione dei dati che questa app conosce
+
+  // ---------- importi (sempre in centesimi interi) ----------
+  function parseImporto(s) {
+    if (s == null) return NaN;
+    s = String(s).trim().replace(/\s|€/g, '');
+    if (!s) return NaN;
+    if (/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(s)) s = s.replace(/\./g, '').replace(',', '.');
+    else s = s.replace(',', '.');
+    if (!/^\d+(\.\d{0,2})?$/.test(s)) return NaN;
+    return Math.round(parseFloat(s) * 100);
+  }
+  function fmt(c) {
+    const neg = c < 0; c = Math.abs(Math.round(c));
+    const int = Math.floor(c / 100).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return (neg ? '-' : '') + int + ',' + String(c % 100).padStart(2, '0');
+  }
+  const fmtV = (c, v) => fmt(c) + ' ' + (v || '€');
+
+  // ---------- persone e movimenti attivi ----------
+  const persone = (c) => c.persone.filter(p => !p.del && p.id !== CASSA); // la Cassa non è fra le persone
+  const haCassa = (c) => c.persone.some(p => p.id === CASSA && !p.del);
+  const movimenti = (c) => c.mov.filter(m => !m.del);
+  const perData = (a, b) => (a.data || '').localeCompare(b.data || '') || (a.c || 0) - (b.c || 0);
+  const nomeDi = (c, id) => (c.persone.find(p => p.id === id) || { nome: '?' }).nome;
+  const usata = (c, pid) => movimenti(c).some(m => m.da === pid || (m.per || []).includes(pid) || (m.quote && m.quote[pid]));
+
+  function hash(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; }
+
+  // parte di ciascuno in un movimento. Quote: resti più alti; a pari resto decide l'id del movimento,
+  // così il risultato è lo stesso su ogni dispositivo. Uguale = tutte le quote a 1
+  function quoteDi(m) {
+    const out = {};
+    if (m.div === 'importi' && m.quote) {
+      for (const k in m.quote) if (m.quote[k]) out[k] = m.quote[k];
+      return out;
+    }
+    const per = m.per || [], n = per.length; if (!n) return out;
+    const peso = per.map(k => (m.div === 'quote' && m.pesi && m.pesi[k]) || 1);
+    const tot = peso.reduce((a, b) => a + b, 0), off = hash(m.id || '') % n;
+    let resto = m.imp;
+    const r = per.map((k, i) => {
+      const x = m.imp * peso[i], base = Math.floor(x / tot);
+      out[k] = base; resto -= base;
+      return { k, f: x - base * tot, o: (i - off + n) % n };
+    }).sort((a, b) => b.f - a.f || a.o - b.o);
+    for (let i = 0; i < resto; i++) out[r[i].k]++;
+    return out;
+  }
+
+  function saldi(c) {
+    const r = {};
+    const riga = (id, nome) => r[id] = { id, nome, pagato: 0, quota: 0, versato: 0, ricevuto: 0, saldo: 0 };
+    persone(c).forEach(p => riga(p.id, p.nome)); if (haCassa(c)) riga(CASSA, 'Cassa');
+    const g = (id) => r[id] || riga(id, nomeDi(c, id));
+    for (const m of movimenti(c)) {
+      const q = quoteDi(m);
+      if (m.tipo === 'versa') {
+        g(m.da).versato += m.imp;
+        for (const k in q) g(k).ricevuto += q[k];
+      } else {
+        g(m.da).pagato += m.imp;
+        for (const k in q) g(k).quota += q[k];
+      }
+    }
+    for (const k in r) { const x = r[k]; x.saldo = x.pagato + x.versato - x.quota - x.ricevuto; }
+    return Object.values(r);
+  }
+
+  const totaleSpese = (c) => movimenti(c).filter(m => m.tipo !== 'versa').reduce((a, m) => a + m.imp, 0);
+
+  // ---------- Cassa: un partecipante speciale, nessuna formula nuova ----------
+  // in cassa = ricevuto meno pagato e reso; per ognuno: versato in cassa (al netto di quanto gli è stato reso),
+  // la sua parte delle spese e il resto che gli spetta, cioè il suo saldo
+  function cassa(c) {
+    if (!haCassa(c)) return null;
+    const sal = saldi(c), k = sal.find(s => s.id === CASSA), dato = {}, n = persone(c).length || 1, passo = c.arr || 1;
+    for (const m of movimenti(c)) if (m.tipo === 'versa') {
+      const q = quoteDi(m);
+      if (m.da === CASSA) for (const id in q) dato[id] = (dato[id] || 0) - q[id];
+      else if (q[CASSA]) dato[m.da] = (dato[m.da] || 0) + q[CASSA];
+    }
+    const dentro = k.ricevuto - k.pagato - k.versato;
+    return { dentro, versato: k.ricevuto, speso: k.pagato, reso: k.versato, rosso: dentro < 0,
+      ricarica: dentro < 0 ? Math.ceil(-dentro / n / passo) * passo : 0,
+      tiene: persone(c).some(p => p.id === c.tiene) ? c.tiene : null,
+      righe: sal.filter(s => s.id !== CASSA).map(s => ({ id: s.id, nome: s.nome, versato: dato[s.id] || 0, parte: s.quota, resto: s.saldo })) };
+  }
+
+  // gruppi più piccoli possibile che al loro interno vanno a zero: più gruppi, meno pagamenti.
+  // Con n persone il minimo è n meno il numero di gruppi; si provano tutte le combinazioni, fino a 12 persone con un saldo
+  const perId = (a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  function gruppiPari(L) {
+    const n = L.length;
+    if (n < 4 || n > 12) return [L];
+    const N = 1 << n, som = new Float64Array(N), dp = new Uint8Array(N);
+    for (let m = 1; m < N; m++) som[m] = som[m & (m - 1)] + L[31 - Math.clz32(m & -m)].v;
+    if (som[N - 1] !== 0) return [L];
+    const meglio = (m) => { let bi = -1, best = -1; for (let i = 0; i < n; i++) if (m >> i & 1) { const x = dp[m ^ (1 << i)]; if (x > best) { best = x; bi = i; } } return [bi, best]; };
+    for (let m = 1; m < N; m++) dp[m] = meglio(m)[1] + (som[m] === 0 ? 1 : 0);
+    const out = []; let m = N - 1, ult = m;
+    while (m) { m ^= 1 << meglio(m)[0]; if (som[m] === 0) { out.push(L.filter((_, i) => (ult ^ m) >> i & 1)); ult = m; } }
+    return out;
+  }
+
+  // pagamenti per andare in pari: dentro ogni gruppo chi deve di più paga chi riceve di più.
+  // A parità decide l'id, così il piano è lo stesso su ogni dispositivo
+  function pareggio(sal, passo) {
+    passo = passo || 1;
+    const out = [], ord = (a, b) => b.v - a.v || perId(a, b);
+    for (const g of gruppiPari(sal.filter(s => s.saldo).map(s => ({ id: s.id, v: s.saldo })).sort(perId))) {
+      const cr = g.filter(x => x.v > 0).map(x => ({ ...x })), de = g.filter(x => x.v < 0).map(x => ({ id: x.id, v: -x.v }));
+      while (cr.length && de.length) {
+        cr.sort(ord); de.sort(ord);
+        const a = cr[0], d = de[0], x = Math.min(a.v, d.v);
+        out.push({ da: d.id, a: a.id, imp: x });
+        a.v -= x; d.v -= x;
+        if (!a.v) cr.shift(); if (!d.v) de.shift();
+      }
+    }
+    out.sort((x, y) => y.imp - x.imp || perId({ id: x.da }, { id: y.da }) || perId({ id: x.a }, { id: y.a }));
+    if (passo === 1) return out;
+    return out.map(t => ({ ...t, esatto: t.imp, imp: Math.round(t.imp / passo) * passo })).filter(t => t.esatto * 2 > passo);
+  }
+
+  // pagamenti di pareggio già spuntati in questa chiusura
+  const fatti = (c) => movimenti(c).filter(m => m.pg && (m.c || 0) >= (c.uf.stato || 0)).sort((a, b) => a.c - b.c);
+
+  // pagamenti ancora da fare: il piano resta quello della chiusura, meno le spunte;
+  // se nel frattempo i movimenti sono cambiati, si ricalcola dai saldi attuali
+  function pagamenti(c) {
+    const f = c.stato === 'chiuso' ? fatti(c) : [];
+    const piano = pareggio(saldi({ ...c, mov: c.mov.filter(m => !f.includes(m)) }), c.arr);
+    for (const m of f) {
+      const i = piano.findIndex(t => t.da === m.da && t.a === m.per[0] && t.imp === m.imp);
+      if (i < 0) return pareggio(saldi(c), c.arr);
+      piano.splice(i, 1);
+    }
+    return piano;
+  }
+
+  // l'id dipende solo da chi, a chi, quanto e quando si è chiuso: due spunte uguali diventano una
+  function spunta(c, p, t, data) {
+    const base = ['pg', p.da, p.a, p.imp, c.uf.stato || 0].join('-');
+    let id = base, n = 1, m;
+    while ((m = c.mov.find(x => x.id === id)) && !m.del) id = base + '-' + (++n);
+    if (m) { m.del = false; m.u = t; return m; }
+    m = { id, c: t, u: t, tipo: 'versa', imp: p.imp, da: p.da, per: [p.a], div: 'uguale', quote: null, desc: '', data, pg: true };
+    c.mov.push(m);
+    return m;
+  }
+
+  // movimenti che toccano una persona, con i suoi importi in ciascuno
+  function estratto(c, id) {
+    return movimenti(c).map(m => {
+      const q = quoteDi(m)[id] || 0, suo = m.da === id ? m.imp : 0, v = m.tipo === 'versa';
+      return { m, pagato: v ? 0 : suo, parte: v ? 0 : q, versato: v ? suo : 0, ricevuto: v ? q : 0 };
+    }).filter(r => r.pagato || r.parte || r.versato || r.ricevuto).sort((a, b) => perData(b.m, a.m));
+  }
+
+  // ---------- persone dopo un'unione ----------
+  // Chi è stato tolto ma ha dei movimenti torna attivo. Due persone con lo stesso nome diventano una: resta quella
+  // con l'id minore e i movimenti dell'altra passano a lei. Tutto dipende solo dai dati, non dall'ora del telefono:
+  // ogni dispositivo arriva allo stesso risultato
+  const chiaveNome = (n) => String(n ?? '').trim().toLowerCase();
+  const VIETATI = ['cassa', 'fondo', 'comune', 'cassa comune', 'fondo comune', 'tutti']; // si confonderebbero con la Cassa o con "Tutti"
+  const vietato = (n) => VIETATI.includes(piega(chiaveNome(n)).replace(/\s+/g, ' '));
+  function canonica(c, id) {
+    for (let n = 0; n < 20; n++) { const p = c.persone.find(x => x.id === id); if (!p || !p.in || p.in === id) break; id = p.in; }
+    return id;
+  }
+  const tocca = (m, id) => m.da === id || (m.per || []).includes(id) || !!(m.quote && m.quote[id]);
+  function sposta(m, alias) {
+    const k = (id) => alias.get(id) || id; let mosso = false;
+    if (alias.has(m.da)) { m.da = k(m.da); mosso = true; }
+    if ((m.per || []).some(id => alias.has(id))) { m.per = [...new Set(m.per.map(k))]; mosso = true; }
+    for (const campo of ['quote', 'pesi']) {
+      const o = m[campo]; if (!o || !Object.keys(o).some(id => alias.has(id))) continue;
+      const n = {}; for (const id in o) { const j = k(id); n[j] = campo === 'quote' ? (n[j] || 0) + o[id] : Math.max(n[j] || 0, o[id]); }
+      m[campo] = n; mosso = true;
+    }
+    return mosso;
+  }
+  function sistema(c) {
+    const uniti = [], tornati = [], voci = [];
+    const voce = (id, t, x) => { if (!c.log.some(l => l.id === id) && !voci.some(l => l.id === id)) voci.push({ id, t, a: 'romana', x }); };
+    for (let giro = 0; giro < 4; giro++) {
+      let mosso = false;
+      const alias = new Map();
+      for (const p of c.persone) if (p.in) { const k = canonica(c, p.id); if (k !== p.id) alias.set(p.id, k); }
+      if (alias.size) for (const m of c.mov) if (sposta(m, alias)) { m.u = (m.u || 0) + 1; mosso = true; }
+      if (alias.size) for (const p of c.prop || []) { // anche le proposte seguono la persona rimasta
+        let via = p.mov && p.mov.da ? sposta(p.mov, alias) : false;
+        if (alias.has(p.da)) { p.da = alias.get(p.da); via = true; }
+        if (via) { p.u = (p.u || 0) + 1; mosso = true; }
+      }
+      for (const p of c.persone) if (p.del && !p.in && c.mov.some(m => !m.del && tocca(m, p.id))) {
+        p.del = false; p.u = (p.u || 0) + 1; mosso = true; tornati.push(p.nome);
+        voce('ri-' + p.id + '-' + p.u, p.u, p.id === CASSA ? 'ha riacceso la Cassa: ha dei movimenti' : `ha rimesso ${p.nome} tra le persone: ha dei movimenti`);
+      }
+      const g = new Map();
+      for (const p of c.persone) if (!p.del && p.id !== CASSA) { const k = chiaveNome(p.nome); g.has(k) ? g.get(k).push(p) : g.set(k, [p]); }
+      for (const L of g.values()) if (L.length > 1) {
+        L.sort(perId);
+        const t = Math.max(...L.map(p => p.u || 0)) + 1;
+        for (const p of L.slice(1)) { p.del = true; p.in = L[0].id; p.u = t; voce('un-' + p.id + '-' + t, t, `ha unito due persone con lo stesso nome: ${L[0].nome}`); }
+        uniti.push(L[0].nome); mosso = true;
+      }
+      if (!mosso) break;
+    }
+    if (c.stato === 'chiuso') rifiutaTutte(c); // una proposta arrivata a conto chiuso è già rifiutata, su ogni telefono allo stesso modo
+    if (voci.length) c.log = [...c.log, ...voci].sort((a, b) => a.t - b.t);
+    return { uniti, tornati };
+  }
+
+  // spese già segnate in cui una persona può ancora entrare (non quelle a importi: lì le parti sono scritte a mano)
+  const entrabili = (c, pid) => movimenti(c).filter(m => m.tipo !== 'versa' && m.div !== 'importi' && !(m.per || []).includes(pid)).sort((a, b) => perData(b, a));
+  function entra(c, pid, ids, t) {
+    const prima = [];
+    for (const m of c.mov) if (ids.includes(m.id) && !m.del && m.tipo !== 'versa' && m.div !== 'importi' && !(m.per || []).includes(pid)) {
+      prima.push({ id: m.id, per: [...(m.per || [])], pesi: m.pesi ? { ...m.pesi } : null });
+      m.per = [...(m.per || []), pid]; if (m.div === 'quote') m.pesi = { ...m.pesi, [pid]: 1 }; m.u = t;
+    }
+    return prima;
+  }
+  function esci(c, prima, t) {
+    for (const x of prima) { const m = c.mov.find(y => y.id === x.id); if (!m) continue; m.per = [...x.per]; if (x.pesi) m.pesi = { ...x.pesi }; m.u = t; }
+  }
+
+  // Cassa accesa: una quota iniziale a testa diventa un versamento, e le spese scelte risultano pagate dalla Cassa.
+  // Torna quello che serve per annullare
+  const passabili = (c) => movimenti(c).filter(m => m.tipo !== 'versa' && m.da !== CASSA).sort((a, b) => perData(b, a));
+  function accendi(c, quote, ids, t, data, aut) {
+    const k = c.persone.find(p => p.id === CASSA), prima = { versati: [], spese: [] };
+    if (!k) c.persone.push({ id: CASSA, nome: 'Cassa', u: t }); else if (k.del) { k.del = false; k.u = t; }
+    for (const p of persone(c)) if (quote[p.id] > 0) {
+      const m = { id: uid(), c: t, u: t, tipo: 'versa', imp: quote[p.id], da: p.id, per: [CASSA], div: 'uguale', quote: null, desc: 'Quota iniziale', data };
+      if (aut) m.aut = aut; c.mov.push(m); prima.versati.push(m.id);
+    }
+    for (const m of passabili(c)) if (ids.includes(m.id)) { prima.spese.push([m.id, m.da]); m.da = CASSA; m.u = t; }
+    return prima;
+  }
+  function spegni(c, prima, t) {
+    for (const m of c.mov) {
+      const s = prima.spese.find(x => x[0] === m.id);
+      if (s) { m.da = s[1]; m.u = t; } else if (prima.versati.includes(m.id)) { m.del = true; m.u = t; }
+    }
+    if (!usata(c, CASSA)) { const k = c.persone.find(p => p.id === CASSA); k.del = true; k.u = t; }
+  }
+
+  // ---------- vista dell'elenco: cerca, raggruppa, ordina, filtra ----------
+  const VISTA = { cerca: '', per: 'giorno', ord: 'data', chi: '' };
+  const etichetta = (m) => m.pg ? 'Pareggio' : m.desc || (m.tipo === 'versa' ? 'Versamento' : 'Spesa');
+  function vedi(c, vista) {
+    const v = { ...VISTA, ...vista }, q = piega(v.cerca.trim()), versa = (m) => m.tipo === 'versa';
+    const ORD = { su: (a, b) => a.imp - b.imp, giu: (a, b) => b.imp - a.imp, nome: (a, b) => etichetta(a).localeCompare(etichetta(b), 'it') };
+    const CH = {
+      giorno: (m) => [m.data || '', ''], niente: () => ['', ''], tipo: (m) => versa(m) ? ['versa', 'Versamenti'] : ['spesa', 'Spese'], chi: (m) => [m.da, nomeDi(c, m.da)],
+      cat: (m) => { if (versa(m)) return ['versa', 'Versamenti']; const k = CAT[catDi(m)] ? catDi(m) : 'altro'; return [k, CAT[k][0]]; }
+    };
+    const L = movimenti(c).filter(m => (!q || piega(etichetta(m)).includes(q)) && (!v.chi || tocca(m, v.chi)))
+      .sort((a, b) => (ORD[v.ord] ? ORD[v.ord](a, b) : 0) || perData(b, a));
+    const g = new Map();
+    for (const m of L) { const [k, tit] = (CH[v.per] || CH.giorno)(m); if (!g.has(k)) g.set(k, { k, tit, mov: [], tot: 0 }); g.get(k).mov.push(m); }
+    const G = [...g.values()];
+    for (const x of G) { const sp = x.mov.filter(m => !versa(m)); x.tot = (sp.length || v.per === 'giorno' ? sp : x.mov).reduce((a, m) => a + m.imp, 0); } // il totale conta le spese; un gruppo di soli versamenti somma quelli
+    return G.sort((a, b) => v.per === 'giorno' ? b.k.localeCompare(a.k) : b.tot - a.tot);
+  }
+
+  // dove sono andati i soldi: spese sommate per categoria, dalla più grande
+  function perCategoria(c) {
+    const r = {};
+    for (const m of movimenti(c)) if (m.tipo !== 'versa') {
+      const x = catDi(m), k = CAT[x] ? x : 'altro';
+      r[k] = r[k] || { k, nome: CAT[k][0], tot: 0, n: 0 }; r[k].tot += m.imp; r[k].n++;
+    }
+    return Object.values(r).sort((a, b) => b.tot - a.tot || a.nome.localeCompare(b.nome));
+  }
+
+  // ---------- unione di due copie dello stesso conto ----------
+  // filtra: il link non è di modifica; se il conto non accetta proposte, quelle nuove restano fuori
+  function unisci(loc, inc, filtra) {
+    const pr = { nuove: 0, ok: 0, no: 0, fuori: 0 }; // proposte arrivate in attesa, proposte che risultano decise, proposte lasciate fuori
+    if (!loc) { const c = JSON.parse(JSON.stringify(inc)); c.log = c.log || []; const s = sistema(c); return { c, nuovi: c.mov.filter(m => !m.del).length, agg: 0, uniti: s.uniti, pr }; }
+    const c = JSON.parse(JSON.stringify(loc));
+    let nuovi = 0, agg = 0;
+    c.uf = c.uf || {}; c.v = Math.max(c.v || 1, inc.v || 1); if (inc.ex) c.ex = inc.ex;
+    for (const k of ['nome', 'valuta', 'arr', 'stato', 'icona', 'tiene', 'noprop']) {
+      const ti = (inc.uf || {})[k] || 0;
+      if (ti > (c.uf[k] || 0)) { c[k] = inc[k]; c.uf[k] = ti; }
+    }
+    for (const key of ['persone', 'mov', 'prop']) { // le proposte si uniscono come i movimenti: per id, vince la più recente
+      const map = new Map((c[key] || []).map(x => [x.id, x]));
+      for (const x of inc[key] || []) {
+        const y = map.get(x.id);
+        if (!y && key === 'prop' && filtra && c.noprop && x.stato === 'attesa' && !x.del) { pr.fuori++; continue; }
+        if (!y) { map.set(x.id, { ...x }); if (key === 'mov' && !x.del) nuovi++; }
+        else if ((x.u || 0) > (y.u || 0)) { map.set(x.id, { ...x }); if (key === 'mov') agg++; }
+      }
+      if (key !== 'prop' || map.size) c[key] = [...map.values()];
+    }
+    const lm = new Map(c.log.map(l => [l.id, l]));
+    (inc.log || []).forEach(l => lm.set(l.id, l));
+    c.log = [...lm.values()].sort((a, b) => a.t - b.t);
+    const { uniti } = sistema(c);
+    for (const p of c.prop || []) if (!p.del) {
+      const y = (loc.prop || []).find(x => x.id === p.id);
+      if (p.stato === 'attesa' ? !y : (y ? y.stato === 'attesa' : (inc.prop || []).some(x => x.id === p.id && x.stato === 'attesa'))) pr[p.stato === 'attesa' ? 'nuove' : p.stato]++;
+    }
+    return { c, nuovi, agg, uniti, pr };
+  }
+  // link rinnovati: il conto prende un identificativo nuovo e ricorda quelli vecchi, che da qui in poi non si uniscono più
+  function rinnova(c) { c.ex = [...(c.ex || []), c.id].slice(-50); c.id = uid(); return c; }
+
+  // ---------- confronto fra due stati dello stesso conto ----------
+  // a prima, b dopo: totale, cassa e saldi delle persone toccate
+  function confronto(a, b) {
+    const A = Object.fromEntries(saldi(a).map(s => [s.id, s.saldo])), ka = cassa(a), kb = cassa(b);
+    return { tot: [totaleSpese(a), totaleSpese(b)], cassa: ka || kb ? [ka ? ka.dentro : 0, kb ? kb.dentro : 0] : null,
+      saldi: saldi(b).filter(s => s.id !== CASSA && (A[s.id] || 0) !== s.saldo).map(s => ({ id: s.id, nome: s.nome, da: A[s.id] || 0, a: s.saldo })) };
+  }
+  // cosa cambia passando da a a b, in ordine: movimenti, persone, conto
+  function novita(a, b) {
+    const nuovi = [], cambiati = [], tolti = [], voci = [], att = (c) => new Map(movimenti(c).map(m => [m.id, m])), A = att(a), B = att(b);
+    for (const m of B.values()) { const x = A.get(m.id); if (!x) nuovi.push(m); else { const dif = differenze(b, x, m); if (dif) cambiati.push({ m, dif }); } }
+    for (const m of A.values()) if (!B.has(m.id)) tolti.push(m);
+    const pa = new Map(a.persone.map(p => [p.id, p]));
+    for (const p of b.persone) {
+      const x = pa.get(p.id), era = !!x && !x.del;
+      if (p.id === CASSA) { if (era === !!p.del) voci.push(p.del ? 'Cassa spenta' : 'Cassa accesa'); continue; }
+      if (!p.del && !era) voci.push(`Entra ${p.nome}`);
+      else if (p.del && era) voci.push(p.in ? `${x.nome}: due persone con lo stesso nome diventano una` : `Esce ${p.nome}`);
+      else if (era && x.nome !== p.nome) voci.push(`${x.nome} → ${p.nome}`);
+    }
+    if (a.nome !== b.nome) voci.push(`Nome: ${a.nome} → ${b.nome}`);
+    if (a.valuta !== b.valuta) voci.push(`Valuta: ${a.valuta} → ${b.valuta}`);
+    if (a.arr !== b.arr) voci.push(`Arrotondamento: ${fmt(a.arr)} → ${fmt(b.arr)}`);
+    if (a.stato !== b.stato) voci.push(b.stato === 'chiuso' ? 'Conto chiuso' : 'Conto riaperto');
+    if (!!a.noprop !== !!b.noprop) voci.push(b.noprop ? 'Proposte spente' : 'Proposte riaccese');
+    if ((a.tiene || '') !== (b.tiene || '')) voci.push(b.tiene ? `La cassa la tiene ${nomeDi(b, b.tiene)}` : 'La cassa resta senza un nome');
+    if ((a.icona || '') !== (b.icona || '')) voci.push('Icona del conto cambiata');
+    return { nuovi, cambiati, tolti, voci };
+  }
+
+  // controlla un conto ricevuto da un link o da un file: torna una copia pulita, o null se non è un conto
+  const idOk = (s) => typeof s === 'string' && /^[a-z0-9][\w-]{0,99}$/i.test(s);
+  const troppoNuovo = (x) => !!x && x.v > VD; // conto di una versione che questa app non conosce: meglio rifiutarlo che leggerlo male
+  function controlla(x) {
+    if (!x || !idOk(x.id) || !Array.isArray(x.mov) || !Array.isArray(x.persone) || troppoNuovo(x)) return null;
+    const num = (n) => Number.isFinite(n) ? n : 0, str = (s, n) => String(s ?? '').slice(0, n);
+    const mappa = (o, min) => o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).filter(([k, v]) => idOk(k) && Number.isInteger(v) && v >= min)) : null;
+    const movOk = (m) => m && idOk(m.da) && Number.isInteger(m.imp) && m.imp > 0;
+    const mov1 = (m) => {
+      const spesa = m.tipo !== 'versa';
+      const y = { ...m, tipo: spesa ? 'spesa' : 'versa', c: num(m.c), u: num(m.u), desc: str(m.desc, 60),
+        data: /^\d{4}-\d\d-\d\d$/.test(m.data) ? m.data : '', per: (Array.isArray(m.per) ? m.per : []).filter(k => idOk(k) && !(spesa && k === CASSA)), quote: mappa(m.quote, 0) };
+      if (m.pesi) y.pesi = mappa(m.pesi, 1);
+      if (m.cat && !CAT[m.cat]) delete y.cat;
+      delete y.ok; if (!idOk(y.aut)) delete y.aut; // ok: la vecchia spunta a mano, non serve più
+      if (m.pr && typeof m.pr === 'object') { y.pr = { c: num(m.pr.c), u: num(m.pr.u) }; for (const k of ['da', 'chi']) if (idOk(m.pr[k])) y.pr[k] = m.pr[k]; } else delete y.pr;
+      return y;
+    };
+    if (!x.persone.every(p => p && idOk(p.id)) || !x.mov.every(m => movOk(m) && idOk(m.id))) return null;
+    const uf = {}; for (const k in x.uf || {}) uf[k] = num(x.uf[k]);
+    const TIPI = ['nuova', 'modifica', 'elimina'], persOk = (q) => !!q && idOk(q.id) && q.id !== CASSA && !!chiaveNome(q.nome) && !vietato(q.nome), pers1 = (q) => ({ id: q.id, nome: str(q.nome, 30).trim() });
+    const prop = (Array.isArray(x.prop) ? x.prop : []).filter(p => p && idOk(p.id) && (p.tipo === 'persona' ? persOk(p.per) : p.stato === 'ok' ? TIPI.includes(p.tipo) && idOk(p.rif) : p.tipo === 'nuova' ? movOk(p.mov) && idOk(p.mov.id) : idOk(p.rif) && (p.tipo === 'elimina' || (p.tipo === 'modifica' && movOk(p.mov)))))
+      .map(p => {
+        const y = { id: p.id, c: num(p.c), u: num(p.u), tipo: p.tipo, stato: ['ok', 'no'].includes(p.stato) ? p.stato : 'attesa', nota: str(p.nota, 120) };
+        if (p.tipo === 'persona') y.per = pers1(p.per); else if (idOk(p.rif)) y.rif = p.rif;
+        if (y.stato !== 'ok' && ['nuova', 'modifica'].includes(p.tipo)) { y.mov = mov1(p.mov); const L = (Array.isArray(p.pers) ? p.pers : []).filter(persOk).map(pers1); if (L.length) y.pers = L; }
+        for (const k of ['da', 'chi']) if (idOk(p[k])) y[k] = p[k];
+        if (p.del) y.del = true;
+        return y;
+      });
+    const k = { ...x, v: x.v > 1 ? x.v : 1, uf, nome: str(x.nome, 60) || 'Conto', valuta: str(x.valuta, 8) || '€', arr: [1, 10, 50, 100].includes(x.arr) ? x.arr : 1,
+      stato: x.stato === 'chiuso' ? 'chiuso' : 'aperto', creato: num(x.creato),
+      persone: x.persone.map(p => { const y = { ...p, nome: p.id === CASSA ? 'Cassa' : str(p.nome, 30) || '?', u: num(p.u) }; if (!idOk(y.in)) delete y.in; delete y.ap; return y; }),
+      mov: x.mov.map(mov1),
+      log: (Array.isArray(x.log) ? x.log : []).filter(l => l && idOk(l.id)).map(l => { const y = { ...l, t: num(l.t), a: str(l.a, 30), x: str(l.x, 600) }; if (!idOk(y.q)) delete y.q; return y; }) };
+    if (!idOk(k.tiene)) delete k.tiene;
+    if (x.noprop) k.noprop = true; else delete k.noprop;
+    k.ex = (Array.isArray(x.ex) ? x.ex : []).filter(e => idOk(e) && e !== x.id).slice(-50); if (!k.ex.length) delete k.ex;
+    if (prop.length) k.prop = prop; else delete k.prop;
+    return k;
+  }
+  // link breve con le sole proposte: torna l'id del conto e le proposte ancora in attesa, o null
+  function controllaProposte(x) {
+    const k = x && Array.isArray(x.prop) && !troppoNuovo(x) ? controlla({ id: x.id, mov: [], persone: [], prop: x.prop }) : null;
+    return k && { id: k.id, v: VD, prop: (k.prop || []).filter(p => p.stato === 'attesa' && !p.del) };
+  }
+
+  // ---------- proposte con approvazione ----------
+  // una proposta resta in attesa e non entra nei saldi; chi approva la applica ai movimenti, oppure la rifiuta
+  const proposte = (c) => (c.prop || []).filter(p => !p.del);
+  const inAttesa = (c) => proposte(c).filter(p => p.stato === 'attesa').sort((a, b) => a.c - b.c);
+  const riferito = (c, p) => p.rif ? c.mov.find(m => m.id === p.rif && !m.del) || null : null;
+  // persone che una proposta porta nel conto: da sola, o insieme alla spesa che le nomina
+  const nuovePersone = (p) => p.tipo === 'persona' ? [p.per] : p.pers || [];
+  const conPersone = (c, p) => { const L = nuovePersone(p).filter(n => !c.persone.some(x => x.id === n.id)); return L.length ? { ...c, persone: [...c.persone, ...L] } : c; };
+  // il movimento come sarebbe dopo l'approvazione (per un'eliminazione: quello che sparisce); null se non c'è più
+  function movProposto(c, p) {
+    if (p.tipo === 'persona') return null;
+    if (p.tipo === 'nuova') return p.mov || riferito(c, p);
+    const o = riferito(c, p); if (!o) return null;
+    if (p.tipo === 'elimina') return o;
+    const { id, c: _c, u: _u, aut, pr, pg, ...campi } = p.mov || {};
+    return { ...o, ...campi };
+  }
+  function proponi(c, x, chi, t) {
+    const p = { id: uid(), c: t, u: t, stato: 'attesa', da: chi, ...x };
+    (c.prop = c.prop || []).push(p);
+    return p;
+  }
+  // applica una proposta al conto: le persone nuove entrano (se il nome c'è già, vale quella persona), poi il movimento.
+  // Il movimento ricorda da quale proposta nasce: chi e quando l'ha fatta, chi e quando l'ha approvata
+  function applica(c, p, chi, t) {
+    let m = movProposto(c, p); if (!m && p.tipo !== 'persona') return false;
+    const alias = new Map();
+    for (const n of nuovePersone(p)) {
+      const x = c.persone.find(y => y.id === n.id), om = persone(c).find(y => y.id !== n.id && chiaveNome(y.nome) === chiaveNome(n.nome));
+      if (x && !x.del) continue;
+      if (x && x.in) alias.set(n.id, canonica(c, n.id)); else if (om) alias.set(n.id, om.id);
+      else if (x) { x.del = false; x.u = t; } else c.persone.push({ id: n.id, nome: n.nome, u: t });
+    }
+    if (p.tipo === 'elimina') { m.del = true; m.u = t; }
+    else if (m) {
+      m = JSON.parse(JSON.stringify(m)); if (alias.size) sposta(m, alias);
+      const pr = { c: p.c, u: t }; if (p.da) pr.da = p.da; if (chi) pr.chi = chi;
+      if (p.tipo === 'modifica') Object.assign(riferito(c, p), m, { u: t, pr });
+      else if (!c.mov.some(x => x.id === m.id)) c.mov.push({ ...m, c: p.c || t, u: t, ...(p.da && { aut: p.da }), pr });
+    }
+    sistema(c); // se la proposta usa una persona tolta, o la Cassa spenta, tornano attive
+    return true;
+  }
+  function decidi(c, id, si, chi, nota, t) {
+    const p = (c.prop || []).find(x => x.id === id); if (!p || p.del || p.stato !== 'attesa') return false;
+    if (si) {
+      if (!applica(c, p, chi, t)) return false;
+      if (p.mov) { p.rif = p.rif || p.mov.id; delete p.mov; } // approvata: il contenuto è già nel movimento, e il link resta corto
+    }
+    p.stato = si ? 'ok' : 'no'; p.u = t; p.nota = String(nota || '').trim().slice(0, 120);
+    if (chi) p.chi = chi;
+    return true;
+  }
+  // chiudendo il conto le proposte in attesa si rifiutano: torna quante sono
+  function rifiutaTutte(c, chi, t) {
+    const L = inAttesa(c);
+    for (const p of L) { p.stato = 'no'; p.nota = 'Conto chiuso'; p.u = t || (p.u || 0) + 1; if (chi) p.chi = chi; }
+    return L.length;
+  }
+  // l'effetto di una proposta prima di decidere: il conto come sarebbe, e il confronto con quello di adesso
+  function impatto(c, p) {
+    const d = JSON.parse(JSON.stringify(c)), o = riferito(c, p), m = movProposto(c, p);
+    if (!applica(d, JSON.parse(JSON.stringify(p)), null, (p.u || 0) + 1)) return null;
+    return { ...confronto(c, d), dopo: d, dif: p.tipo === 'modifica' ? differenze(conPersone(c, p), o, m) : '', entra: persone(d).filter(x => !persone(c).some(y => y.id === x.id)).map(x => x.nome) };
+  }
+  // versione dei dati: 3 con proposte, proposte spente o link rinnovati; 2 con la sola Cassa; 1 per tutto il resto
+  const versione = (c) => c.noprop || c.ex || (c.prop || []).length || c.mov.some(m => m.pr) ? 3 : haCassa(c) ? 2 : 1;
+
+  // ---------- categorie ----------
+  // nome a schermo, parole chiave, parole deboli (valgono solo se non c'è altro)
+  const CAT = {
+    carburante: ['Carburante', 'benzina gasolio diesel carburante gpl metano rifornimento benzinaio distributore'],
+    pedaggio: ['Pedaggio', 'casello caselli pedaggio pedaggi autostrada autostrade telepass traforo vignetta'],
+    parcheggio: ['Parcheggio', 'parcheggio parcheggi garage sosta parchimetro posteggio autorimessa'],
+    treno: ['Treno', 'treno treni ferrovia frecciarossa italo regionale trenitalia'],
+    aereo: ['Aereo', 'aereo aerei volo voli aeroporto bagaglio bagagli'],
+    bus: ['Bus', 'bus autobus pullman metro metropolitana tram navetta corriera funicolare'],
+    auto: ['Auto', 'taxi auto macchina noleggio autonoleggio uber ncc scooter moto monopattino'],
+    traghetto: ['Traghetto', 'traghetto traghetti nave aliscafo barca gommone vaporetto crociera'],
+    alloggio: ['Alloggio', 'hotel albergo ostello alloggio camera camere stanza appartamento airbnb booking agriturismo campeggio pernottamento soggiorno rifugio', 'notte notti'],
+    ristorante: ['Ristorante', 'cena cene pranzo pranzi ristorante pizza pizze pizzeria trattoria osteria sushi kebab panino panini hamburger piadina piadine rosticceria brunch coperto', 'mangiare cibo'],
+    bar: ['Bar', 'bar caffe colazione colazioni aperitivo aperitivi birra birre birreria pub spritz vino vini cocktail drink gelato gelati gelateria pasticceria cornetti sfogliatella sfogliatelle enoteca merenda', 'acqua'],
+    spesa: ['Spesa', 'supermercato alimentari grigliata carbonella mercato panificio macelleria', 'spesa pane'],
+    biglietti: ['Biglietti', 'museo musei mostra concerto cinema teatro stadio partita ingresso ingressi skipass parco zoo acquario terme visita escursione guida', 'biglietto biglietti'],
+    acquisti: ['Acquisti', 'vestiti scarpe maglietta magliette libro libri souvenir abbigliamento negozio', 'acquisto acquisti shopping'],
+    regalo: ['Regalo', 'regalo regali bomboniera fiori compleanno'],
+    salute: ['Salute', 'farmacia farmaci medicina medicine medico dottore dentista cerotti'],
+    casa: ['Casa', 'affitto bolletta bollette condominio luce gas internet pulizie detersivo detersivi mobili arredamento idraulico elettricista', 'casa'],
+    altro: ['Altro', '']
+  };
+  const FORTI = {}, DEBOLI = {};
+  for (const k in CAT) { CAT[k][1].split(' ').forEach(w => FORTI[w] = k); (CAT[k][2] || '').split(' ').forEach(w => DEBOLI[w] = k); }
+  delete FORTI['']; delete DEBOLI[''];
+  // vince la prima parola riconosciuta della descrizione
+  function categoria(desc) {
+    const w = piega(desc || '').match(/[a-z]+/g) || [];
+    const trova = (M) => { const x = w.find(y => Object.hasOwn(M, y)); return x && M[x]; };
+    return trova(FORTI) || trova(DEBOLI) || 'altro';
+  }
+  const catDi = (m) => m.cat || categoria(m.desc);
+
+  // ---------- differenze per il registro ----------
+  function perTesto(c, per) {
+    const pers = persone(c), n = (ids) => ids.map(k => nomeDi(c, k)).join(', ');
+    const fuori = pers.filter(p => !per.includes(p.id)).map(p => p.id);
+    if (!fuori.length) return '';
+    return fuori.length < per.length ? 'tranne ' + n(fuori) : 'per ' + n(per);
+  }
+  function differenze(c, a, b) {
+    const L = [], v = b.tipo === 'versa';
+    const dif = (et, x, y, coda = '') => { if (x !== y) L.push(`${et} ${x || '-'} → ${y || '-'}${coda}`); };
+    const div = { uguale: 'uguale', quote: 'a quote', importi: 'a importi' };
+    const chi = (m) => m.div === 'importi' && m.quote ? Object.keys(m.quote).filter(k => m.quote[k]) : m.per || [];
+    const tra = (m) => m.tipo === 'versa' ? chi(m).map(k => nomeDi(c, k)).join(', ') : perTesto(c, chi(m)) || 'tutti';
+    const parti = (m) => JSON.stringify(Object.entries((m.div === 'importi' ? m.quote : m.div === 'quote' ? m.pesi : null) || {}).sort());
+    dif('tipo', a.tipo === 'versa' ? 'versamento' : 'spesa', v ? 'versamento' : 'spesa');
+    dif(v ? 'nota' : 'descrizione', a.desc || '', b.desc || '');
+    dif('importo', fmt(a.imp), fmt(b.imp), ' ' + (c.valuta || '€'));
+    dif(v ? 'da' : 'pagato da', nomeDi(c, a.da), nomeDi(c, b.da));
+    dif(v ? 'a' : 'divisa', tra(a), tra(b));
+    dif('divisione', div[a.div || 'uguale'], div[b.div || 'uguale']);
+    if ((a.div || 'uguale') === (b.div || 'uguale') && parti(a) !== parti(b)) L.push(b.div === 'quote' ? 'quote cambiate' : 'parti cambiate');
+    dif('data', dataIt(a.data), dataIt(b.data));
+    if ((a.cat || '') !== (b.cat || '')) L.push('icona cambiata');
+    return L.join('; ');
+  }
+  // tipo di una voce del registro, ricavato dal testo: vale anche per le voci della 0.1
+  const VOCI = [['ha aggiunto la persona', 'persone'], ['ha aggiunto', 'aggiunta'], ['ha modificato', 'modifica'], ['ha eliminato', 'eliminazione'],
+    ['ha ripristinato', 'ripristino'], ['ha chiuso', 'chiusura'], ['ha riaperto', 'riapertura'], ['ha segnato', 'pareggio'], ['ha tolto la spunta', 'ripristino'],
+    ['ha approvato', 'approvazione'], ['ha rifiutato', 'rifiuto'], ['ha acceso la Cassa', 'cassa'], ['ha spento la Cassa', 'cassa'], ['ha riacceso la Cassa', 'cassa'], ['ha affidato la cassa', 'cassa'], ['ha rinnovato', 'link'],
+    ['ha tolto', 'persone'], ['ha rinominato il conto', 'conto'], ['ha rinominato', 'persone'], ['ha unito', 'persone'], ['ha rimesso', 'persone'], ['ha fatto entrare', 'persone'], ['ha lasciato', 'persone']];
+  const tipoVoce = (x) => (VOCI.find(v => x.startsWith(v[0])) || [0, 'conto'])[1];
+
+  // ---------- testo veloce ----------
+  // parlato: "15 euro e 80" e "15 virgola 80" diventano 15,80
+  const parlato = (s) => s
+    .replace(/(\d)[ \t]+virgola[ \t]+(\d{1,2})(?!\d)/gi, '$1,$2')
+    .replace(/(\d+)[ \t]*(?:euro|€)[ \t]+e[ \t]+(?:(\d{1,2})[ \t]*(?:centesimi|cent)(?!\p{L})|(\d\d)(?![\d.,]*\d|[ \t]*(?:€|euro)))/giu, (_, a, x, y) => a + ',' + (x || y).padStart(2, '0') + ' euro');
+
+  const piega = (s) => s.split('').map(ch => (ch.normalize('NFD').replace(/[̀-ͯ]/g, '')[0] || ch)).join('').toLowerCase();
+  const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const RE_NUM = /(?<![\p{L}\d.,])(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)(?![\d])(\s*(?:€|euro|eur)\b|\s*€)?/gu;
+  const RE_KW = /(?<![\p{L}])(per|tra|fra|tranne|escluso|esclusa|esclusi|escluse|senza|in|ad|a)\s+/gu; // "in" vale solo davanti a "cassa"
+  const RE_FILL = /(?<![\p{L}])(?:ha|hanno|ho)\s+(?:pagato|speso|dato|anticipato|messo)(?![\p{L}])|(?<![\p{L}])(?:pagato|speso|dato|anticipato|euro|eur)(?![\p{L}])|€/giu;
+  const RE_LEAD = /^(?:di|del|della|dello|dei|degli|delle|per|il|lo|la|i|le|gli|l'|un|una|uno|e|ed|-|:)\s*/i;
+
+  function trovaNomi(p, pers) {
+    const hit = [];
+    const ord = [...pers].sort((a, b) => b.nome.length - a.nome.length);
+    for (const x of ord) {
+      const re = new RegExp('(?<![\\p{L}\\p{N}])' + esc(piega(x.nome.trim())) + '(?![\\p{L}\\p{N}])', 'gu');
+      let m;
+      while ((m = re.exec(p))) {
+        const s = m.index, e = s + m[0].length;
+        if (!hit.some(h => s < h.e && e > h.s)) hit.push({ id: x.id, s, e });
+      }
+    }
+    return hit.sort((a, b) => a.s - b.s);
+  }
+
+  // divide su un separatore solo se entrambe le parti hanno un importo
+  function spezza(riga, sep) {
+    const parti = riga.split(new RegExp('(' + sep.source + ')', sep.flags)), out = [];
+    for (let i = 0; i < parti.length; i += 2) {
+      const x = parti[i], s = parti[i - 1] || '';
+      if (out.length && (!/\d/.test(x) || !/\d/.test(out[out.length - 1]))) out[out.length - 1] += s + x;
+      else out.push(x);
+    }
+    return out;
+  }
+
+  function analizza(o, pers, ultimo, inizio, conCassa) {
+    const p = piega(o);
+    const nomi = trovaNomi(p, conCassa ? [...pers, { id: CASSA, nome: 'cassa' }] : pers);
+    const nums = [...p.matchAll(RE_NUM)];
+    if (!nums.length) return { err: 'manca l\'importo' };
+    if (nums.length > 1) return { err: 'più importi: separali con una virgola' };
+    const num = nums[0];
+    const gruppi = [];
+    let km; RE_KW.lastIndex = 0;
+    while ((km = RE_KW.exec(p))) {
+      let pos = km.index + km[0].length; const ids = []; let fine = pos;
+      for (;;) {
+        const n = nomi.find(h => h.s === pos);
+        if (!n) break;
+        ids.push(n.id); fine = n.e;
+        const sep = p.slice(fine).match(/^(\s*(?:,|&|\be\b|\bed\b)\s*|\s+)/);
+        if (!sep) break; pos = fine + sep[0].length;
+      }
+      if (ids.length && (km[1] !== 'in' || ids.every(x => x === CASSA))) gruppi.push({ k: km[1], ids, s: km.index, e: fine });
+      else if (!ids.length && !['a', 'ad', 'in'].includes(km[1])) {
+        const sc = o.slice(km.index + km[0].length).match(/^([A-ZÀ-Ý][\p{L}']+)/u);
+        if (sc) return { err: 'nome sconosciuto: ' + sc[1], nome: sc[1] };
+      }
+    }
+    const dentro = (h) => gruppi.some(g => h.s >= g.s && h.e <= g.e);
+    const liberi = nomi.filter(h => !dentro(h));
+    let da;
+    if (liberi.length > 1) return { err: 'più persone pagano: una riga ciascuno' };
+    if (liberi.length) da = liberi[0].id;
+    else {
+      const sc = o.trim().match(/^([A-ZÀ-Ý][\p{L}']+)/u);
+      // a metà riga: "Marta 5 ..." è una persona, "Caffè 5" no
+      const ignoto = sc && /^\s*\S+\s+(?:\d|ha\s)/.test(o) && categoria(sc[1]) === 'altro';
+      if (sc && (!ultimo || inizio || ignoto)) return { err: 'nome sconosciuto: ' + sc[1], nome: sc[1] };
+      if (!ultimo) return { err: 'manca chi ha pagato' };
+      da = ultimo;
+    }
+    const imp = parseImporto(num[1]);
+    if (!imp) return { err: 'importo non valido' };
+    // descrizione: tolgo nomi, importo, gruppi, parole di riempimento
+    const via = new Array(o.length).fill(false);
+    const segna = (s, e) => { for (let i = s; i < e; i++) via[i] = true; };
+    nomi.forEach(h => segna(h.s, h.e)); segna(num.index, num.index + num[0].length); gruppi.forEach(g => segna(g.s, g.e));
+    let d = o.split('').map((ch, i) => via[i] ? ' ' : ch).join('').replace(RE_FILL, ' ').replace(/\s+/g, ' ').trim();
+    let prima; do { prima = d; d = d.replace(RE_LEAD, '').replace(/\s*(?:,|-|:|\be\b)$/i, '').trim(); } while (d !== prima);
+    d = d ? d[0].toUpperCase() + d.slice(1) : '';
+    const tutti = pers.map(x => x.id);
+    const gA = gruppi.find(g => ['a', 'ad', 'in'].includes(g.k));
+    const gP = gruppi.find(g => ['per', 'tra', 'fra'].includes(g.k));
+    const gX = gruppi.find(g => ['tranne', 'escluso', 'esclusa', 'esclusi', 'escluse', 'senza'].includes(g.k));
+    if (gA && !gP) {
+      if (gA.ids.includes(da)) return { err: 'versamento a sé stessi' };
+      return { tipo: 'versa', da, imp, per: gA.ids, desc: gA.ids.includes(CASSA) ? d.replace(/^(?:versa|versato|mette|messi)$/i, '') : d };
+    }
+    let per = (gP ? gP.ids : tutti).filter(x => x !== CASSA); // la Cassa paga o riceve, non ha mai una parte
+    if (gX) per = per.filter(x => !gX.ids.includes(x));
+    if (!per.length) return { err: 'nessuno con cui dividere' };
+    return { tipo: 'spesa', da, imp, per, desc: d || 'Spesa' };
+  }
+
+  function testoVeloce(testo, pers, conCassa) {
+    const out = [];
+    let ultimo = null;
+    const righe = parlato(testo).split(/\n|;/).map(r => r.trim()).filter(r => r && !r.startsWith('#'));
+    for (const r of righe) {
+      const pezzi = spezza(r, /,(?!\d)/).flatMap(x => spezza(x, /\s+e\s+/i)).map(x => x.trim()).filter(Boolean);
+      pezzi.forEach((x, i) => {
+        const a = analizza(x, pers, ultimo, i === 0, conCassa);
+        a.src = x;
+        if (!a.err) ultimo = a.da;
+        out.push(a);
+      });
+    }
+    return out;
+  }
+
+  function prompt(c, note) {
+    const nomi = persone(c).map(p => p.nome).join(', ');
+    return `Trasforma le note qui sotto in un elenco di movimenti per l'app romana.
+Partecipanti: ${nomi}.
+Valuta: ${c.valuta}.
+
+Regole:
+- una riga per movimento, senza altro testo;
+- spesa divisa tra tutti: Nome importo descrizione;
+- spesa divisa tra alcuni: Nome importo descrizione per Nome e Nome;
+- spesa che esclude qualcuno: Nome importo descrizione tranne Nome;
+- soldi dati da una persona ad altre: Nome a Nome importo;${haCassa(c) ? `
+- soldi messi nella cassa comune: Nome importo in cassa;
+- spesa pagata dalla cassa comune: cassa importo descrizione;` : ''}
+- importi con la virgola decimale (es. 15,80);
+- usa solo i nomi dei partecipanti; se qualcosa non è chiaro, scrivilo in fondo in una riga che inizia con #.
+
+Note:
+${note || '[scrivi o incolla qui le tue note]'}`;
+  }
+
+  // ---------- esportazioni ----------
+  const dataIt = (iso) => { const [y, m, d] = (iso || '').split('-'); return d ? `${d}/${m}/${y}` : ''; };
+
+  function testo(c) {
+    const v = c.valuta, sal = saldi(c), mv = movimenti(c).sort(perData);
+    const L = [`romana - ${c.nome}`, `Totale spese: ${fmtV(totaleSpese(c), v)}`, '', 'Movimenti'];
+    for (const m of mv) {
+      if (m.tipo === 'versa') L.push(`${dataIt(m.data).slice(0, 5)} ${nomeDi(c, m.da)} → ${Object.keys(quoteDi(m)).map(k => nomeDi(c, k)).join(', ')}: ${fmtV(m.imp, v)}${m.desc ? ' (' + m.desc + ')' : ''}`);
+      else L.push(`${dataIt(m.data).slice(0, 5)} ${m.desc} - ${nomeDi(c, m.da)}: ${fmtV(m.imp, v)}`);
+    }
+    L.push('', 'Saldi');
+    sal.filter(s => s.id !== CASSA).forEach(s => L.push(`${s.nome}: ${s.saldo > 0 ? '+' : ''}${fmtV(s.saldo, v)}`));
+    const k = cassa(c);
+    if (k) L.push('', `Cassa: ${fmtV(k.dentro, v)}`, `Versati ${fmtV(k.versato, v)}, spesi ${fmtV(k.speso, v)}${k.reso ? ', resi ' + fmtV(k.reso, v) : ''}`);
+    const pg = pagamenti(c);
+    L.push('');
+    if (!pg.length) L.push('Siete pari ✓');
+    else { L.push('Per andare in pari'); pg.forEach(t => L.push(`${nomeDi(c, t.da)} → ${nomeDi(c, t.a)}: ${fmtV(t.imp, v)}`)); }
+    return L.join('\n');
+  }
+
+  function csv(c) {
+    const q = (s) => { if (/^[=+@-]/.test(s)) s = "'" + s; return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const n = (x) => x ? fmt(x) : '-';
+    const pers = persone(c), R = [], k = cassa(c), col = (x) => k ? [x] : [];
+    R.push(['Movimenti']);
+    R.push(['Data', 'Tipo', 'Descrizione', 'Pagato da', 'Importo', ...pers.map(p => q(p.nome)), ...col('Cassa')]);
+    const mv = movimenti(c).sort(perData);
+    for (const m of mv) {
+      const qq = quoteDi(m);
+      R.push([dataIt(m.data), m.tipo === 'versa' ? 'Versamento' : 'Spesa', q(m.desc || ''), q(nomeDi(c, m.da)), n(m.imp), ...pers.map(p => n(qq[p.id] || 0)), ...col(n(qq[CASSA] || 0))]);
+    }
+    R.push(['', '', 'Totale spese', '', n(totaleSpese(c))]);
+    R.push([]);
+    R.push(['Saldi']);
+    R.push(['Persona', 'Pagato', 'Quota', 'Versato', 'Ricevuto', 'Saldo']);
+    saldi(c).filter(s => s.id !== CASSA).forEach(s => R.push([q(s.nome), n(s.pagato), n(s.quota), n(s.versato), n(s.ricevuto), n(s.saldo)]));
+    R.push([]);
+    if (k) R.push(['Cassa'], ['Versato in cassa', 'Speso dalla cassa', 'Reso', 'In cassa'], [n(k.versato), n(k.speso), n(k.reso), n(k.dentro)], []);
+    R.push(['Pareggio']);
+    R.push(['Da', 'A', 'Importo']);
+    pagamenti(c).forEach(t => R.push([q(nomeDi(c, t.da)), q(nomeDi(c, t.a)), n(t.imp)]));
+    R.push([]);
+    R.push(['Valuta', q(c.valuta)]);
+    return '﻿' + R.map(r => r.join(';')).join('\r\n');
+  }
+
+  function nuovoConto(nome, valuta, nomi, conCassa) {
+    const t = Date.now();
+    const c = { id: uid(), v: 1, nome, valuta: valuta || '€', arr: 1, stato: 'aperto', creato: t, uf: { nome: t, valuta: t, arr: t, stato: t },
+      persone: nomi.map(n => n.id ? { id: n.id, nome: n.nome, u: t } : { id: uid(), nome: n, u: t }), mov: [], log: [] };
+    if (conCassa) { c.persone.push({ id: CASSA, nome: 'Cassa', u: t }); c.v = 2; }
+    return c;
+  }
+
+  // conti di prova: uno alla romana, uno con la Cassa
+  function esempio(oggi, ieri, conCassa) {
+    const c = nuovoConto(conCassa ? 'Montagna di esempio' : 'Gita di esempio', '€', ['Anna', 'Luca', 'Sara', 'Paolo'], conCassa);
+    const [a, l, s, p] = c.persone.map(x => x.id), tutti = [a, l, s, p];
+    (conCassa ? [...tutti.map(x => ['versa', x, 6000, 'Quota iniziale', [CASSA], ieri]), ['spesa', CASSA, 8400, 'Spesa al supermercato', tutti, ieri], ['spesa', CASSA, 5200, 'Benzina', tutti, ieri],
+      ['spesa', l, 2400, 'Rifugio', tutti, oggi], ['spesa', CASSA, 4800, 'Cena', tutti, oggi]]
+      : [['spesa', l, 4000, 'Benzina', tutti, ieri], ['spesa', s, 1240, 'Casello', tutti, ieri], ['spesa', a, 9600, 'Cena', tutti, ieri],
+        ['spesa', p, 2700, 'Aperitivo', [a, l, p], oggi], ['spesa', s, 3200, 'Museo', tutti, oggi], ['versa', p, 2000, '', [a], oggi]])
+      .forEach(([tipo, da, imp, desc, per, data], i) => c.mov.push({ id: uid(), c: c.creato + i, u: c.creato + i, tipo, imp, da, desc, data, div: 'uguale', per, quote: null }));
+    return c;
+  }
+
+  return { CASSA, VD, VISTA, haCassa, cassa, passabili, accendi, spegni, vietato, vedi, proposte, inAttesa, movProposto, conPersone, proponi, decidi, rifiutaTutte, impatto, confronto, novita, rinnova, versione, troppoNuovo, controllaProposte, CAT, categoria, catDi, perCategoria, chiaveNome, canonica, sistema, entrabili, entra, esci, perTesto, perData, differenze, tipoVoce, parlato, controlla, fatti, pagamenti, spunta, estratto, esempio, uid, parseImporto, fmt, fmtV, persone, movimenti, nomeDi, usata, quoteDi, saldi, totaleSpese, pareggio, unisci,
+    testoVeloce, prompt, testo, csv, nuovoConto, dataIt };
+})();
+if (typeof module !== 'undefined') module.exports = P;
+

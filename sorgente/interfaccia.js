@@ -1,0 +1,1167 @@
+// romana - interfaccia
+(() => {
+const VER = '0.5.1';
+const $ = (s, r = document) => r.querySelector(s);
+const h = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ora = () => Date.now(), GIORNO = 864e5;
+const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const oggi = () => iso(new Date()), ieri = () => { const d = new Date(); d.setDate(d.getDate() - 1); return iso(d); };
+const nomeGiorno = (s) => {
+  if (s === oggi()) return 'Oggi'; if (s === ieri()) return 'Ieri';
+  const d = new Date(s + 'T12:00'); if (isNaN(d)) return 'Senza data';
+  return d.toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) });
+};
+const oraDi = (t) => new Date(t).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+const quando = (t) => nomeGiorno(iso(new Date(t))).toLowerCase() + ' ' + oraDi(t);
+
+// ---------- disegni ----------
+const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONE[n]}</svg>`;
+const FR = `${ic('freccia', 'fr')}<span class="sr">a</span>`;
+const frecce = (s) => h(s).replace(/(\S+) ?→ ?/g, `<span class="nr">$1${FR}</span>`); // la freccia non è nei font: a schermo è un'icona
+// marchio 1.0: un uguale di due barre, quella sotto con tre archi a vela. Fermo è un solo tracciato; quando si muove gli archi sono staccati, del colore dello sfondo
+const ARCHI = ['M9.3 28C9.3 27.585 8.417 22.6 6.1 22.6C3.783 22.6 2.9 27.585 2.9 28V28.6H9.3Z', 'M22.9 28C22.9 27.231 21.328 18 17.2 18C13.072 18 11.5 27.231 11.5 28V28.6H22.9Z', 'M29.1 28C29.1 27.385 28.548 20 27.1 20C25.652 20 25.1 27.385 25.1 28V28.6H29.1Z'];
+const SEGNO = (mosso) => `<path class="b1" d="M1.2 0H30.8A1.2 1.2 0 0 1 32 1.2V11.8A1.2 1.2 0 0 1 30.8 13H1.2A1.2 1.2 0 0 1 0 11.8V1.2A1.2 1.2 0 0 1 1.2 0Z"/><path class="b2" d="${mosso ? 'M1.2 15H30.8A1.2 1.2 0 0 1 32 16.2V26.8A1.2 1.2 0 0 1 30.8 28H1.2A1.2 1.2 0 0 1 0 26.8V16.2A1.2 1.2 0 0 1 1.2 15Z' : 'M1.2 15H30.8A1.2 1.2 0 0 1 32 16.2V26.8A1.2 1.2 0 0 1 30.8 28H29.1C29.1 27.385 28.548 20 27.1 20C25.652 20 25.1 27.385 25.1 28H22.9C22.9 27.231 21.328 18 17.2 18C13.072 18 11.5 27.231 11.5 28H9.3C9.3 27.585 8.417 22.6 6.1 22.6C3.783 22.6 2.9 27.585 2.9 28H1.2A1.2 1.2 0 0 1 0 26.8V16.2A1.2 1.2 0 0 1 1.2 15Z'}"/>${mosso ? ARCHI.map((d, i) => `<path class="ar a${i + 1}" d="${d}"/>`).join('') : ''}`;
+const MARK = (mosso) => `<svg class="mark" viewBox="0 0 32 28" aria-hidden="true">${SEGNO(mosso)}</svg>`;
+// marchio e scritta "romana", accanto o sotto; la scritta è un disegno, il nome resta leggibile da chi usa la voce
+const SCRITTA = {
+  accanto: ['0 0 129.15 28', 'M39 28V15H41.861V18.2Q42.739 16.699 43.192 16.19Q43.645 15.68 44.225 15.34Q44.806 15 45.627 15Q46.42 15 47.157 15.255L46.817 18.031Q45.967 17.776 44.976 17.804Q44.325 17.804 43.786 18.13Q43.248 18.455 42.852 18.937Q42.455 19.418 42.229 19.971Q42.002 20.523 42.002 20.976V28ZM54.861 15Q56.532 15 57.834 15.548Q59.137 16.097 60.029 17.02Q60.922 17.942 61.389 19.146Q61.856 20.35 61.856 21.634Q61.856 22.864 61.431 24.014Q61.007 25.165 60.129 26.047Q59.251 26.93 57.948 27.465Q56.645 28 54.917 28Q53.133 28 51.802 27.438Q50.471 26.877 49.607 25.967Q48.743 25.058 48.318 23.894Q47.893 22.73 47.893 21.5Q47.893 20.189 48.375 19.012Q48.856 17.835 49.748 16.939Q50.641 16.043 51.929 15.522Q53.218 15 54.861 15ZM54.889 26.046Q55.767 26.046 56.432 25.667Q57.098 25.289 57.551 24.675Q58.004 24.062 58.217 23.265Q58.429 22.469 58.429 21.634Q58.429 20.825 58.188 20.002Q57.948 19.18 57.48 18.527Q57.013 17.875 56.333 17.457Q55.654 17.039 54.776 17.039Q53.869 17.039 53.204 17.431Q52.538 17.822 52.113 18.449Q51.688 19.075 51.476 19.859Q51.264 20.642 51.264 21.451Q51.264 22.287 51.504 23.096Q51.745 23.905 52.212 24.571Q52.68 25.236 53.359 25.641Q54.039 26.046 54.889 26.046ZM63.952 28V15H66.869V17.889Q67.322 17.266 67.733 16.742Q68.144 16.218 68.682 15.836Q69.22 15.453 69.9 15.227Q70.58 15 71.458 15Q73.015 15 74.247 15.793Q75.479 16.586 76.017 18.002Q76.329 17.492 76.754 16.954Q77.179 16.416 77.745 15.977Q78.312 15.538 79.034 15.269Q79.756 15 80.662 15Q81.54 15 82.362 15.227Q83.183 15.453 84.033 16.005Q84.882 16.558 85.378 17.521Q85.874 18.484 85.874 19.503Q85.874 20.523 85.874 22.137V28H82.815V21.854Q82.815 20.58 82.786 19.772Q82.758 18.965 82.149 18.215Q81.54 17.464 80.322 17.464Q79.586 17.464 78.977 17.676Q78.368 17.889 77.887 18.2Q77.405 18.512 77.037 18.979Q76.669 19.447 76.669 20.07V28H73.61V21.854Q73.61 20.58 73.582 19.772Q73.553 18.965 72.944 18.215Q72.336 17.464 71.118 17.464Q70.183 17.464 69.418 17.776Q68.654 18.087 68.101 18.54Q67.549 18.993 67.252 19.475Q66.954 19.956 66.954 20.325V28ZM99.638 28H96.58V25.536Q95.985 26.216 95.546 26.612Q95.107 27.009 94.569 27.32Q94.031 27.632 93.422 27.816Q92.813 28 92.133 28Q91.113 28 90.349 27.688Q89.584 27.377 89.074 26.867Q88.564 26.357 88.295 25.678Q88.026 24.998 88.026 24.261Q88.026 23.157 88.508 22.336Q88.989 21.514 89.782 21.004Q90.519 20.523 91.51 20.254Q92.501 19.985 93.436 19.843Q94.37 19.702 95.135 19.659Q95.9 19.617 96.155 19.617H96.58Q96.58 18.484 96.254 17.96Q95.928 17.436 95.39 17.28Q94.852 17.124 94.002 17.124Q92.303 17.124 90.66 18.144L90.037 15.821Q91.991 15 94.427 15Q95.532 15 96.495 15.269Q97.458 15.538 98.151 16.076Q98.845 16.614 99.242 17.422Q99.638 18.229 99.638 19.305ZM96.58 21.203H96.296Q95.418 21.203 94.569 21.316Q93.719 21.429 93.039 21.741Q92.359 22.052 91.935 22.619Q91.51 23.185 91.51 24.092Q91.51 24.856 91.892 25.309Q92.275 25.763 92.926 25.763Q93.407 25.763 93.903 25.635Q94.399 25.508 94.824 25.309Q95.248 25.111 95.588 24.87Q95.928 24.63 96.098 24.431Q96.58 23.922 96.58 23.214ZM102.697 28V15H105.614V17.889Q106.407 16.643 107.54 15.821Q108.673 15 110.203 15Q111.081 15 111.916 15.227Q112.752 15.453 113.587 16.005Q114.423 16.558 114.904 17.521Q115.386 18.484 115.386 19.503Q115.386 20.523 115.386 22.137V28H112.327V21.996Q112.327 20.664 112.298 19.815Q112.27 18.965 111.647 18.215Q111.024 17.464 109.551 17.464Q108.702 17.464 107.993 17.776Q107.285 18.087 106.79 18.526Q106.294 18.965 105.997 19.447Q105.699 19.928 105.699 20.296V28ZM129.15 28H126.092V25.536Q125.497 26.216 125.058 26.612Q124.619 27.009 124.081 27.32Q123.542 27.632 122.934 27.816Q122.325 28 121.645 28Q120.625 28 119.861 27.688Q119.096 27.377 118.586 26.867Q118.076 26.357 117.807 25.678Q117.538 24.998 117.538 24.261Q117.538 23.157 118.02 22.336Q118.501 21.514 119.294 21.004Q120.031 20.523 121.022 20.254Q122.013 19.985 122.948 19.843Q123.882 19.702 124.647 19.659Q125.412 19.617 125.667 19.617H126.092Q126.092 18.484 125.766 17.96Q125.44 17.436 124.902 17.28Q124.364 17.124 123.514 17.124Q121.815 17.124 120.172 18.144L119.549 15.821Q121.503 15 123.939 15Q125.044 15 126.007 15.269Q126.969 15.538 127.663 16.076Q128.357 16.614 128.754 17.422Q129.15 18.229 129.15 19.305ZM126.092 21.203H125.808Q124.93 21.203 124.081 21.316Q123.231 21.429 122.551 21.741Q121.871 22.052 121.447 22.619Q121.022 23.185 121.022 24.092Q121.022 24.856 121.404 25.309Q121.786 25.763 122.438 25.763Q122.919 25.763 123.415 25.635Q123.911 25.508 124.336 25.309Q124.76 25.111 125.1 24.87Q125.44 24.63 125.61 24.431Q126.092 23.922 126.092 23.214Z'],
+  sotto: ['0 0 32 37.215', 'M0 37.215V32.6H1.015V33.736Q1.327 33.203 1.488 33.022Q1.649 32.841 1.855 32.721Q2.061 32.6 2.352 32.6Q2.634 32.6 2.895 32.69L2.775 33.676Q2.473 33.585 2.121 33.595Q1.89 33.595 1.699 33.711Q1.508 33.827 1.367 33.997Q1.227 34.168 1.146 34.364Q1.066 34.56 1.066 34.721V37.215ZM5.63 32.6Q6.223 32.6 6.686 32.795Q7.148 32.989 7.465 33.317Q7.781 33.644 7.947 34.072Q8.113 34.499 8.113 34.955Q8.113 35.391 7.962 35.8Q7.811 36.208 7.5 36.521Q7.188 36.835 6.726 37.025Q6.263 37.215 5.65 37.215Q5.017 37.215 4.544 37.015Q4.072 36.816 3.765 36.493Q3.458 36.17 3.308 35.757Q3.157 35.344 3.157 34.907Q3.157 34.442 3.328 34.024Q3.499 33.606 3.815 33.288Q4.132 32.97 4.589 32.785Q5.047 32.6 5.63 32.6ZM5.64 36.521Q5.952 36.521 6.188 36.386Q6.424 36.252 6.585 36.034Q6.746 35.817 6.821 35.534Q6.897 35.251 6.897 34.955Q6.897 34.668 6.811 34.376Q6.726 34.084 6.56 33.852Q6.394 33.62 6.153 33.472Q5.911 33.324 5.6 33.324Q5.278 33.324 5.042 33.463Q4.806 33.602 4.655 33.824Q4.504 34.047 4.429 34.325Q4.353 34.603 4.353 34.89Q4.353 35.186 4.439 35.474Q4.524 35.761 4.69 35.997Q4.856 36.234 5.097 36.377Q5.338 36.521 5.64 36.521ZM8.857 37.215V32.6H9.893V33.625Q10.053 33.404 10.199 33.218Q10.345 33.032 10.536 32.897Q10.727 32.761 10.968 32.68Q11.21 32.6 11.521 32.6Q12.074 32.6 12.511 32.881Q12.949 33.163 13.14 33.666Q13.25 33.485 13.401 33.294Q13.552 33.103 13.753 32.947Q13.954 32.791 14.21 32.696Q14.467 32.6 14.789 32.6Q15.1 32.6 15.392 32.68Q15.683 32.761 15.985 32.957Q16.287 33.153 16.462 33.495Q16.638 33.837 16.638 34.198Q16.638 34.56 16.638 35.133V37.215H15.553V35.033Q15.553 34.581 15.543 34.294Q15.533 34.007 15.316 33.741Q15.1 33.475 14.668 33.475Q14.407 33.475 14.19 33.55Q13.974 33.625 13.803 33.736Q13.632 33.847 13.502 34.013Q13.371 34.178 13.371 34.4V37.215H12.285V35.033Q12.285 34.581 12.275 34.294Q12.265 34.007 12.049 33.741Q11.833 33.475 11.401 33.475Q11.069 33.475 10.797 33.585Q10.526 33.696 10.33 33.857Q10.134 34.018 10.028 34.188Q9.923 34.359 9.923 34.49V37.215ZM21.524 37.215H20.439V36.34Q20.227 36.581 20.072 36.722Q19.916 36.863 19.725 36.973Q19.534 37.084 19.318 37.149Q19.101 37.215 18.86 37.215Q18.498 37.215 18.227 37.104Q17.955 36.993 17.774 36.812Q17.593 36.631 17.498 36.39Q17.402 36.149 17.402 35.887Q17.402 35.495 17.573 35.204Q17.744 34.912 18.026 34.731Q18.287 34.56 18.639 34.465Q18.991 34.369 19.323 34.319Q19.654 34.269 19.926 34.254Q20.197 34.239 20.288 34.239H20.439Q20.439 33.837 20.323 33.651Q20.207 33.465 20.016 33.409Q19.825 33.354 19.524 33.354Q18.921 33.354 18.337 33.716L18.116 32.892Q18.81 32.6 19.675 32.6Q20.067 32.6 20.408 32.696Q20.75 32.791 20.997 32.982Q21.243 33.173 21.384 33.46Q21.524 33.746 21.524 34.128ZM20.439 34.802H20.338Q20.026 34.802 19.725 34.842Q19.423 34.882 19.182 34.993Q18.941 35.103 18.79 35.304Q18.639 35.505 18.639 35.827Q18.639 36.099 18.775 36.259Q18.91 36.42 19.142 36.42Q19.313 36.42 19.489 36.375Q19.664 36.33 19.815 36.259Q19.966 36.189 20.087 36.104Q20.207 36.018 20.268 35.948Q20.439 35.767 20.439 35.515ZM22.61 37.215V32.6H23.646V33.625Q23.927 33.183 24.329 32.892Q24.731 32.6 25.274 32.6Q25.586 32.6 25.883 32.68Q26.179 32.761 26.476 32.957Q26.772 33.153 26.943 33.495Q27.114 33.837 27.114 34.198Q27.114 34.56 27.114 35.133V37.215H26.028V35.083Q26.028 34.611 26.018 34.309Q26.008 34.007 25.787 33.741Q25.566 33.475 25.043 33.475Q24.741 33.475 24.49 33.585Q24.239 33.696 24.063 33.852Q23.887 34.007 23.781 34.178Q23.676 34.349 23.676 34.48V37.215ZM32 37.215H30.914V36.34Q30.703 36.581 30.547 36.722Q30.391 36.863 30.2 36.973Q30.009 37.084 29.793 37.149Q29.577 37.215 29.336 37.215Q28.974 37.215 28.702 37.104Q28.431 36.993 28.25 36.812Q28.069 36.631 27.974 36.39Q27.878 36.149 27.878 35.887Q27.878 35.495 28.049 35.204Q28.22 34.912 28.501 34.731Q28.763 34.56 29.115 34.465Q29.467 34.369 29.798 34.319Q30.13 34.269 30.402 34.254Q30.673 34.239 30.763 34.239H30.914Q30.914 33.837 30.799 33.651Q30.683 33.465 30.492 33.409Q30.301 33.354 29.999 33.354Q29.396 33.354 28.813 33.716L28.592 32.892Q29.286 32.6 30.15 32.6Q30.542 32.6 30.884 32.696Q31.226 32.791 31.472 32.982Q31.719 33.173 31.859 33.46Q32 33.746 32 34.128ZM30.914 34.802H30.814Q30.502 34.802 30.2 34.842Q29.899 34.882 29.658 34.993Q29.416 35.103 29.265 35.304Q29.115 35.505 29.115 35.827Q29.115 36.099 29.25 36.259Q29.386 36.42 29.617 36.42Q29.788 36.42 29.964 36.375Q30.14 36.33 30.291 36.259Q30.442 36.189 30.562 36.104Q30.683 36.018 30.743 35.948Q30.914 35.767 30.914 35.515Z'],
+};
+const LOGO = (v, mosso) => `<span class="wm"><svg viewBox="${SCRITTA[v][0]}" aria-hidden="true">${SEGNO(mosso)}<path class="b2 scr" d="${SCRITTA[v][1]}"/></svg><span class="sr">romana</span></span>`;
+const ICONE_CONTO = { conto: 'Conto', casa: 'Casa', ristorante: 'Cena', pizza: 'Pizza', birra: 'Brindisi', festa: 'Festa', torta: 'Compleanno', regalo: 'Regalo', cuore: 'Coppia', lavoro: 'Lavoro',
+  aereo: 'Viaggio', auto: 'Auto', treno: 'Treno', barca: 'Barca', bici: 'Bici', montagna: 'Montagna', mare: 'Mare', tenda: 'Campeggio', sport: 'Sport', musica: 'Musica' };
+const icoOk = (k) => ICONE_CONTO[k] ? k : 'conto';
+const icoConto = (c) => ic(icoOk(c.icona));
+// icona del conto: un pulsante accanto al nome apre la griglia delle scelte
+const icoBtn = (k, aperta, attr = '') => `<button class="ico tocca" data-a="icone" aria-expanded="${!!aperta}" aria-label="Icona del conto: ${ICONE_CONTO[icoOk(k)]}" ${attr}>${ic(icoOk(k))}</button>`;
+const icoGriglia = (k) => `<div class="scelte">${Object.entries(ICONE_CONTO).map(([v, t]) => `<button class="ico ${icoOk(k) === v ? 'on' : ''}" data-a="iconaConto" data-v="${v}" aria-label="Icona ${t}" aria-pressed="${icoOk(k) === v}">${ic(v)}</button>`).join('')}</div>`;
+const icoMov = (m) => `<span class="ico ${m.tipo === 'versa' ? 'v' : ''}">${ic(m.tipo === 'versa' ? 'versa' : P.catDi(m))}</span>`;
+
+// iniziale; se due persone la condividono, si aggiunge la prima lettera che le distingue
+function iniziali(c, id) {
+  const L = (n) => Array.from(n.toUpperCase()), p = c.persone.find(x => x.id === id), n = L(p ? p.nome : '?');
+  const simili = P.persone(c).filter(x => x.id !== id && L(x.nome)[0] === n[0]).map(x => L(x.nome));
+  if (!simili.length || !p) return n[0];
+  let k = 1; while (k < n.length && simili.some(s => s[k] === n[k])) k++;
+  return n[0] + (n[k] || n[1] || '').toLowerCase();
+}
+const av = (c, id, cls = '') => {
+  if (id === P.CASSA) return `<span class="av cs ${cls}" aria-hidden="true">${ic('cassa')}</span>`;
+  const i = c.persone.filter(p => p.id !== P.CASSA).map(p => p.id).sort().indexOf(id);
+  return `<span class="av p${i < 0 ? 5 : i % 6} ${cls}" aria-hidden="true">${h(iniziali(c, id))}</span>`;
+};
+const pila = (c) => { const L = P.persone(c); return `<span class="pila">${L.slice(0, L.length > 5 ? 4 : 5).map(p => av(c, p.id)).join('')}${L.length > 5 ? `<span class="av">+${L.length - 4}</span>` : ''}</span>`; };
+const segno = (x) => (x > 0 ? '+' : '') + P.fmt(x);
+const tinta = (x) => x > 0 ? 'pos' : x < 0 ? 'neg' : 'mute';
+
+// ---------- testi delle icone i ----------
+const INFO = {
+  conti: ['Conti', 'Ogni conto raccoglie le spese di un viaggio, una cena o un periodo. A destra c\'è il tuo saldo: con il + devi avere, con il - devi dare.'],
+  link: ['Apri link', 'Copia il link dalla chat e incollalo qui.\nSu iPhone serve se usi romana dalla schermata Home: l\'app e Safari tengono i dati separati.'],
+  mov: ['Movimenti', 'Spesa: qualcuno paga per il gruppo o per alcuni.\nVersamento: soldi dati da una persona ad altre, per esempio una quota anticipata.\nIl totale somma solo le spese; i versamenti spostano i saldi.'],
+  saldi: ['A che punto siamo', 'Per ognuno: quanto ha pagato o versato, meno la sua parte e quanto ha ricevuto. Con il + deve avere, con il - deve dare. Tocca una persona per vedere da dove viene la cifra.'],
+  pareggio: ['Chi dà a chi', 'Il minor numero di pagamenti per andare in pari. Quando le spese sono finite, chiudi i movimenti e spunta ogni pagamento fatto: diventa un versamento nel conto. Puoi riaprire quando vuoi.'],
+  persone: ['Partecipanti', 'Il primo nome sei tu. Puoi aggiungere persone anche dopo: chi arriva a conto avviato può entrare anche nelle spese già segnate.'],
+  me: ['Tu sei', 'Serve a mostrare il tuo saldo e a firmare le tue modifiche e le tue proposte. Non cambia quello che puoi fare: quello lo decide il link.\nResta su questo dispositivo.'],
+  arr: ['Arrotondamento', 'Con 0,01 il conto torna al centesimo. Con 0,10, 0,50 o 1,00 i pagamenti del pareggio sono arrotondati e può restare una piccola differenza.'],
+  condividi: ['Condividi', 'Il conto viaggia dentro il link: niente account, niente server.\nLink modifica: chi lo apre aggiunge, cambia e approva le proposte; poi rimanda il suo link e le modifiche si uniscono.\nLink partecipa: chi lo apre legge e propone; le proposte entrano nei conti quando chi ha il link di modifica le approva.\nPer lavorare tutti alla pari manda a tutti il link di modifica; per avere un controllo manda agli altri il link partecipa.\nI ruoli sono una cortesia, non una protezione: chi riceve il link di modifica può tutto, e l\'app non sa chi ha creato il conto.\nIl file serve quando il link è troppo lungo: si apre da Impostazioni, Importa.\nIl punto sul pulsante indica modifiche o proposte non ancora inviate.'],
+  veloce: ['Testo veloce', 'Una riga o una virgola per movimento.\nNome importo descrizione: spesa tra tutti.\n... per Nome e Nome: solo tra loro.\n... tranne Nome: tutti gli altri.\nNome a Nome importo: soldi dati.\nSenza nome, vale chi ha pagato prima.\nCon la Cassa: "Anna 50 in cassa" è un versamento, "cassa 30 benzina" una spesa pagata dalla cassa.'],
+  prompt: ['Con Claude', 'Scrivi le tue note al posto della riga tra parentesi, poi apri in Claude o copia il testo in un\'altra IA. Incolla la risposta in Testo veloce.'],
+  registro: ['Registro', 'Ogni modifica, con chi l\'ha fatta e quando. Si unisce a quello degli altri quando vi scambiate i link.'],
+  ro: ['Partecipi', 'Hai aperto un link "partecipa": leggi il conto e, se vuoi, proponi spese, versamenti, persone, modifiche ed eliminazioni.\nTocca + per proporre una spesa, o un movimento per proporre di cambiarlo.\nLe proposte restano in attesa e non entrano nei saldi finché chi ha il link di modifica non le approva.\nSe ricevi il link di modifica, il conto diventa modificabile.'],
+  proposte: ['Proposte', 'Chi partecipa propone spese, versamenti, persone, modifiche ed eliminazioni: restano in attesa e non entrano nei saldi.\nInvia proposte manda un link breve, con le sole proposte.\nChi ha il link di modifica vede l\'effetto sui conti, approva o rifiuta, anche con una nota, poi rimanda il conto aggiornato.\nUna proposta rifiutata resta visibile a chi l\'ha fatta finché la toglie.\nChiudendo il conto le proposte in sospeso vengono rifiutate.'],
+  sicurezza: ['Proposte e link', 'Un link già mandato non si può spegnere, perché il conto viaggia dentro il link. Puoi però decidere cosa entra nel tuo telefono.\nAccetta proposte: se lo spegni, le proposte nuove restano fuori e chi partecipa non può più farne, appena riceve il conto aggiornato. Quelle già arrivate restano da decidere.\nRinnova i link: i link vecchi non aggiornano più il conto. Manda il link nuovo solo a chi vuoi: gli altri tengono la copia che hanno, ma non ricevono né mandano più nulla.\nSe due persone rinnovano nello stesso momento nascono due conti separati.\nSono cortesie, non protezioni: può usarle chiunque abbia il link di modifica.'],
+  arrivo: ['Cosa cambia', 'Il conto ricevuto non entra da solo: qui vedi cosa cambierebbe nella tua copia, e scegli.\nAccetta unisce tutto. Rifiuta lascia la tua copia com\'è; dall\'altra parte non cambia nulla e le stesse novità tornano con il prossimo link.\nPer gli stessi dati vale la modifica più recente.'],
+  effetto: ['Effetto sui conti', 'Come cambierebbero i conti approvando: totale delle spese, saldo delle persone toccate e, se c\'è la Cassa, quanto contiene.\nA sinistra adesso, a destra dopo.'],
+  vedi: ['Vedi', 'Cambia solo quello che vedi su questo telefono: i conti restano uguali e gli altri non se ne accorgono.\nCerca guarda la descrizione. Con una persona scelta restano i movimenti che la toccano: ha pagato, o ha una parte.\nAzzera torna alla vista di partenza.'],
+  cassa: ['Cassa comune', 'Un fondo dentro il conto: ognuno versa in cassa e le spese si pagano da lì.\nQuota iniziale: quanto ha già versato ognuno; diventa un versamento a testa.\nIn cassa: quanto è stato versato, meno quanto è stato speso e reso.\nChi paga di tasca sua segna una spesa normale: il resto finale ne tiene conto.\nSe le spese superano i versamenti compare un avviso, con la quota a testa per ricaricare.\nAlla chiusura il pareggio dice quanto la cassa rende a ciascuno, o chi deve ancora versare.\nSi accende quando vuoi, anche a conto avviato; si spegne solo se non ha movimenti.'],
+  quote: ['Divisione', 'Uguale: parti uguali tra le persone scelte.\nQuote: chi vale per due ha 2 quote, per esempio una coppia.\nImporti: scrivi la parte di ciascuno; la somma deve tornare.'],
+  cestino: ['Cestino', 'I conti eliminati restano qui 30 giorni, poi spariscono da questo dispositivo.'],
+  ingresso: ['Spese già segnate', 'Chi arriva a conto avviato parte da zero ed entra solo nelle spese nuove.\nSe deve entrare anche in spese già segnate, spuntale qui: vengono divise di nuovo contando anche lui.\nLe spese divise a importi non compaiono: lì le parti sono scritte a mano.\nLa scelta resta nel Registro.'],
+  categorie: ['Dove sono andati i soldi', 'Le spese sommate per tipo, dalla più grande.\nIl tipo è l\'icona della spesa: per cambiarlo apri la spesa e tocca l\'icona.\nI versamenti non contano.']
+};
+const GUIDA = [
+  ['A cosa serve', 'A dividere le spese di un gruppo e a tornare in pari con pochi pagamenti.'],
+  ['Come funziona', 'Crea un conto e aggiungi chi partecipa.\nCon + segna le spese: chi ha pagato, quanto, tra chi.\nIn Saldi vedi chi deve dare e chi deve ricevere.\nAlla fine chiudi i movimenti e spunta i pagamenti fatti.\nPer usarlo in gruppo manda un link: con quello di modifica gli altri aggiungono le loro spese e rimandano il loro link; con quello "partecipa" leggono e propongono.\nQuando ti arriva un conto aggiornato vedi prima cosa cambia, poi accetti o rifiuti.'],
+  ['Cassa', 'È un fondo comune: ognuno versa in cassa e le spese si pagano da lì.\nSi accende alla creazione del conto, oppure dopo dal conto: puoi indicare la quota iniziale di ognuno e, se ci sono già delle spese, quali erano pagate dal fondo.\nIn Saldi vedi quanto c\'è in cassa, quanto ha versato ognuno e il resto che gli spetta.\nAlla chiusura il pareggio dice quanto la cassa rende a ciascuno.'],
+  ['Chi modifica e chi partecipa', 'Lo decide il link. Chi ha il link di modifica aggiunge, cambia e approva; chi ha il link "partecipa" legge e propone.\nPrima di decidere si vede l\'effetto della proposta sui conti.\nI movimenti nati o cambiati da una proposta portano una spunta: aprili per sapere chi l\'ha proposta, chi l\'ha approvata e quando.\nLa campanella raccoglie proposte, esiti e novità arrivate dagli altri; il punto segna quelle non lette.'],
+  ['Proposte e link', 'Dal conto, chi ha il link di modifica può spegnere le proposte o rinnovare i link.\nDopo un rinnovo i link vecchi non aggiornano più il conto: manda quello nuovo solo a chi vuoi.\nChi apre il link nuovo sostituisce la sua copia. Se è di modifica, le sue modifiche non ancora inviate si uniscono; se è "partecipa", si perdono, e l\'app lo dice prima.\nSe due persone rinnovano nello stesso momento nascono due conti separati: tenetene uno.'],
+  ['Elenco dei movimenti', 'Ogni giorno mostra i tre movimenti più recenti; "Altri" apre i seguenti, e toccando la data il giorno si chiude o si apre.\nSotto l\'importo c\'è chi ha aggiunto il movimento e a che ora.\nIl pulsante accanto a Movimenti cerca, raggruppa, ordina e filtra per persona; Azzera torna alla vista di partenza.'],
+  ['Opzioni', 'Una spesa si divide in parti uguali, a quote o a importi.\nL\'icona della spesa si sceglie da sola dalla descrizione: toccala per cambiarla.\nAnche il conto ha la sua icona, accanto al nome: toccala per sceglierne un\'altra.\nTesto veloce aggiunge più movimenti insieme, scritti o dettati.\nL\'arrotondamento evita i pagamenti con i centesimi.\nChi arriva dopo può entrare anche nelle spese già segnate.\nIn Saldi trovi anche dove sono andati i soldi, per tipo di spesa.'],
+  ['Esempio', 'Anna paga 30,00 di benzina per Anna, Luca e Sara: la parte di ciascuno è 10,00. Anna ha saldo +20,00, Luca e Sara -10,00. Quando Luca e Sara danno 10,00 ad Anna, siete pari.'],
+  ['Attenzione', 'I dati stanno solo su questo dispositivo: fai ogni tanto un backup dalle Impostazioni.\nI ruoli sono una cortesia, non una protezione: chi ha un link ha i dati, e chi ha il link di modifica può tutto.\nSu iPhone l\'app nella schermata Home e Safari hanno dati separati: copia il link dalla chat e usa Apri link.\nDue persone con lo stesso nome, aggiunte da telefoni diversi, diventano una sola quando i conti si uniscono.'],
+  ['Le parole', 'Conto: le spese di un viaggio, una cena, un periodo.\nSpesa: qualcuno paga per più persone.\nVersamento: soldi dati da una persona ad altre.\nSaldo: quanto devi ricevere (+) o dare (-).\nPareggio: i pagamenti che riportano tutti a zero.\nRegistro: chi ha cambiato cosa, e quando.\nCassa: il fondo comune del conto.\nProposta: un movimento o una persona in attesa di approvazione.']
+];
+
+// ---------- stato ----------
+const K = 'pari.v1';
+const base0 = () => ({ conti: {}, me: {}, ro: {}, cond: {}, inviato: {}, visti: {}, pinv: {}, nov: {}, vista: {}, cestino: {}, backup: 0, promemoria: 0, ultimo: null, imp: { tema: 'auto', splash: true, info: true } });
+let S, illeggibile = false;
+function leggi() {
+  const b = base0(); let d = {}, testo = null;
+  try { testo = localStorage.getItem(K); d = JSON.parse(testo || '{}') || {}; }
+  catch { illeggibile = true; try { localStorage.setItem(K + '.copia', testo); } catch { } }
+  S = Object.assign(b, d); S.imp = Object.assign(base0().imp, S.imp);
+}
+leggi();
+const U = { giu: {}, tutti: {}, vista: S.ultimo && S.conti[S.ultimo] ? 'conto' : 'conti', tab: 'mov', fogli: [], nonSalva: false };
+const C = () => S.conti[S.ultimo];
+const ro = (c) => !!S.ro[c.id];
+const ultima = (c) => c.log.length ? c.log[c.log.length - 1].t : c.creato;
+const sporco = (c) => c.log.length && ultima(c) > (S.cond[c.id] || 0);
+const io = (c) => P.persone(c).find(p => p.id === S.me[c.id]);
+// il link decide: chi ha aperto un link "partecipa" (ro) legge e propone, chi ha il link di modifica può tutto
+const firma = (c, m) => { const a = io(c); if (a) m.aut = a.id; return m; }; // un movimento nuovo ricorda chi l'ha aggiunto
+const fermo = (c) => c.stato === 'chiuso' || (ro(c) && c.noprop); // qui non si aggiunge e non si propone
+const daInviare = (c) => !fermo(c) && P.inAttesa(c).some(p => p.u > (S.pinv[c.id] || 0));
+// avvisi di questo telefono: le proposte da decidere, l'esito delle proprie, e le voci del Registro arrivate dagli altri
+const avvisi = (c) => {
+  const me = S.me[c.id], mia = (p) => !!me && p.da === me, nov = new Set(S.nov[c.id]), mie = new Set((c.prop || []).filter(mia).map(p => p.id));
+  return [...P.proposte(c).filter(p => p.stato === 'attesa' ? !ro(c) && !mia(p) : mia(p)).map(p => ({ k: p.id + ':' + p.stato, t: p.u, p })),
+    ...c.log.filter(l => nov.has(l.id) && !(me && l.p === me) && !mie.has(l.q)).map(l => ({ k: l.id, t: l.t, l }))].sort((a, b) => b.t - a.t).slice(0, 30);
+};
+const nonLetti = (c, L = avvisi(c)) => L.filter(x => !(S.visti[c.id] || []).includes(x.k));
+const letti = (c) => { S.visti[c.id] = avvisi(c).map(x => x.k); };
+const autore = (c) => io(c)?.nome || 'Qualcuno';
+const V = (c, x) => P.fmtV(x, c.valuta);
+const tempo = (c) => Math.max(ora(), ultima(c) + 1); // sempre dopo l'ultima modifica, anche con orologi diversi
+const inviato = (c) => { S.cond[c.id] = Math.max(ora(), ultima(c)); S.inviato[c.id] = ora(); };
+const mettiSe = (o, k, v) => { if (v === undefined) delete o[k]; else o[k] = v; };
+
+function salva() {
+  for (const id in S.conti) S.conti[id].v = P.versione(S.conti[id]);
+  try { localStorage.setItem(K, JSON.stringify(S)); U.nonSalva = false; } catch { U.nonSalva = true; }
+}
+function segnaVoce(c, t, x, q) { c.log.push({ id: P.uid(), t, a: autore(c), p: io(c)?.id, x, ...(q && { q }) }); } // q: la proposta di cui parla la voce
+function cambia(c, fn, x, q) {
+  const t = tempo(c); fn(c, t); segnaVoce(c, t, x, q);
+  salva(); render();
+}
+
+// ---------- avvisi ----------
+let tT;
+function toast(msg, az, fn) {
+  clearTimeout(tT);
+  const box = $('#avvisi');
+  box.innerHTML = `<div class="toast"><span>${h(msg)}</span>${az ? `<button>${h(az)}</button>` : ''}</div>`;
+  const t = box.firstChild, via = () => { t.classList.add('via'); setTimeout(() => t.remove(), 200); };
+  if (az) t.querySelector('button').onclick = () => { clearTimeout(tT); t.remove(); fn(); };
+  tT = setTimeout(via, az ? 6000 : 2600);
+}
+const info = (n) => S.imp.info ? `<button class="info" data-a="info" data-n="${n}" aria-label="Spiegazione: ${h(INFO[n][0])}">${ic('info')}</button>` : '';
+
+// ---------- fuoco: resta dov'era anche se la pagina si ridisegna ----------
+function chiave(el) {
+  const d = el && el.dataset; if (!d) return null;
+  const s = ['a', 'k', 'q', 'ch', 'id', 'v', 'n', 'i', 'm'].filter(k => k in d).map(k => `[data-${k}="${CSS.escape(d[k])}"]`).join('');
+  return s || null;
+}
+function conFuoco(r, fn) {
+  const el = r.contains(document.activeElement) ? document.activeElement : null, k = chiave(el);
+  const val = el?.dataset.ch ? el.value : null, a = el?.selectionStart, b = el?.selectionEnd;
+  fn();
+  const n = k && $(k, r); if (!n) return;
+  if (val != null) n.value = val;
+  n.focus({ preventScroll: true });
+  if (a != null) try { n.setSelectionRange(a, b); } catch { }
+}
+
+// ---------- viste ----------
+const scuro = matchMedia('(prefers-color-scheme: dark)');
+const tema = () => S.imp.tema === 'auto' ? (scuro.matches ? 'scuro' : 'chiaro') : S.imp.tema;
+let premuto = false, attesa = false; // un ridisegno tra pressione e rilascio farebbe perdere il tocco
+function render() {
+  if (premuto) { attesa = true; return; }
+  attesa = false;
+  const t = tema(); document.documentElement.dataset.tema = t;
+  document.querySelectorAll('meta[name=theme-color]').forEach(m => { m.content = t === 'scuro' ? '#1C1814' : '#F3EEE2'; });
+  if (U.vista === 'conto' && !C()) U.vista = 'conti';
+  const app = $('#app'), k = U.vista + (U.vista === 'conto' ? U.tab + S.ultimo : ''), entra = k !== U.k; U.k = k;
+  conFuoco(app, () => {
+    app.className = entra ? 'entra' : ''; // le animazioni di ingresso solo quando cambia la vista
+    app.innerHTML = U.vista === 'conti' ? vConti() : vConto(C());
+  });
+  if (entra) scrollTo(0, 0);
+  renderFoglio();
+}
+
+const avvisoSalva = () => U.nonSalva ? `<div class="striscia err">${ic('avviso')}<span>Non riesco a salvare qui. Fai una copia.</span><button data-a="esporta">Esporta</button></div>` : '';
+function stato(c) {
+  if (ro(c)) return `<span class="pill">${ic('occhio')}Partecipi</span>`;
+  if (c.stato !== 'chiuso') return '';
+  return P.pagamenti(c).length ? `<span class="pill acc">${ic('chiuso')}Chiuso</span>` : `<span class="pill ok">${ic('ok')}Pari</span>`;
+}
+const mioSaldo = (c) => io(c) && P.movimenti(c).length ? P.saldi(c).find(s => s.id === S.me[c.id]).saldo : null;
+const saldoTesto = (x) => `<span class="sd ${tinta(x)}"><span class="mono">${segno(x)}</span></span>`;
+const parola = (x) => x > 0 ? 'deve avere' : x < 0 ? 'deve dare' : 'in pari';
+
+function serveBackup() {
+  const L = Object.values(S.conti).filter(c => P.movimenti(c).length);
+  if (!L.length || ora() < S.promemoria) return false;
+  return S.backup ? ora() - S.backup > 30 * GIORNO : ora() - Math.min(...L.map(c => c.creato || ora())) > 7 * GIORNO;
+}
+
+function rigaConto(c) {
+  const mio = mioSaldo(c), st = stato(c), nl = nonLetti(c).length;
+  return `<div class="riga due"><button class="rb" data-a="apri" data-id="${c.id}">
+      <span class="ico">${icoConto(c)}</span>
+      <span class="tx"><span class="r1"><span class="t1">${nl ? '<i class="punto"></i><span class="sr">Avvisi non letti. </span>' : ''}${h(c.nome)}</span>${mio == null ? '' : `<span class="sr">Il tuo saldo</span>${saldoTesto(mio)}`}</span>
+      <span class="t2">${pila(c)}<span class="mono">${V(c, P.totaleSpese(c))}</span><span class="sp"></span>${st}</span></span></button>
+    <button class="ib" data-a="menuC" data-id="${c.id}" aria-label="Opzioni di ${h(c.nome)}">${ic('altroMenu')}</button></div>`;
+}
+const esempi = `<div class="fila"><button class="btn ghost" data-a="esempio">${ic('bilancia')}Alla romana</button><button class="btn ghost" data-a="esempio" data-v="cassa">${ic('cassa')}Con Cassa</button></div>`;
+function vConti() {
+  const L = Object.values(S.conti).sort((a, b) => ultima(b) - ultima(a));
+  const ap = L.filter(c => c.stato !== 'chiuso'), ch = L.filter(c => c.stato === 'chiuso'), mostra = U.chiusi ?? !ap.length;
+  return `<header class="top"><h1 class="tit">${LOGO('accanto')}</h1>
+    <button class="ib" data-a="imp" aria-label="Impostazioni">${ic('impo')}</button></header>
+    <main>${avvisoSalva()}${L.length ? '' : `<div class="vuoto">${MARK()}<p>Facciamo alla romana?</p><button class="btn acc" data-a="nuovoConto">${ic('piu')}Nuovo conto</button><p class="nota">Oppure prova un esempio</p>${esempi}</div>`}
+    ${ap.length ? `<div class="sez"><h2>Aperti</h2><span class="sp"></span>${info('conti')}</div><div class="card lista">${ap.map(rigaConto).join('')}</div>` : ''}
+    ${ch.length ? `<div class="sez"><button class="apri" data-a="togChiusi" aria-expanded="${mostra}">Chiusi<span class="num">${ch.length}</span>${ic('giu', mostra ? 'su' : '')}</button><span class="sp"></span>${ap.length ? '' : info('conti')}</div>${mostra ? `<div class="card lista">${ch.map(rigaConto).join('')}</div>` : ''}` : ''}
+    ${serveBackup() ? `<div class="striscia">${ic('scarica')}<span>Fai una copia dei conti</span><button data-a="esporta">Esporta</button><button class="mute" data-a="rinvia">Più tardi</button></div>` : ''}</main>
+    <div class="bot"><nav class="az">${L.length ? `<button class="btn acc" data-a="nuovoConto">${ic('piu')}Nuovo conto</button>` : ''}<button class="btn ghost" data-a="apriLink">${ic('link')}Apri link</button></nav></div>`;
+}
+
+function vConto(c) {
+  const mod = !ro(c), inv = mod ? sporco(c) : daInviare(c), avv = avvisi(c), nl = nonLetti(c, avv).length;
+  const tb = (v, i, t) => `<button class="tb ${U.tab === v ? 'on' : ''}" data-a="tab" data-v="${v}"${U.tab === v ? ' aria-current="page"' : ''}>${ic(i)}${t}</button>`;
+  return `<header class="top">
+      <button class="ib" data-a="conti" aria-label="Tutti i conti">${ic('indietro')}</button>
+      <button class="tit" data-a="contoMenu"><h1>${h(c.nome)}</h1></button>
+      ${avv.length ? `<button class="ib ${nl ? 'dot' : ''}" data-a="avvisi" aria-label="Avvisi${nl ? `, ${nl} non ${nl === 1 ? 'letto' : 'letti'}` : ''}">${ic('campana')}</button>` : ''}
+      <button class="ib ${inv ? 'dot' : ''}" data-a="condividi" aria-label="Condividi${inv ? (mod ? ', modifiche non inviate' : ', proposte non inviate') : ''}">${ic('condividi')}</button>
+      <button class="ib" data-a="contoMenu" data-v="2" aria-label="Opzioni del conto">${ic('altroMenu')}</button></header>
+    <main>${avvisoSalva()}${U.tab === 'saldi' ? vSaldi(c) : vMov(c)}</main>
+    <div class="bot"><nav>${tb('mov', 'elenco', 'Movimenti')}
+      ${!fermo(c) ? `<button class="fab" data-a="nuovoMov" aria-label="${mod ? 'Nuovo movimento' : 'Proponi una spesa'}">${ic('piu')}</button>` : ''}
+      ${tb('saldi', 'bilancia', 'Saldi')}</nav></div>`;
+}
+
+const verso = (c, m) => `<span class="nm">${h(P.nomeDi(c, m.da))}</span>${FR}<span class="nm">${h(Object.keys(P.quoteDi(m)).map(k => P.nomeDi(c, k)).join(', '))}</span>`;
+const comeDivisa = (c, m) => [P.perTesto(c, m.div === 'importi' ? Object.keys(P.quoteDi(m)) : m.per || []), m.div === 'quote' ? 'a quote' : m.div === 'importi' ? 'a importi' : ''].filter(Boolean).join(', ');
+const spunta = (m) => m.pr ? `${ic('ok', 'pos sp')}<span class="sr">Da una proposta approvata</span>` : ''; // solo sui movimenti nati o cambiati da una proposta
+function testoRiga(c, m) {
+  if (m.tipo === 'versa') return `<span class="tx"><span class="t1 vs">${verso(c, m)}</span><span class="t2"><span class="tr">${h(m.pg ? 'Pareggio' : m.desc || 'Versamento')}</span>${spunta(m)}</span></span>`;
+  const d = comeDivisa(c, m);
+  return `<span class="tx"><span class="t1">${h(m.desc || 'Spesa')}</span><span class="t2">${av(c, m.da)}<span class="tr">${h(P.nomeDi(c, m.da))}${d ? ' - ' + h(d) : ''}</span>${spunta(m)}</span></span>`;
+}
+const perGiorno = (L, data, riga) => { // elenco diviso per giorno, una carta ciascuno
+  const g = new Map(); L.forEach(x => { const k = data(x); g.has(k) ? g.get(k).push(x) : g.set(k, [x]); });
+  return [...g].map(([k, v]) => `<div class="blocco"><h3 class="giorno">${nomeGiorno(k)}</h3><div class="card lista">${v.map(riga).join('')}</div></div>`).join('');
+};
+// importo e, sotto in piccolo, chi l'ha aggiunto e quando: l'ora sotto il suo giorno, la data nelle altre viste
+function importo(c, m, conData) {
+  const chi = m.aut ? P.nomeDi(c, P.canonica(c, m.aut)) : '?', q = conData ? P.dataIt(m.data).slice(0, 5) : m.c > 1e11 ? oraDi(m.c) : '';
+  return `<span class="am"><span>${P.fmt(m.imp)}</span><span class="cq">${chi === '?' ? '' : `<span class="tr">${h(chi)}</span>`}${q ? `<span>${q}</span>` : ''}</span></span>`;
+}
+function grande(c) {
+  const [i, d] = P.fmt(P.totaleSpese(c)).split(',');
+  return `<div class="gr"><div class="big" style="--n:${(i.length * .58 + 1 + c.valuta.length * .3).toFixed(2)}"><span class="sr">Totale spese</span>${i}<small>,${d}</small><i>${h(c.valuta)}</i></div></div>`;
+}
+
+// cosa chiede una proposta, in parole: per il Registro, gli avvisi e il riquadro delle rifiutate
+const COSA = { nuova: 'propone', modifica: 'propone una modifica', elimina: 'propone di eliminare', persona: 'propone una persona' };
+function cosaProp(c0, p) {
+  if (p.tipo === 'persona') return 'la persona ' + p.per.nome;
+  const c = P.conPersone(c0, p), o = p.rif && c.mov.find(x => x.id === p.rif), m = p.tipo === 'nuova' ? p.mov || o : o;
+  if (!m) return 'un movimento che non c\'è più';
+  if (p.tipo !== 'modifica') return (p.tipo === 'elimina' ? 'eliminazione di ' : '') + testoMov(c, m);
+  const d = p.stato !== 'ok' && !o.del ? P.differenze(c, o, P.movProposto(c, p)) : ''; // approvata, la differenza non c'è più: è già nel movimento
+  return `modifica di ${o.tipo === 'versa' ? 'un versamento' : o.desc || 'Spesa'}${d && ': ' + d}`;
+}
+const personaProp = (c, p) => av({ persone: [...c.persone, p.per] }, p.per.id, 'm pp');
+function rigaProp(c0, p) {
+  const c = P.conPersone(c0, p), m = P.movProposto(c, p), pers = p.tipo === 'persona';
+  return `<button class="riga" data-a="proposta" data-id="${p.id}">${pers ? personaProp(c0, p) : m ? icoMov(m) : `<span class="ico err">${ic('avviso')}</span>`}<span class="tx">
+      ${pers ? `<span class="t1">${h(p.per.nome)}</span>` : !m ? '<span class="t1">Movimento non più presente</span>' : m.tipo === 'versa' ? `<span class="t1 vs">${verso(c, m)}</span>` : `<span class="t1">${h(m.desc || 'Spesa')}</span>`}
+      <span class="t2">${av(c, p.da)}<span class="tr">${h(P.nomeDi(c, p.da))} ${COSA[p.tipo]}</span></span></span>${m ? `<span class="am">${P.fmt(m.imp)}</span>` : ''}</button>`;
+}
+// effetto sui conti, prima e dopo: lo stesso riquadro per una proposta, un conto che arriva e la Cassa che si accende
+function effetto(b, k) {
+  const v = (x, y, s) => `<span class="mono">${x === y ? s(y) : s(x) + FR + s(y)}</span>`;
+  const r = [`<span class="nm">Totale spese</span>${v(...k.tot, P.fmt)}`];
+  if (k.cassa) r.push(`<span class="nm">In cassa</span>${v(...k.cassa, P.fmt)}`);
+  k.saldi.forEach(x => r.push(`<span class="nm">${av(b, x.id)}${h(x.nome)}</span>${v(x.da, x.a, segno)}`));
+  return `${lab('Effetto sui conti', info('effetto'))}<div class="eff">${r.map(x => `<div>${x}</div>`).join('')}</div>`;
+}
+// in cima ai Movimenti: le proposte in attesa e, per chi le ha fatte, quelle rifiutate, finché le toglie
+function vProposte(c) {
+  const L = P.proposte(c), att = P.inAttesa(c), no = L.filter(p => p.stato === 'no' && p.da === S.me[c.id]);
+  if (!att.length && !no.length) return '';
+  return `<div class="sez"><h2>Proposte</h2>${att.length ? `<span class="num">${att.length}</span>` : ''}<span class="sp"></span>${info('proposte')}</div>
+    ${no.map(p => `<div class="striscia err">${ic('avviso')}<span>Rifiutata${p.chi ? ' da ' + h(P.nomeDi(c, p.chi)) : ''}: ${frecce(cosaProp(c, p))}${p.nota ? ' - ' + h(p.nota) : ''}</span><button data-a="togliProp" data-id="${p.id}">Togli</button></div>`).join('')}
+    ${att.length ? `<div class="card lista">${att.map(p => rigaProp(c, p)).join('')}</div>` : ''}
+    ${ro(c) && att.length && c.noprop ? '<p class="nota">Le proposte sono spente: chi ha il link di modifica non le riceve. Puoi ritirarle.</p>' : ''}
+    ${ro(c) && att.length && !fermo(c) ? `<button class="btn ${daInviare(c) ? 'acc' : 'ghost'} mt" data-a="inviaProposte">${ic('invia')}${att.length === 1 ? 'Invia proposta' : 'Invia proposte'}</button>` : ''}`;
+}
+
+// vista dell'elenco: resta su questo telefono e non viaggia nei link
+const vista = (c) => ({ ...P.VISTA, ...S.vista[c.id] });
+const diversa = (v) => Object.keys(P.VISTA).some(k => v[k] !== P.VISTA[k]);
+const quantiVisti = (c) => P.vedi(c, vista(c)).reduce((a, g) => a + g.mov.length, 0);
+function elencoMov(c) {
+  const v = vista(c), base = !diversa(v), G = P.vedi(c, v), giorno = v.per === 'giorno';
+  if (!G.length) return `<div class="vuoto">${ic('altro')}<p>${base ? 'Nessun movimento' : 'Nessun movimento con questa vista'}</p></div>`;
+  return G.map(g => {
+    const id = [c.id, v.per, g.k].join('|'), giu = !!U.giu[id], n = g.mov.length, corto = base && n > 4 && !U.tutti[id]; // di partenza ogni giorno mostra i tre più recenti
+    const riga = (m) => `<button class="riga" data-a="mov" data-id="${m.id}">${icoMov(m)}${testoRiga(c, m)}${importo(c, m, !giorno)}</button>`;
+    return `<div class="blocco">${v.per === 'niente' ? '' : `<h3 class="giorno"><button data-a="gruppo" data-id="${h(id)}" aria-expanded="${!giu}"><span>${h(giorno ? nomeGiorno(g.k) : g.tit)}</span>${g.tot ? `<span class="mono">${P.fmt(g.tot)}</span>` : ''}${ic('giu', giu ? '' : 'su')}</button></h3>`}
+      ${giu ? '' : `<div class="card lista">${(corto ? g.mov.slice(0, 3) : g.mov).map(riga).join('')}${corto ? `<button class="riga altri" data-a="altri" data-id="${h(id)}">Altri ${n - 3}${ic('giu')}</button>` : ''}</div>`}</div>`;
+  }).join('');
+}
+function vMov(c) {
+  const mio = mioSaldo(c), n = P.persone(c).length, k = P.cassa(c), ci = P.movimenti(c).length > 0, div = diversa(vista(c));
+  return `<div class="card hero">${grande(c)}<div class="sub">${pila(c)}<span aria-label="${n} partecipanti">${n}</span>${k ? `<span class="pill ${k.rosso ? 'neg' : ''}">${ic('cassa')}<span class="sr">In cassa</span><span class="mono">${P.fmt(k.dentro)}</span></span>` : ''}${stato(c)}<span class="sp"></span>
+      ${mio == null ? '' : `<span class="mio"><span class="sr">Il tuo saldo</span>${av(c, S.me[c.id])}${saldoTesto(mio)}</span>`}</div></div>
+    ${vProposte(c)}
+    <div class="sez"><h2>Movimenti</h2><span class="sp"></span>${div ? '<button class="azz" data-a="azzera">Azzera</button>' : ''}${ci || div ? `<button class="info ${div ? 'dot' : ''}" data-a="vedi" aria-label="Vedi: cerca, raggruppa e ordina${div ? ', vista cambiata' : ''}">${ic('vedi')}</button>` : ''}${!fermo(c) ? `<button class="info" data-a="veloce" aria-label="Testo veloce">${ic('note')}</button>` : ''}${info(ro(c) ? 'ro' : 'mov')}</div>
+    ${elencoMov(c)}`;
+}
+
+function vSaldi(c) {
+  const sal = P.saldi(c).filter(s => s.id !== P.CASSA), k = P.cassa(c), pg = P.pagamenti(c), mod = !ro(c), chiuso = c.stato === 'chiuso', max = Math.max(1, ...sal.map(s => Math.abs(s.saldo)));
+  // la Cassa sta a parte, non fra le persone: quanto c'è dentro, chi la tiene, l'avviso se è in rosso e il gesto per versare
+  const fondo = !k ? '' : `<div class="sez"><h2>Cassa</h2><span class="sp"></span>${info('cassa')}</div>
+    <div class="card lista"><button class="riga" data-a="estratto" data-id="${P.CASSA}">${av(c, P.CASSA, 'm')}<span class="tx"><span class="r1"><span class="t1">In cassa</span><span class="mono ${k.rosso ? 'neg' : ''}">${V(c, k.dentro)}</span></span>
+      <span class="t2"><span class="tr">${k.tiene ? 'La tiene ' + h(P.nomeDi(c, k.tiene)) : `Versati ${P.fmt(k.versato)}, spesi ${P.fmt(k.speso)}`}</span></span></span></button></div>
+    ${k.rosso ? `<div class="striscia err">${ic('avviso')}<span>Le spese superano i versamenti di ${V(c, -k.dentro)}. Per ricaricare: ${V(c, k.ricarica)} a testa.</span></div>` : ''}
+    ${fermo(c) ? '' : `<button class="btn ghost mt" data-a="versaCassa">${ic('cassa')}Versa in cassa</button>`}`;
+  const righe = sal.map(s => `<button class="riga sal" data-a="estratto" data-id="${s.id}">${av(c, s.id, 'm')}<span class="tx"><span class="r1"><span class="t1">${h(s.nome)}</span>
+      ${s.saldo ? saldoTesto(s.saldo) : ic('ok', 'pos')}</span>
+      <span class="t2">${parola(s.saldo)}</span><span class="barra">${s.saldo ? `<i class="${tinta(s.saldo)}" style="width:${Math.abs(s.saldo) / max * 50}%"></i>` : ''}</span></span></button>`).join('');
+  const da = pg.map((t, i) => {
+    const x = `${chiuso ? `<span class="chk"></span>` : av(c, t.da, 'm')}<span class="tx"><span class="t1 vs">${verso(c, { da: t.da, per: [t.a], imp: t.imp })}</span></span><span class="am">${P.fmt(t.imp)}</span>`;
+    return mod && chiuso ? `<button class="riga" data-a="segna" data-i="${i}" role="checkbox" aria-checked="false">${x}</button>` : `<div class="riga ${chiuso ? '' : 'ante'}">${x}</div>`;
+  }).join('');
+  const ok = (chiuso ? P.fatti(c) : []).map(m => {
+    const x = `<span class="chk on">${ic('ok')}</span><span class="tx"><span class="t1 vs">${verso(c, m)}</span></span><span class="am">${P.fmt(m.imp)}</span>`;
+    return mod ? `<button class="riga fatto" data-a="annullaSegna" data-id="${m.id}" role="checkbox" aria-checked="true">${x}</button>` : `<div class="riga fatto">${x}</div>`;
+  }).join('');
+  const festa = U.festa; U.festa = false;
+  const cat = P.perCategoria(c), tot = P.totaleSpese(c) || 1;
+  const dove = !cat.length ? '' : `<div class="sez"><button class="apri" data-a="togCat" aria-expanded="${!!U.cat}">Dove sono andati i soldi<span class="num">${cat.length}</span>${ic('giu', U.cat ? 'su' : '')}</button><span class="sp"></span>${info('categorie')}</div>
+    ${U.cat ? `<div class="card lista">${cat.map(x => `<div class="riga"><span class="ico">${ic(x.k)}</span><span class="tx"><span class="r1"><span class="t1">${x.nome}</span><span class="mono">${P.fmt(x.tot)}</span></span>
+      <span class="t2"><span>${x.n === 1 ? '1 spesa' : x.n + ' spese'}</span><span class="sp"></span><span class="mono">${Math.round(x.tot / tot * 100)}%</span></span><span class="fetta"><i style="width:${Math.max(2, x.tot / cat[0].tot * 100)}%"></i></span></span></div>`).join('')}</div>` : ''}`;
+  return `${fondo}<div class="sez"><h2>A che punto siamo</h2><span class="sp"></span>${info('saldi')}</div><div class="card lista">${righe}</div>
+    <div class="sez"><h2>Chi dà a chi</h2>${c.arr > 1 ? `<span class="pill">arrot. ${P.fmt(c.arr)}</span>` : ''}<span class="sp"></span>${info('pareggio')}</div>
+    ${pg.length ? '' : `<div class="card pari ${festa ? 'anima' : ''}">${MARK(festa)}<b>Siete pari</b></div>`}
+    ${da || ok ? `<div class="card lista ${pg.length ? '' : 'mt'}">${da}${ok}</div>` : ''}
+    ${!mod || !P.movimenti(c).length ? '' : chiuso ? `<button class="btn ghost mt" data-a="riapri">${ic('aperto')}Riapri i movimenti</button>` : `<button class="btn ghost mt" data-a="chiudiMovimenti">${ic('chiuso')}Chiudi i movimenti</button>`}
+    ${dove}`;
+}
+
+// ---------- fogli dal basso ----------
+const top = () => U.fogli[U.fogli.length - 1];
+function apri(f) { f.torna = chiave(document.activeElement); U.fogli.push(f); renderFoglio(); }
+function chiudi() { const f = U.fogli.pop(); if (rec) rec.stop(); renderFoglio(); if (f?.torna) $(f.torna, top() ? $('#fogli') : $('#app'))?.focus({ preventScroll: true }); }
+function chiudiTutti() { if (rec) rec.stop(); U.fogli = []; renderFoglio(); }
+function renderFoglio() {
+  storia();
+  const r = $('#fogli'), f = top(), old = $('.foglio', r);
+  $('#app').inert = !!f; document.body.classList.toggle('conFoglio', !!f);
+  if (!f) {
+    if (old && !old.classList.contains('via')) { [...r.children].forEach(x => x.classList.add('via')); setTimeout(() => { if (!top()) r.innerHTML = ''; }, 200); }
+    return;
+  }
+  const primo = !f.visto, sc = !primo && old ? $('.corpo', r)?.scrollTop : 0, v = F[f.t](f);
+  conFuoco(r, () => {
+    r.innerHTML = `<div class="velo ${primo && U.fogli.length === 1 ? 'su' : ''}" data-a="chiudi"></div>
+      <div class="foglio ${primo ? 'su' : ''}" role="dialog" aria-modal="true" aria-labelledby="tf" tabindex="-1">
+      <div class="fh"><h2 id="tf">${h(v.tit)}</h2>${v.info ? info(v.info) : ''}${v.extra || ''}<button class="ib" data-a="chiudi" data-v="x" aria-label="Chiudi">${ic('x')}</button></div>
+      <div class="corpo">${v.body}</div>${v.piede ? `<div class="piede">${v.piede}</div>` : ''}</div>`;
+  });
+  $('.corpo', r).scrollTop = sc || 0;
+  f.visto = true;
+  if (f.t === 'mov') aggiornaMov();
+  if (f.t === 'veloce') aggiornaPrev();
+  if (f.quote && f.quota !== undefined) aggiornaCassa();
+  if (primo) ($(f.focus || '.foglio', r) || $('.foglio', r)).focus({ preventScroll: true });
+}
+// tasto Indietro: il conto aperto e ogni foglio sono un passo della cronologia. Indietro chiude un foglio
+// alla volta, poi dal conto torna all'elenco. history.go arriva in ritardo: finché è in viaggio non si tocca
+// altro, poi ci si riallinea a quello che è aperto
+let prof = 0, inViaggio = false, inPop = false;
+const livello = () => (U.vista === 'conto' ? 1 : 0) + U.fogli.length;
+try { if (history.state?.romana) history.replaceState(null, '', location.href); } catch { }
+function storia() {
+  if (inViaggio || inPop) return;
+  const n = livello();
+  try {
+    while (prof < n) history.pushState({ romana: ++prof }, '');
+    if (prof > n) { inViaggio = true; history.go(n - prof); }
+  } catch { }
+}
+addEventListener('popstate', (e) => {
+  const d = e.state?.romana || 0, era = inViaggio;
+  inViaggio = false; prof = d;
+  if (!era) {
+    inPop = true;
+    try { while (U.fogli.length && livello() > d) A.chiudi(); if (livello() > d) { U.vista = 'conti'; render(); } } finally { inPop = false; }
+  }
+  storia();
+});
+const elenco = (L, n = 6) => L.slice(0, n).join(', ') + (L.length > n ? ` e altre ${L.length - n}` : '');
+const chip = (on, a, attr, txt) => `<button class="chip ${on ? 'on' : ''}" data-a="${a}" ${attr} aria-pressed="${!!on}">${txt}</button>`;
+const chipP = (c, p, on, a, attr = '') => chip(on, a, `data-id="${p.id}" ${attr}`, av(c, p.id) + h(p.nome));
+const seg = (a, val, voci) => `<div class="seg">${voci.map(([v, t, i]) => `<button class="${val === v ? 'on' : ''}" data-a="${a}" data-v="${v}" aria-pressed="${val === v}">${i ? ic(i) : ''}${t}</button>`).join('')}</div>`;
+const voce = (a, i, t, coda = '', attr = '') => `<button class="sw" data-a="${a}" ${attr}>${ic(i)}<span>${t}</span>${coda}${ic('destra', 'mute')}</button>`;
+const spiega = (x) => x.split('\n').map(r => `<p class="spiega">${h(r)}</p>`).join('');
+const lab = (t, coda = '') => `<div class="lab">${t}<span class="sp"></span>${coda}</div>`;
+
+const IC = { aggiunta: 'piu', modifica: 'matita', eliminazione: 'cestino', ripristino: 'ripristina', chiusura: 'chiuso', riapertura: 'aperto', pareggio: 'ok', persone: 'persone', conto: 'conto', approvazione: 'ok', rifiuto: 'x' , cassa: 'cassa', link: 'rinnova' }; // icona di ogni tipo di voce del Registro
+const interr = (a, t, on, attr = '') => `<button class="sw" data-a="${a}" ${attr} role="switch" aria-checked="${!!on}"><span>${t}</span><i class="tog ${on ? 'on' : ''}"></i></button>`;
+// quota iniziale della Cassa: una cifra a testa per tutti, e per ognuno si può scrivere la sua
+const quoteCassa = (c, f, pers) => `${lab('Quota iniziale', '<span class="nota">facoltativa</span>')}<div class="parti">
+    <div class="quota"><span class="nm">A testa</span><input class="in mono" inputmode="decimal" data-k="quota" value="${h(f.quota)}" placeholder="0,00" aria-label="Quota a testa" autocomplete="off"></div>
+    ${pers.map(p => `<div class="quota">${av(c, p.id)}<span class="nm">${h(p.nome)}</span><input class="in mono" inputmode="decimal" data-q="${p.id}" value="${h(f.quote[p.id] || '')}" aria-label="Quota di ${h(p.nome)}" autocomplete="off"></div>`).join('')}</div><p class="resto mute" id="totq"></p>`;
+const daSpuntare = (c, L, sel) => perGiorno(L, m => m.data, m => { const on = sel.includes(m.id); return `<button class="riga" data-a="ingTog" data-id="${m.id}" role="checkbox" aria-checked="${on}"><span class="chk ${on ? 'on' : ''}">${on ? ic('ok') : ''}</span>${testoRiga(c, m)}<span class="am">${P.fmt(m.imp)}</span></button>`; });
+const mostraN = (c) => { const n = quantiVisti(c); return ic('ok') + (n === 1 ? 'Mostra 1 movimento' : `Mostra ${n} movimenti`); };
+const quotaDi = (f, id) => P.parseImporto((f.quote[id] || '').trim() || (f.quota || '').trim() || '0');
+// persone proposte da me e non ancora nel conto: chi partecipa può già nominarle
+function attese(c, f) {
+  const me = S.me[c.id], L = [...P.inAttesa(c).filter(p => me && p.da === me).flatMap(p => p.tipo === 'persona' ? [p.per] : p.pers || []), ...(f?.nuove || [])];
+  return !ro(c) ? [] : L.filter((x, i) => L.findIndex(y => y.id === x.id) === i && !P.persone(c).some(y => y.id === x.id || P.chiaveNome(y.nome) === P.chiaveNome(x.nome)));
+}
+const conAttese = (c, f) => { const L = attese(c, f); return L.length ? { ...c, persone: [...c.persone, ...L] } : c; };
+// una proposta porta con sé le persone nuove che nomina
+const portando = (c, x, L) => { const pers = L.filter(n => x.mov.da === n.id || x.mov.per.includes(n.id)).map(({ id, nome }) => ({ id, nome })); return pers.length ? { ...x, pers } : x; };
+
+const F = {
+  info: (f) => ({ tit: INFO[f.n][0], body: spiega(INFO[f.n][1]) }),
+  guida: () => ({ tit: 'Guida', body: GUIDA.map(([t, x]) => `<h3>${t}</h3>${spiega(x)}`).join('') + `<h3>Conti di prova</h3>${esempi}` }),
+  conferma: (f) => ({ tit: f.tit, body: `<p class="spiega">${h(f.testo)}</p>`, piede: `<div class="fila"><button class="btn ghost" data-a="chiudi" data-v="no">Annulla</button><button class="btn ${f.neg ? 'neg' : 'acc'}" data-a="confOk">${h(f.ok)}</button></div>` }),
+
+  nuovo: (f) => ({ tit: 'Nuovo conto', body: `
+    ${lab('Nome')}<div class="cosa">${icoBtn(f.icona, f.icone)}<input class="in" data-k="nome" value="${h(f.nome)}" placeholder="Es. Weekend al mare" maxlength="60" aria-label="Nome del conto" enterkeyhint="next"></div>${f.icone ? icoGriglia(f.icona) : ''}
+    ${lab('Partecipanti', info('persone'))}
+    ${f.pers.length ? `<div class="chips mb">${f.pers.map((p, i) => `<button class="chip" data-a="togliP" data-i="${i}" aria-label="Togli ${h(p.nome)}">${av({ persone: f.pers }, p.id)}${h(p.nome)}${ic('x')}</button>`).join('')}</div>` : ''}
+    <div class="pers"><input class="in" data-k="np" data-enter="addP" value="${h(f.np)}" placeholder="${f.pers.length ? 'Altro nome' : 'Il tuo nome'}" maxlength="30" aria-label="Nome del partecipante" enterkeyhint="done"><button class="ib pieno" data-a="addP" aria-label="Aggiungi">${ic('piu')}</button></div>
+    ${lab('Cassa', info('cassa'))}<div class="voci">${interr('modo', 'Cassa comune', f.cassa)}</div>${f.cassa ? quoteCassa({ persone: f.pers }, f, f.pers) : ''}
+    ${lab('Valuta')}<div class="chips">${chip(f.val === '€', 'valuta', 'data-v="€"', '€')}${chip(f.val !== '€', 'valuta', 'data-v="altra"', 'Altra')}
+      ${f.val !== '€' ? `<input class="in" data-k="altra" value="${h(f.altra)}" placeholder="Es. USD, £, CHF" maxlength="8" aria-label="Valuta">` : ''}</div>`,
+    piede: `<button class="btn acc" data-a="creaConto">${ic('ok')}Crea</button>` }),
+
+  apriLink: (f) => ({ tit: 'Apri link', info: 'link', body: `<textarea class="in" data-k="txt" placeholder="Incolla qui il link" aria-label="Link" spellcheck="false" autocapitalize="off">${h(f.txt)}</textarea>`,
+    piede: `<div class="fila">${navigator.clipboard?.readText ? `<button class="btn ghost" data-a="incolla">${ic('incolla')}Incolla</button>` : ''}<button class="btn acc" data-a="apriTesto">${ic('ok')}Apri</button></div>` }),
+
+  mov: (f) => {
+    const c = conAttese(C(), f), pers = P.persone(c), cs = P.haCassa(c) ? [{ id: P.CASSA, nome: 'Cassa' }] : [], v = f.tipo === 'versa', div = f.per.length > 1 ? f.div : 'uguale';
+    const pt = ro(c), m = f.id && c.mov.find(x => x.id === f.id);
+    const orig = m?.pr ? `<div class="voci"><button class="sw" data-a="origine" data-id="${m.id}">${ic('ok', 'pos')}<span>Da una proposta approvata</span>${ic('info', 'mute')}</button></div>` : '';
+    const nuova = !pt ? '' : f.npOn ? `<div class="pers mt"><input class="in" data-k="np" data-enter="addPMov" value="${h(f.np || '')}" placeholder="Nome della persona nuova" maxlength="30" aria-label="Nome della persona nuova" enterkeyhint="done"><button class="ib pieno" data-a="addPMov" aria-label="Aggiungi">${ic('ok')}</button></div>` : '';
+    const riga = (id, x) => `<div class="quota">${av(c, id)}<span class="nm">${h(P.nomeDi(c, id))}</span>${x}</div>`;
+    const parti = div === 'importi' ? f.per.map(id => riga(id, `<input class="in mono" inputmode="decimal" data-q="${id}" value="${h(f.quote[id] || '')}" placeholder="0,00" aria-label="Parte di ${h(P.nomeDi(c, id))}">`)).join('')
+      : div === 'quote' ? f.per.map(id => { const n = f.pesi[id] || 1, nome = h(P.nomeDi(c, id)); return riga(id, `<span class="mono pz" data-z="${id}"></span><span class="conta"><button data-a="peso" data-id="${id}" data-v="-1" aria-label="Meno quote per ${nome}" ${n < 2 ? 'disabled' : ''}>${ic('meno')}</button><b aria-label="${n} quote">${n}</b><button data-a="peso" data-id="${id}" data-v="1" aria-label="Più quote per ${nome}" ${n > 98 ? 'disabled' : ''}>${ic('piu')}</button></span>`); }).join('') : '';
+    return {
+      tit: pt ? (f.id ? 'Proponi una modifica' : 'Proponi una spesa') : f.id ? (v ? 'Versamento' : 'Spesa') : 'Nuovo movimento',
+      extra: f.id ? `<button class="ib" data-a="duplica" aria-label="Duplica">${ic('duplica')}</button><button class="ib" data-a="elimMov" aria-label="${pt ? 'Proponi di eliminare' : 'Elimina'}">${ic('cestino')}</button>` : `<button class="ib" data-a="veloce" aria-label="Testo veloce">${ic('note')}</button>`,
+      body: `${seg('tipoMov', f.tipo, [['spesa', 'Spesa', 'altro'], ['versa', 'Versamento', 'versa']])}
+      <div class="imp"><input data-k="imp" inputmode="decimal" value="${h(f.imp)}" placeholder="0,00" aria-label="Importo" autocomplete="off"><span>${h(c.valuta)}</span></div>
+      ${lab(v ? 'Da' : 'Pagato da')}<div class="chips">${[...cs, ...pers].map(p => chipP(c, p, f.da === p.id, 'setDa')).join('')}</div>
+      ${lab(v ? 'A' : 'Tra')}
+      <div class="chips">${v ? '' : chip(f.per.length === pers.length, 'tutti', '', 'Tutti')}${(v ? [...cs, ...pers] : pers).map(p => (v && p.id === f.da) ? '' : chipP(c, p, f.per.includes(p.id), 'togP')).join('')}${pt && !f.npOn ? chip(false, 'npMov', '', ic('piu') + 'Persona') : ''}</div>${nuova}
+      ${f.per.length > 1 ? `${lab('Divisione', info('quote'))}${seg('div', div, [['uguale', 'Uguale'], ['quote', 'Quote'], ['importi', 'Importi']])}<div class="parti">${parti}</div>` : ''}<div class="resto" role="status"></div>
+      ${lab(v ? 'Nota' : 'Per cosa')}<div class="cosa">${v ? '' : `<button class="ico tocca" data-a="cats" aria-expanded="${!!f.cats}"></button>`}<input class="in" data-k="desc" data-enter="salvaMov" value="${h(f.desc)}" placeholder="${v ? 'Facoltativa' : 'Es. benzina'}" maxlength="60" aria-label="${v ? 'Nota' : 'Per cosa'}" enterkeyhint="done"></div>
+      ${!v && f.cats ? `<div class="cats">${chip(!f.cat, 'setCat', 'data-v=""', 'Automatica')}${Object.keys(P.CAT).map(k => `<button class="cat ${f.cat === k ? 'on' : ''}" data-a="setCat" data-v="${k}" aria-pressed="${f.cat === k}">${ic(k)}<span>${P.CAT[k][0]}</span></button>`).join('')}</div>` : ''}
+      ${lab('Data')}<input class="in" type="date" data-k="data" value="${h(f.data)}" aria-label="Data">${orig}`,
+      piede: `<button class="btn acc" data-a="salvaMov">${ic('ok')}${pt ? 'Proponi' : 'Salva'}</button>`
+    };
+  },
+
+  estratto: (f) => {
+    const c = C(), s = P.saldi(c).find(x => x.id === f.id), L = P.estratto(c, f.id), k = f.id === P.CASSA && P.cassa(c);
+    const lista = L.length ? perGiorno(L, r => r.m.data, r => `<div class="riga">${icoMov(r.m)}${testoRiga(c, r.m)}<span class="fine">${[r.pagato + r.versato, -r.parte - r.ricevuto].filter(Boolean).map(saldoTesto).join('')}</span></div>`) : `<div class="vuoto"><p>Nessun movimento</p></div>`;
+    // la Cassa: quanto c'è dentro, poi per ognuno quanto ha versato, la sua parte e il resto che gli spetta
+    if (k) return { tit: 'Cassa', info: 'cassa', body: `<div class="somma"><span>Versato</span><span class="mono">${segno(k.versato)}</span><span>Speso</span><span class="mono">${segno(-k.speso || 0)}</span>${k.reso ? `<span>Reso</span><span class="mono">${segno(-k.reso)}</span>` : ''}<b>In cassa</b><span class="mono ${k.rosso ? 'neg' : ''}">${V(c, k.dentro)}</span></div>
+      <h3>Resto per persona</h3><div class="card lista">${k.righe.map(r => `<div class="riga">${av(c, r.id, 'm')}<span class="tx"><span class="r1"><span class="t1">${h(r.nome)}</span><span class="sr">Resto</span>${saldoTesto(r.resto)}</span>
+        <span class="t2"><span class="tr">versato ${P.fmt(r.versato)}, parte ${P.fmt(r.parte)}</span></span></span></div>`).join('')}</div>
+      <h3>Movimenti di cassa</h3>${lista}`, piede: fermo(c) ? '' : `<button class="btn acc" data-a="versaCassa">${ic('cassa')}Versa in cassa</button>` };
+    if (!s) return { tit: 'Cassa', body: lista };
+    const som = [['Pagato', s.pagato, 1], ['Versato', s.versato, 1], ['Parte', s.quota, -1], ['Ricevuto', s.ricevuto, -1]].filter((x, i) => x[1] || i % 2 === 0);
+    return { tit: s.nome, info: 'saldi', body: `<div class="somma">${som.map(([t, x, k]) => `<span>${t}</span><span class="mono">${segno(x * k || 0)}</span>`).join('')}<b>Saldo</b>${saldoTesto(s.saldo)}</div>
+      ${lista}` };
+  },
+
+  veloce: (f) => ({
+    tit: 'Testo veloce', info: 'veloce', body: `
+    <textarea class="in" data-k="txt" placeholder="Anna 30 benzina, Luca 16 casello" aria-label="Movimenti">${h(f.txt)}</textarea>
+    <div class="fila mt">${SR ? `<button class="btn ghost ${rec ? 'on' : ''}" data-a="mic" aria-pressed="${!!rec}">${ic('mic')}${rec ? 'Ascolto' : 'Detta'}</button>` : ''}<button class="btn ghost" data-a="prompt">${ic('scintilla')}Con Claude</button></div>
+    <div class="prev"></div>`,
+    piede: `<button class="btn acc" data-a="aggiungiVeloce" id="addv" disabled></button>`
+  }),
+
+  prompt: (f) => ({ tit: 'Con Claude', info: 'prompt', body: `<textarea class="in alta" data-k="txt" aria-label="Testo da inviare">${h(f.txt)}</textarea>`,
+    piede: `<div class="fila mb"><button class="btn ghost" data-a="copiaTesto">${ic('copia')}Copia</button><button class="btn ghost" data-a="condTesto">${ic('condividi')}Condividi</button></div><button class="btn acc" data-a="claude">${ic('scintilla')}Apri in Claude</button>` }),
+
+  conto: (f) => {
+    const c = C(), mod = !ro(c), pers = P.persone(c), del = eliminati(c).length, cs = P.haCassa(c);
+    const tu = `${lab('Tu sei', info('me'))}<div class="chips">${pers.map(p => chipP(c, p, S.me[c.id] === p.id, 'me')).join('')}</div>`;
+    const coda = `<div class="voci">${voce('registro', 'storia', 'Registro', `<span class="num">${c.log.length}</span>`)}${mod && del ? voce('eliminati', 'ripristina', 'Eliminati', `<span class="num">${del}</span>`) : ''}</div>
+      <button class="btn neg mt" data-a="elimConto" data-id="${c.id}">${ic('cestino')}Elimina conto</button>`;
+    const agg = `<div class="pers"><span class="av m vuota">${ic('piu')}</span><input class="in" data-k="np" data-enter="addPConto" value="${h(f.np || '')}" placeholder="${mod ? 'Nuova persona' : 'Proponi una persona'}" maxlength="30" aria-label="${mod ? 'Nuova persona' : 'Proponi una persona'}" enterkeyhint="done"><button class="ib pieno" data-a="addPConto" aria-label="Aggiungi">${ic('ok')}</button></div>`;
+    if (!mod) return { tit: c.nome, info: 'ro', body: tu + (fermo(c) ? '' : lab('Persone') + agg) + coda };
+    return { tit: 'Conto', body: `
+      ${lab('Nome')}<div class="cosa">${icoBtn(c.icona, f.icone)}<input class="in" data-ch="nomeConto" value="${h(c.nome)}" maxlength="60" aria-label="Nome del conto"></div>${f.icone ? icoGriglia(c.icona) : ''}
+      ${lab('Partecipanti')}
+      ${pers.map(p => `<div class="pers">${av(c, p.id, 'm')}<input class="in" data-ch="nomeP" data-id="${p.id}" value="${h(p.nome)}" maxlength="30" aria-label="Nome">${P.usata(c, p.id) ? '' : `<button class="ib" data-a="delP" data-id="${p.id}" aria-label="Togli ${h(p.nome)}">${ic('x')}</button>`}</div>`).join('')}
+      ${agg}
+      ${tu}
+      ${lab('Proposte e link', info('sicurezza'))}<div class="voci">${interr('togProp', 'Accetta proposte', !c.noprop)}${voce('rinnova', 'rinnova', 'Rinnova i link')}</div>
+      ${lab('Cassa', info('cassa'))}<div class="voci">${interr('togCassa', 'Cassa comune', cs)}</div>
+      ${cs ? `<p class="nota mb">Chi tiene la cassa, se serve saperlo</p><div class="chips">${pers.map(p => chipP(c, p, c.tiene === p.id, 'tiene')).join('')}</div>` : ''}
+      ${lab('Arrotondamento', info('arr'))}<div class="chips">${[1, 10, 50, 100].map(x => chip(c.arr === x, 'arr', `data-v="${x}"`, `<span class="mono">${P.fmt(x)}</span>`)).join('')}</div>
+      ${lab('Valuta')}<input class="in corto" data-ch="valuta" value="${h(c.valuta)}" maxlength="8" aria-label="Valuta">
+      ${coda}` };
+  },
+
+  eliminati: () => {
+    const c = C(), L = eliminati(c);
+    return { tit: 'Eliminati', body: L.length ? `<div class="card lista piatta">${L.map(m => `<div class="riga due">${icoMov(m)}${testoRiga(c, m)}<span class="am">${P.fmt(m.imp)}</span><button class="ib" data-a="ripristinaMov" data-id="${m.id}" aria-label="Ripristina">${ic('ripristina')}</button></div>`).join('')}</div>` : '<div class="vuoto"><p>Vuoto</p></div>' };
+  },
+
+  registro: () => {
+    const c = C();
+    return { tit: 'Registro', info: 'registro', body: c.log.length ? perGiorno([...c.log].reverse(), l => iso(new Date(l.t)), l => {
+      const p = c.persone.find(x => x.id === P.canonica(c, l.p)) || c.persone.find(x => x.nome === l.a);
+      return `<div class="riga log"><span class="ico">${ic(IC[P.tipoVoce(l.x)])}</span><span class="tx"><span class="lx">${frecce(l.x[0].toUpperCase() + l.x.slice(1))}</span><span class="t2">${p ? av(c, p.id) : ''}<span class="tr">${h(l.a)}</span><span class="mono">${oraDi(l.t)}</span></span></span></div>`;
+    }) : '<div class="vuoto"><p>Vuoto</p></div>' };
+  },
+
+  condividi: (f) => {
+    const c = C(), mod = !ro(c), n = P.inAttesa(c).length, t = (a, i, x, m = '') => `<button class="tile" data-a="${a}" ${m && `data-m="${m}"`}>${ic(i)}${x}</button>`;
+    return { tit: 'Condividi', info: 'condividi', body: `<div class="tiles">${mod ? t('link', 'link', 'Link modifica', 'e') : n && !fermo(c) ? t('inviaProposte', 'invia', n === 1 ? 'Invia proposta' : 'Invia proposte') : ''}${t('link', 'occhio', 'Link partecipa', 'v')}</div>
+      <div class="tiles tre">${t('testo', 'msg', 'Testo')}${t('csv', 'tabella', 'Excel')}${t('fileConto', 'file', 'File')}</div>
+      ${f.lungo ? `<div class="striscia">${ic('avviso')}<span>Link lungo: se non si apre, manda il File</span></div>` : ''}
+      ${!mod ? (daInviare(c) ? '<p class="nota"><i class="punto"></i>Proposte non inviate</p>' : '') : sporco(c) ? '<p class="nota"><i class="punto"></i>Modifiche non inviate</p>' : S.inviato[c.id] ? `<p class="nota">Ultimo invio: ${quando(S.inviato[c.id])}</p>` : ''}` };
+  },
+
+  // una proposta: chi la fa, cosa cambia, l'effetto sui conti e, per chi ha il link di modifica, i due pulsanti con la nota facoltativa
+  proposta: (f) => {
+    const c0 = C(), p = (c0.prop || []).find(x => x.id === f.id);
+    if (!p || p.del) return { tit: 'Proposta', body: '<div class="vuoto"><p>Proposta non più presente</p></div>' };
+    const c = P.conPersone(c0, p), m = P.movProposto(c, p), att = p.stato === 'attesa', pt = ro(c), mia = !!p.da && p.da === S.me[c.id], pers = p.tipo === 'persona', i = att ? P.impatto(c0, p) : null;
+    let vedi = m || (p.rif && c.mov.find(x => x.id === p.rif)); if (vedi && att) vedi = { ...vedi, pr: null }; // un movimento solo proposto non porta la spunta
+    return { tit: 'Proposta', info: 'proposte', body: `<p class="spiega">${h(P.nomeDi(c, p.da))} ${COSA[p.tipo]}:</p>
+      ${pers ? `<div class="card lista mt"><div class="riga">${personaProp(c0, p)}<span class="tx"><span class="t1">${h(p.per.nome)}</span></span></div></div>`
+        : vedi ? `<div class="card lista mt"><div class="riga">${icoMov(vedi)}${testoRiga(c, vedi)}<span class="am">${P.fmt(vedi.imp)}</span></div></div>` : ''}
+      ${i?.dif ? `<p class="nota">${frecce(i.dif[0].toUpperCase() + i.dif.slice(1))}</p>` : ''}
+      ${i?.entra.length && !pers ? `<p class="nota">Entra anche ${h(i.entra.join(', '))}, che non è ancora nel conto.</p>` : ''}
+      ${att && !i ? '<p class="nota">Il movimento non c\'è più: la proposta si può solo rifiutare.</p>' : ''}
+      ${i ? effetto(i.dopo, i) : ''}
+      ${!att ? `<p class="spiega mt">${p.stato === 'ok' ? 'Approvata' : 'Rifiutata'}${p.chi ? ' da ' + h(P.nomeDi(c, p.chi)) : ''}${p.nota ? ': ' + h(p.nota) : ''}</p>` : pt ? '<p class="nota">In attesa di chi ha il link di modifica.</p>'
+        : `${lab('Nota')}<input class="in" data-k="nota" value="${h(f.nota || '')}" placeholder="Facoltativa" maxlength="120" aria-label="Nota" enterkeyhint="done">`}`,
+      piede: att && !pt ? `<div class="fila"><button class="btn neg" data-a="rifiuta">${ic('x')}Rifiuta</button><button class="btn acc" data-a="approva" ${i ? '' : 'disabled'}>${ic('ok')}Approva</button></div>`
+        : mia && p.stato !== 'ok' ? `<button class="btn ghost" data-a="togliProp">${ic('cestino')}${att ? 'Ritira' : 'Togli'}</button>` : '' };
+  },
+
+  // da dove viene un movimento con la spunta: chi l'ha proposto, chi l'ha approvato, quando
+  origine: (f) => {
+    const c = C(), m = c.mov.find(x => x.id === f.id), o = m?.pr; if (!o) return { tit: 'Proposta', body: '' };
+    const r = (t, id, q) => `<div><span class="nm">${t}</span><span class="dx"><b>${h(id ? P.nomeDi(c, P.canonica(c, id)) : 'Qualcuno')}</b>${q ? `<span class="nota">${quando(q)}</span>` : ''}</span></div>`;
+    return { tit: 'Proposta approvata', body: `<div class="card lista mb"><div class="riga">${icoMov(m)}${testoRiga(c, m)}<span class="am">${P.fmt(m.imp)}</span></div></div>
+      <div class="eff mt">${r('Proposta da', o.da, o.c)}${r('Approvata da', o.chi, o.u)}</div>
+      ${m.u > o.u + 99 ? `<p class="nota">Modificato dopo l'approvazione, ${quando(m.u)}. I dettagli sono nel Registro.</p>` : ''}` }; // i pochi millisecondi dell'unione di due persone non sono una modifica
+  },
+
+  // un conto arrivato da un link o da un file: cosa cambierebbe qui, prima di accettarlo
+  arrivo: (f) => {
+    const { loc: a, c: b, pr, ro: r, era, prec, persi } = f.r, n = P.novita(a, b), k = P.confronto(a, b), MAX = 20;
+    const conta = (x, u, p) => x ? [`${x} ${x === 1 ? u : p}`] : [];
+    const blocco = (t, L, fn) => L.length ? `<h3>${t}<span class="num"> ${L.length}</span></h3><div class="card lista">${L.slice(0, MAX).map(fn).join('')}</div>${L.length > MAX ? `<p class="nota">e altri ${L.length - MAX}</p>` : ''}` : '';
+    const riga = (c, m, sotto = '') => `<div class="riga">${icoMov(m)}${testoRiga(c, m)}<span class="am">${P.fmt(m.imp)}</span></div>${sotto && `<p class="nota sotto">${frecce(sotto[0].toUpperCase() + sotto.slice(1))}</p>`}`;
+    const voci = [...n.voci, ...conta(pr.nuove, 'proposta da decidere', 'proposte da decidere'), ...conta(pr.ok, 'proposta approvata', 'proposte approvate'), ...conta(pr.no, 'proposta rifiutata', 'proposte rifiutate')];
+    return { tit: 'Cosa cambia', info: 'arrivo', body: `<p class="spiega">${h(b.nome)}</p>
+      ${prec ? `<p class="nota">I link di questo conto sono stati rinnovati: accettando, questo sostituisce la tua copia.</p>` : ''}
+      ${r !== era ? `<p class="nota">${r ? 'Con questo link partecipi: leggi e proponi, non modifichi più.' : 'Con questo link puoi modificare il conto.'}</p>` : ''}
+      ${persi ? `<div class="striscia err mt">${ic('avviso')}<span>${persi === 1 ? 'Perdi 1 modifica non inviata' : `Perdi ${persi} modifiche non inviate`}: il link nuovo è "partecipa".</span></div>` : ''}
+      ${effetto(b, k)}
+      ${blocco('Nuovi', n.nuovi, m => riga(b, m))}${blocco('Modificati', n.cambiati, x => riga(b, x.m, x.dif))}${blocco('Eliminati', n.tolti, m => riga(a, m))}
+      ${voci.length ? `<h3>Nel conto</h3><ul class="nov">${voci.map(x => `<li>${frecce(x)}</li>`).join('')}</ul>` : ''}`,
+      piede: `<div class="fila"><button class="btn ghost" data-a="chiudi" data-v="no">Rifiuta</button><button class="btn acc" data-a="accetta">${ic('ok')}Accetta</button></div>` };
+  },
+
+  // vista dell'elenco: ogni scelta vale subito, sotto il foglio
+  vedi: () => {
+    const c = C(), v = vista(c), r = (k, L) => `<div class="chips">${L.map(([x, t]) => chip(v[k] === x, 'vista', `data-n="${k}" data-v="${x}"`, t)).join('')}</div>`;
+    const pers = [...(P.haCassa(c) ? [{ id: P.CASSA, nome: 'Cassa' }] : []), ...P.persone(c)];
+    return { tit: 'Vedi', info: 'vedi', extra: diversa(v) ? '<button class="azz" data-a="azzera">Azzera</button>' : '', body: `
+      ${lab('Cerca')}<input class="in" type="search" data-k="cerca" value="${h(v.cerca)}" placeholder="Nella descrizione" maxlength="60" aria-label="Cerca nella descrizione" enterkeyhint="search" autocomplete="off">
+      ${lab('Raggruppa')}${r('per', [['giorno', 'Giorno'], ['tipo', 'Tipo'], ['chi', 'Chi ha pagato'], ['cat', 'Categoria'], ['niente', 'Nessuno']])}
+      ${lab('Ordina')}${r('ord', [['data', 'Data'], ['giu', 'Importo, dal più alto'], ['su', 'Importo, dal più basso'], ['nome', 'Nome']])}
+      ${lab('Persona')}<div class="chips">${chip(!v.chi, 'vista', 'data-n="chi" data-v=""', 'Tutte')}${pers.map(p => chipP(c, p, v.chi === p.id, 'vista', `data-n="chi" data-v="${p.id}"`)).join('')}</div>`,
+      piede: `<button class="btn acc" data-a="chiudi" data-v="ok">${mostraN(c)}</button>` };
+  },
+
+  // la Cassa si accende su un conto già avviato: quote iniziali, spese che erano pagate dal fondo, effetto
+  accendi: (f) => {
+    const c = C(), L = P.passabili(c);
+    return { tit: 'Cassa comune', info: 'cassa', body: `<p class="spiega">Da ora le spese partono dalla Cassa. Se il fondo c'è già, scrivi quanto ha versato ognuno.</p>
+      ${quoteCassa(c, f, P.persone(c))}
+      ${L.length ? `${lab('Spese pagate dal fondo')}<div class="striscia">${ic('avviso')}<span>Una spesa che passa alla Cassa toglie il credito a chi risulta averla pagata: fallo solo se quei soldi venivano dal fondo.</span></div>
+        <div class="chips mt mb">${chip(f.sel.length === L.length, 'ingTutte', '', 'Tutte')}</div>${daSpuntare(c, L, f.sel)}` : ''}<div id="effc"></div>`,
+      piede: `<button class="btn acc" data-a="accendi">${ic('cassa')}Accendi la Cassa</button>` };
+  },
+
+  // avvisi: proposte da decidere, esiti e novità dagli altri; i non letti con il punto
+  avvisi: (f) => {
+    const c = C(), L = avvisi(c), chi = (p) => h(p.chi ? P.nomeDi(c, p.chi) : 'Qualcuno'), nuovo = (x) => f.nuovi.includes(x.k) ? '<i class="punto"></i><span class="sr">Non letto</span>' : '';
+    return { tit: 'Avvisi', body: L.length ? `<div class="card lista piatta">${L.map(x => { const p = x.p; return p ? `<button class="riga" data-a="proposta" data-id="${p.id}">
+      <span class="ico ${p.stato === 'no' ? 'err' : p.stato === 'ok' ? '' : 'v'}">${ic(p.stato === 'ok' ? 'ok' : p.stato === 'no' ? 'x' : 'attesa')}</span>
+      <span class="tx"><span class="t1">${p.stato === 'attesa' ? h(P.nomeDi(c, p.da)) + ' ' + COSA[p.tipo] : chi(p) + (p.stato === 'ok' ? ' ha approvato' : ' ha rifiutato')}</span>
+      <span class="t2"><span class="tr">${frecce(cosaProp(c, p))}${p.nota ? ' - ' + h(p.nota) : ''}</span></span></span>${nuovo(x)}</button>`
+      : `<div class="riga log"><span class="ico">${ic(IC[P.tipoVoce(x.l.x)])}</span><span class="tx"><span class="lx">${h(x.l.a)} ${frecce(x.l.x)}</span><span class="t2"><span>${quando(x.t)}</span></span></span>${nuovo(x)}</div>`; }).join('')}</div>` : '<div class="vuoto"><p>Nessun avviso</p></div>' };
+  },
+
+  testo: (f) => ({ tit: 'Testo', body: `<div class="testo">${h(f.txt)}</div>`, piede: `<div class="fila"><button class="btn ghost" data-a="copiaTesto">${ic('copia')}Copia</button><button class="btn acc" data-a="condTesto">${ic('condividi')}Condividi</button></div>` }),
+
+  menuC: (f) => { const c = S.conti[f.id]; return { tit: 'Conto', body: `${lab('Nome')}<div class="cosa">${icoBtn(c.icona, f.icone, ro(c) ? 'disabled' : '')}<input class="in" data-ch="rinomina" data-id="${c.id}" value="${h(c.nome)}" maxlength="60" aria-label="Nome del conto" ${ro(c) ? 'disabled' : ''}></div>${f.icone ? icoGriglia(c.icona) : ''}
+      <button class="btn neg mt" data-a="elimConto" data-id="${c.id}">${ic('cestino')}Elimina conto</button>` }; },
+
+  ingresso: (f) => {
+    const c = C(), nome = P.nomeDi(c, f.id), L = P.entrabili(c, f.id), n = f.sel.length;
+    const prova = JSON.parse(JSON.stringify(c)); P.entra(prova, f.id, f.sel, 0);
+    const sal = (x) => P.saldi(x).find(y => y.id === f.id)?.saldo || 0;
+    return { tit: 'Spese già segnate', info: 'ingresso', body: `<p class="spiega">${h(nome)} entra anche nelle spese già segnate? Spunta quelle giuste: le altre restano come sono.</p>
+      <div class="chips mt mb">${chip(n === L.length, 'ingTutte', '', 'Tutte')}</div>
+      ${daSpuntare(c, L, f.sel)}`,
+      piede: `<div class="esito"><span>Saldo di ${h(nome)}</span><span class="sp"></span>${n ? saldoTesto(sal(c)) + FR : ''}${saldoTesto(sal(prova))}</div>
+        <div class="fila"><button class="btn ghost" data-a="chiudi" data-v="no">Solo da ora</button><button class="btn acc" data-a="ingOk" ${n ? '' : 'disabled'} aria-label="${n === 1 ? 'Entra in 1 spesa' : `Entra in ${n} spese`}">${ic('ok')}${n ? `Entra in ${n}` : 'Entra'}</button></div>` };
+  },
+
+  chiSei: () => { const c = C(); return { tit: 'Chi sei?', info: 'me', body: `<div class="chips">${P.persone(c).map(p => chipP(c, p, S.me[c.id] === p.id, 'me', 'data-chiudi="1"')).join('')}</div>` }; },
+
+  imp: () => {
+    const tog = (k, t) => `<button class="sw" data-a="togImp" data-v="${k}" role="switch" aria-checked="${S.imp[k]}"><span>${t}</span><i class="tog ${S.imp[k] ? 'on' : ''}"></i></button>`, n = Object.keys(S.cestino).length;
+    return { tit: 'Impostazioni', body: `${lab('Tema')}${seg('tema', S.imp.tema, [['auto', 'Auto'], ['chiaro', 'Chiaro'], ['scuro', 'Scuro']])}
+      <div class="voci">${tog('splash', 'Animazione di avvio')}${tog('info', 'Icone "i"')}</div>
+      ${lab('Backup', `<span class="nota">${S.backup ? quando(S.backup) : 'mai fatto'}</span>`)}
+      <div class="fila"><button class="btn ghost" data-a="esporta" data-v="imp">${ic('scarica')}Esporta</button><button class="btn ghost" data-a="importa">${ic('carica')}Importa</button></div>
+      <div class="voci">${voce('foglio', 'libro', 'Guida', '', 'data-v="guida"')}${voce('foglio', 'cestino', 'Cestino', n ? `<span class="num">${n}</span>` : '', 'data-v="cestino"')}${voce('foglio', 'info', 'Informazioni', '', 'data-v="chi"')}</div>` };
+  },
+  cestino: () => {
+    const L = Object.entries(S.cestino).sort((a, b) => b[1].t - a[1].t);
+    return { tit: 'Cestino', info: 'cestino', body: L.length ? `<div class="card lista piatta">${L.map(([id, x]) => { const g = Math.max(1, Math.ceil((x.t + 30 * GIORNO - ora()) / GIORNO)); return `<div class="riga due"><span class="ico">${icoConto(x.c)}</span><span class="tx"><span class="t1">${h(x.c.nome)}</span><span class="t2">${g === 1 ? 'ancora 1 giorno' : `ancora ${g} giorni`}</span></span>
+      <button class="ib" data-a="ripristinaConto" data-id="${id}" aria-label="Ripristina ${h(x.c.nome)}">${ic('ripristina')}</button><button class="ib neg" data-a="perSempre" data-id="${id}" aria-label="Elimina per sempre ${h(x.c.nome)}">${ic('cestino')}</button></div>`; }).join('')}</div>` : '<div class="vuoto"><p>Vuoto</p></div>' };
+  },
+  chi: () => ({ tit: 'Informazioni', body: `<div class="chi">${LOGO('sotto')}<span>by <b>nautargo</b></span><span class="mono mute">${VER}</span></div>
+    <p class="spiega centro">I dati restano su questo dispositivo.</p><p class="nota centro">Font: Space Grotesk, Space Mono (OFL)<br>Scritta: da Quattrocento (OFL)<br>Icone: Lucide (ISC)</p>` })
+};
+
+// ---------- movimenti: aiuti al modulo ----------
+const eliminati = (c) => c.mov.filter(m => m.del && !m.pg).sort((a, b) => b.u - a.u);
+function aggiornaMov() { // aggiorna parti, resto e icona senza ridisegnare il foglio
+  const f = top(), el = $('.resto'), c = C(), imp = P.parseImporto(f.imp) || 0, n = f.per.length;
+  const ico = $('.cosa .ico');
+  if (ico) { const k = f.cat || P.categoria(f.desc); ico.innerHTML = ic(k); ico.setAttribute('aria-label', 'Icona: ' + P.CAT[k][0]); }
+  let x = '', cls = 'mute';
+  if (n > 1 && f.div === 'importi') {
+    const d = imp - f.per.reduce((a, id) => a + (P.parseImporto(f.quote[id]) || 0), 0);
+    cls = d ? 'neg' : 'pos'; if (imp || d) x = d ? (d > 0 ? 'mancano ' : 'avanzano ') + `<span class="mono">${V(c, Math.abs(d))}</span>` : ic('ok') + ' La somma torna';
+  } else if (n > 1 && f.div === 'quote') {
+    const q = P.quoteDi({ id: f.id || f.nid, imp, div: 'quote', per: f.per, pesi: f.pesi });
+    document.querySelectorAll('.pz').forEach(e => { e.textContent = imp ? P.fmt(q[e.dataset.z]) : ''; });
+  } else if (n > 1 && imp) x = `${imp % n ? 'circa ' : ''}<span class="mono">${V(c, Math.round(imp / n))}</span> a testa`;
+  el.className = 'resto ' + cls; el.innerHTML = x && `<span>${x}</span>`;
+}
+
+// quote della Cassa: chi non ha una cifra sua prende quella a testa; sotto, quanto c'è in cassa e l'effetto
+function aggiornaCassa() {
+  const f = top(), c = f.t === 'accendi' ? C() : null, pers = c ? P.persone(c) : f.pers, q = quoteScritte(f, pers), el = $('#totq'); if (!el) return;
+  document.querySelectorAll('.foglio [data-q]').forEach(e => { e.placeholder = P.fmt(P.parseImporto(f.quota) || 0); });
+  const tot = Object.values(q || {}).reduce((a, x) => a + x, 0);
+  el.innerHTML = q ? tot ? `<span>In cassa <span class="mono">${P.fmt(tot)}</span></span>` : '' : '<span class="neg">Una quota non è valida</span>';
+  if (!c) return;
+  const d = JSON.parse(JSON.stringify(c)); P.accendi(d, q || {}, f.sel, ora(), oggi()); $('#effc').innerHTML = effetto(d, P.confronto(c, d));
+}
+function quoteScritte(f, pers) { const q = {}; for (const p of pers) { q[p.id] = quotaDi(f, p.id); if (isNaN(q[p.id])) return null; } return q; }
+
+let ultimoPrev = [];
+function aggiornaPrev() {
+  const f = top(), c0 = C(), c = { ...c0, persone: [...c0.persone, ...(f.nuove || [])] };
+  ultimoPrev = P.testoVeloce(f.txt || '', P.persone(c), P.haCassa(c));
+  const n = ultimoPrev.filter(a => !a.err).length, b = $('#addv');
+  $('.prev').innerHTML = ultimoPrev.length ? `<div class="card lista piatta">${ultimoPrev.map(a => a.err
+    ? `<div class="riga"><span class="ico err">${ic('avviso')}</span><span class="tx"><span class="t1">${h(a.src)}</span><span class="t2 neg"><span class="tr">${h(a.err)}</span></span></span>${a.nome ? `<button class="chip" data-a="addNome" data-n="${h(a.nome)}" aria-label="Aggiungi ${h(a.nome)} al conto">${ic('piu')}${h(a.nome)}</button>` : ''}</div>`
+    : `<div class="riga">${icoMov(a)}${testoRiga(c, a)}<span class="am">${P.fmt(a.imp)}</span></div>`).join('')}</div>` : '';
+  const verbo = ro(c) ? 'Proponi' : 'Aggiungi';
+  b.disabled = !n; b.innerHTML = ic('piu') + (n ? `${verbo} ${n}` : verbo);
+}
+
+/*{{sincronizzazione.js}}*/
+// ---------- condivisione e file ----------
+async function copia(t) {
+  try { await navigator.clipboard.writeText(t); }
+  catch { const a = document.createElement('textarea'); a.value = t; document.body.append(a); a.select(); const ok = document.execCommand('copy'); a.remove(); if (!ok) { toast('Non riesco a copiare'); return false; } }
+  toast('Copiato'); return true;
+}
+async function condividi(dati, copiaInvece) {
+  if (navigator.share) {
+    try { await navigator.share(dati); return true; } catch (e) { if (e.name === 'AbortError') return false; }
+  }
+  return copia(copiaInvece);
+}
+const nomeFile = (s) => s.replace(/[^\p{L}\p{N} ._-]/gu, '').replace(/\s+/g, ' ').trim() || 'conto';
+async function consegna(nome, dati, tipo) { // sul telefono il foglio di condivisione, sul computer lo scarico
+  const file = new File([dati], nome, { type: tipo });
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return true; } catch (e) { if (e.name === 'AbortError') return false; }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file); a.download = nome;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  return true;
+}
+const pacchetto = (conti, altro) => JSON.stringify({ app: 'romana', v: 1, data: ora(), conti, ...altro }, null, 1);
+function importaTesto(testo) {
+  try {
+    const d = JSON.parse(testo); if (Array.isArray(d.conti) && d.conti.some(P.troppoNuovo)) return toast(VECCHIA);
+    const L = ['pari', 'romana'].includes(d.app) && Array.isArray(d.conti) ? d.conti.map(P.controlla) : []; // 'pari' era il nome fino alla 0.2
+    if (!L.length || L.includes(null)) throw 0;
+    if (L.length === 1) { chiudiTutti(); return ricevi(L[0], !d.ro?.[L[0].id], d.me?.[L[0].id]); }
+    L.forEach(inc => { const r = prepara(inc, !d.ro?.[inc.id]); if (!r.vecchio) accogli(r, d.me?.[inc.id]); }); // un backup con più conti si unisce senza anteprima; un conto già rinnovato si salta
+    chiudiTutti(); U.vista = 'conti'; salva(); render(); chiediSpazio(); toast(`Importati ${L.length} conti`);
+  } catch { toast('File non valido'); }
+}
+const chiediSpazio = () => { try { navigator.storage?.persist?.()?.catch(() => { }); } catch { } };
+
+// ---------- cestino ----------
+const PEZZI = ['me', 'ro', 'cond', 'inviato', 'visti', 'pinv', 'nov', 'vista'];
+function butta(id) {
+  const x = { c: S.conti[id], t: ora() }; delete S.conti[id];
+  PEZZI.forEach(k => { mettiSe(x, k, S[k][id]); delete S[k][id]; });
+  S.cestino[id] = x; if (S.ultimo === id) { S.ultimo = null; U.vista = 'conti'; }
+}
+function riprendi(id) {
+  const x = Object.hasOwn(S.cestino, id) && S.cestino[id]; if (!x) return false;
+  S.conti[id] = x.c; PEZZI.forEach(k => mettiSe(S[k], id, x[k])); delete S.cestino[id]; return true;
+}
+
+// ---------- dettatura ----------
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null;
+
+// ---------- azioni ----------
+const nuovoMovDraft = (c, x = {}) => {
+  const pers = P.persone(c); // con la Cassa accesa, è lei la scelta di partenza per chi paga una spesa
+  return { t: 'mov', nid: P.uid(), tipo: 'spesa', imp: '', da: P.haCassa(c) && (x.tipo || 'spesa') === 'spesa' ? P.CASSA : (io(c) || pers[0])?.id, desc: '', data: oggi(), div: 'uguale', per: pers.map(p => p.id), quote: {}, pesi: {}, focus: '[data-k=imp]', ...x };
+};
+const testoMov = (c, m) => m.tipo === 'versa' ? `${P.nomeDi(c, m.da)} → ${Object.keys(P.quoteDi(m)).map(k => P.nomeDi(c, k)).join(', ')} ${V(c, m.imp)}` : `${m.desc || 'Spesa'} ${V(c, m.imp)} (${P.nomeDi(c, m.da)})`;
+const chiusoAvviso = () => C().stato !== 'chiuso' ? toast('Le proposte sono spente') : ro(C()) ? toast('Conto chiuso') : toast('Conto chiuso', 'Riapri', () => A.riapri());
+// chi partecipa firma le sue proposte: chi è lo si chiede al primo tentativo, poi si riprende da lì
+function pronto(c, poi) { if (io(c) || !ro(c)) return true; apri({ t: 'chiSei', poi }); return false; }
+// chi partecipa non modifica: lascia una proposta in attesa
+function proponi(c, L) {
+  const t = tempo(c), chi = io(c)?.id; L.forEach(x => P.proponi(c, x, chi, t));
+  salva(); render(); toast(L.length === 1 ? 'Proposta in attesa' : `${L.length} proposte in attesa`, 'Invia', () => A.inviaProposte());
+}
+function decidiProp(si) {
+  const f = top(), c = C(), p = c.prop.find(x => x.id === f.id), nota = (f.nota || '').trim();
+  if (si && c.stato === 'chiuso') return chiusoAvviso();
+  const testo = `la proposta di ${P.nomeDi(c, p.da)}: ${cosaProp(c, p)}`;
+  chiudi();
+  cambia(c, (c, t) => P.decidi(c, p.id, si, io(c)?.id, nota, t), si ? 'ha approvato ' + testo : 'ha rifiutato ' + testo + (nota && ' - ' + nota), p.id);
+  toast(si ? 'Proposta approvata' : 'Proposta rifiutata', 'Condividi', () => A.condividi());
+  if (si && p.tipo === 'persona' && P.persone(c).some(x => x.id === p.per.id) && P.entrabili(c, p.per.id).length) apri({ t: 'ingresso', id: p.per.id, sel: [] });
+}
+function creato(c, me) {
+  S.conti[c.id] = c; S.me[c.id] = me; S.ultimo = c.id; segnaVoce(c, Math.max(ora(), c.creato), 'ha creato il conto');
+  U.vista = 'conto'; U.tab = 'mov'; chiudiTutti(); chiediSpazio();
+}
+
+const A = {
+  info: (el) => apri({ t: 'info', n: el.dataset.n }),
+  chiudi: () => {
+    const f = top(); chiudi();
+    if (f?.t === 'ingresso' && C()) cambia(C(), () => { }, `ha lasciato ${P.nomeDi(C(), f.id)} fuori dalle spese già segnate`);
+    else if (f?.toccato) toast('Bozza chiusa', 'Riprendi', () => { f.visto = false; apri(f); });
+  },
+  confOk: () => { const f = top(); chiudi(); f.azione(); },
+  imp: () => apri({ t: 'imp' }),
+  foglio: (el) => apri({ t: el.dataset.v }),
+  conti: () => { U.vista = 'conti'; render(); },
+  apri: (el) => { S.ultimo = el.dataset.id; U.vista = 'conto'; U.tab = 'mov'; salva(); render(); },
+  tab: (el) => { U.tab = el.dataset.v; render(); },
+  togChiusi: (el) => { U.chiusi = el.getAttribute('aria-expanded') !== 'true'; render(); },
+  togCat: () => { U.cat = !U.cat; render(); },
+  estratto: (el) => apri({ t: 'estratto', id: el.dataset.id }),
+  menuC: (el) => apri({ t: 'menuC', id: el.dataset.id }),
+  contoMenu: () => apri({ t: 'conto', np: '' }),
+  registro: () => apri({ t: 'registro' }),
+  eliminati: () => apri({ t: 'eliminati' }),
+  condividi: async () => {
+    const f = { t: 'condividi' }; apri(f);
+    f.cod = await codifica(C()); f.lungo = (indirizzo() + f.cod).length + 3 > 6000;
+    if (f.lungo && top() === f) renderFoglio();
+  },
+
+  nuovoConto: () => apri({ t: 'nuovo', nome: '', icona: 'conto', val: '€', altra: '', pers: [], np: '', cassa: false, quota: '', quote: {}, focus: '[data-k=nome]' }),
+  modo: () => { const f = top(); f.cassa = !f.cassa; f.toccato = true; renderFoglio(); },
+  esempio: (el) => { const c = P.esempio(oggi(), ieri(), el.dataset.v === 'cassa'); creato(c, c.persone[0].id); S.cond[c.id] = ultima(c); salva(); render(); },
+  valuta: (el) => { top().val = el.dataset.v; renderFoglio(); if (el.dataset.v === 'altra') $('[data-k=altra]')?.focus(); },
+  addP: () => {
+    const f = top(), n = (f.np || '').trim();
+    if (!n) return $('[data-k=np]')?.focus();
+    if (f.pers.some(x => x.nome.toLowerCase() === n.toLowerCase())) return toast('Nome già presente');
+    if (P.vietato(n)) return toast(noNome(n));
+    f.pers.push({ id: P.uid(), nome: n }); f.np = ''; f.toccato = true; renderFoglio(); $('[data-k=np]')?.focus();
+  },
+  togliP: (el) => { top().pers.splice(+el.dataset.i, 1); renderFoglio(); },
+  creaConto: () => {
+    const f = top(), n = f.pers.length;
+    if ((f.np || '').trim()) { A.addP(); if (f.pers.length === n) return; }
+    const nome = (f.nome || '').trim(), val = f.val === '€' ? '€' : (f.altra || '').trim();
+    if (!nome) return toast('Manca il nome');
+    if (f.pers.length < 2) return toast('Servono almeno due persone');
+    if (!val) return toast('Manca la valuta');
+    const q = f.cassa ? quoteScritte(f, f.pers) : {}; if (!q) return toast('Una quota non è valida');
+    const c = P.nuovoConto(nome, val, f.pers);
+    if (icoOk(f.icona) !== 'conto') { c.icona = f.icona; c.uf.icona = c.creato; }
+    creato(c, c.persone[0].id); if (f.cassa) return accendiCassa(c, q, []);
+    salva(); render();
+  },
+  apriLink: () => apri({ t: 'apriLink', txt: '', focus: '[data-k=txt]' }),
+  incolla: async () => { const f = top(); try { f.txt = await navigator.clipboard.readText(); } catch { return $('[data-k=txt]')?.focus(); } if (top() !== f) return; if (cercaLink(f.txt.trim())) A.apriTesto(); else renderFoglio(); },
+  apriTesto: () => { const m = cercaLink((top().txt || '').trim()); if (m) apriLink(m); else toast('Non trovo un link di romana'); },
+
+  nuovoMov: () => { const c = C(); if (fermo(c)) return chiusoAvviso(); if (pronto(c, () => A.nuovoMov())) apri(nuovoMovDraft(c)); },
+  versaCassa: () => { // gesto rapido: un versamento da me alla Cassa
+    const c = C(); if (fermo(c)) return chiusoAvviso();
+    if (!pronto(c, () => A.versaCassa())) return;
+    if (top()?.t === 'estratto') U.fogli.pop();
+    apri(nuovoMovDraft(c, { tipo: 'versa', da: (io(c) || P.persone(c)[0]).id, per: [P.CASSA] }));
+  },
+  mov: (el) => {
+    const c = C(), m = c.mov.find(x => x.id === el.dataset.id);
+    if (fermo(c)) return m.pr ? apri({ t: 'origine', id: m.id }) : chiusoAvviso(); // chiuso o senza proposte: resta da leggere la provenienza
+    if (!pronto(c, () => A.mov(el))) return;
+    const quote = {}; for (const k in m.quote || {}) quote[k] = P.fmt(m.quote[k]);
+    apri({ t: 'mov', id: m.id, tipo: m.tipo, imp: P.fmt(m.imp), da: m.da, desc: m.desc || '', data: m.data || oggi(), div: m.div || 'uguale', per: m.div === 'importi' ? Object.keys(m.quote) : [...(m.per || [])], quote, pesi: { ...m.pesi }, cat: m.cat });
+  },
+  duplica: () => { const { tipo, imp, da, desc, div, per, quote, pesi, cat } = top(); U.fogli.pop(); apri(nuovoMovDraft(C(), { tipo, imp, da, desc, div, per, quote, pesi, cat })); },
+  tipoMov: (el) => {
+    const f = top(), c = C(), cs = P.haCassa(c); if (f.tipo === el.dataset.v) return;
+    f.tipo = el.dataset.v; f.div = 'uguale'; f.quote = {}; f.pesi = {}; f.cats = false;
+    f.per = f.tipo === 'versa' ? (cs ? [P.CASSA] : []) : P.persone(c).map(p => p.id);
+    if (cs) f.da = f.tipo === 'versa' ? (io(c) || P.persone(c)[0]).id : P.CASSA; // con la Cassa: si versa in cassa, si spende dalla cassa
+    renderFoglio();
+  },
+  setDa: (el) => { const f = top(); f.da = el.dataset.id; if (f.tipo === 'versa') f.per = f.per.filter(x => x !== f.da); renderFoglio(); },
+  togP: (el) => {
+    const f = top(), id = el.dataset.id, ord = [P.CASSA, ...P.persone(conAttese(C(), f)).map(p => p.id)];
+    f.per = f.per.includes(id) ? f.per.filter(x => x !== id) : ord.filter(x => x === id || f.per.includes(x));
+    renderFoglio();
+  },
+  // chi partecipa nomina nella spesa una persona che non c'è: viaggia dentro la proposta
+  npMov: () => { top().npOn = true; renderFoglio(); $('[data-k=np]')?.focus(); },
+  addPMov: () => {
+    const f = top(), c = conAttese(C(), f), n = (f.np || '').trim(); if (!n) return $('[data-k=np]')?.focus();
+    const no = nomeNo(c, n); if (no) return toast(no);
+    const id = P.uid(); f.nuove = [...(f.nuove || []), { id, nome: n }]; f.per = [...f.per, id]; f.np = ''; f.npOn = false; f.toccato = true; renderFoglio();
+  },
+  tutti: () => { const f = top(), pers = P.persone(conAttese(C(), f)).map(p => p.id); f.per = f.per.length === pers.length ? [] : pers; renderFoglio(); },
+  div: (el) => { top().div = el.dataset.v; renderFoglio(); },
+  peso: (el) => { const f = top(), id = el.dataset.id; f.pesi[id] = Math.min(99, Math.max(1, (f.pesi[id] || 1) + +el.dataset.v)); renderFoglio(); },
+  cats: () => { const f = top(); f.cats = !f.cats; renderFoglio(); },
+  setCat: (el) => { const f = top(); f.cat = el.dataset.v || undefined; f.cats = false; renderFoglio(); $('.cosa .ico')?.focus({ preventScroll: true }); },
+  salvaMov: () => {
+    const f = top(), c = C(), imp = P.parseImporto(f.imp), div = f.per.length > 1 ? f.div : 'uguale';
+    if (!imp || imp <= 0) { $('[data-k=imp]')?.focus(); return toast('Importo non valido'); }
+    if (!f.da) return toast('Manca chi paga');
+    if (!f.per.length) return toast(f.tipo === 'versa' ? 'Manca a chi' : 'Manca tra chi dividere');
+    let quote = null, pesi;
+    if (div === 'importi') {
+      quote = {}; let s = 0;
+      for (const id of f.per) { const q = P.parseImporto(f.quote[id] || '0'); if (isNaN(q)) return toast('Una parte non è valida'); quote[id] = q; s += q; }
+      if (s !== imp) return toast('Le parti non tornano con l\'importo');
+    }
+    if (div === 'quote') { pesi = {}; f.per.forEach(id => { pesi[id] = f.pesi[id] || 1; }); }
+    const campi = { tipo: f.tipo, imp, da: f.da, desc: (f.desc || '').trim(), data: f.data || oggi(), div, per: [...f.per], quote, pesi, cat: f.tipo === 'versa' ? undefined : f.cat };
+    const m = f.id && c.mov.find(x => x.id === f.id), dif = m && P.differenze(c, m, { ...m, ...campi });
+    chiudi(); if (m && !dif) return;
+    if (ro(c)) return proponi(c, [portando(c, m ? { tipo: 'modifica', rif: m.id, mov: { ...campi, pesi: pesi || null, cat: campi.cat || null } } : { tipo: 'nuova', mov: { id: f.nid, ...campi } }, attese(c, f))]);
+    cambia(c, (c, t) => { if (m) Object.assign(m, campi, { u: t }); else c.mov.push(firma(c, { id: f.nid, c: t, u: t, ...campi })); },
+      m ? `ha modificato ${m.tipo === 'versa' ? 'il versamento' : m.desc || 'Spesa'}: ${dif}` : 'ha aggiunto ' + testoMov(c, campi));
+  },
+  elimMov: () => {
+    const f = top(), c = C(), m = c.mov.find(x => x.id === f.id);
+    chiudi();
+    if (ro(c)) return proponi(c, [{ tipo: 'elimina', rif: m.id }]);
+    cambia(c, (c, t) => { m.del = true; m.u = t; }, 'ha eliminato ' + testoMov(c, m));
+    toast('Eliminato', 'Annulla', () => ripristina(c, m.id));
+  },
+  origine: (el) => apri({ t: 'origine', id: el.dataset.id }),
+  ripristinaMov: (el) => { if (C().stato === 'chiuso') return chiusoAvviso(); ripristina(C(), el.dataset.id); toast('Ripristinato'); },
+
+  veloce: () => { const f = top(); if (fermo(C())) return chiusoAvviso(); if (!pronto(C(), () => A.veloce())) return; if (f && f.t === 'mov' && !f.id) U.fogli.pop(); apri({ t: 'veloce', txt: '', focus: '[data-k=txt]' }); },
+  mic: () => {
+    if (rec) { rec.stop(); return; }
+    const f = top();
+    try {
+      rec = new SR(); rec.lang = 'it-IT'; rec.continuous = true; rec.interimResults = false;
+      rec.onresult = (e) => {
+        let t = ''; for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) t += e.results[i][0].transcript;
+        if (!t.trim()) return;
+        f.txt = (f.txt ? f.txt.replace(/\s*$/, '') + '\n' : '') + t.trim(); f.toccato = true;
+        if (top() === f) { $('[data-k=txt]').value = f.txt; aggiornaPrev(); }
+      };
+      rec.onerror = (e) => { if (e.error !== 'aborted' && e.error !== 'no-speech') toast('Dettatura non disponibile'); };
+      rec.onend = () => { rec = null; if (top() === f) renderFoglio(); };
+      rec.start(); renderFoglio();
+    } catch { rec = null; toast('Dettatura non disponibile'); }
+  },
+  addNome: (el) => {
+    const c = C(), f = top(), n = el.dataset.n.trim(); if (!ro(c)) return aggiungiPersona(c, n);
+    const no = nomeNo(c, n); if (no) return toast(no); // chi partecipa: la persona viaggia dentro le proposte che la nominano
+    f.nuove = [...(f.nuove || []), attese(c).find(x => P.chiaveNome(x.nome) === P.chiaveNome(n)) || { id: P.uid(), nome: n }]; renderFoglio();
+  },
+  aggiungiVeloce: () => {
+    const c = C(), ok = ultimoPrev.filter(a => !a.err), pn = top().nuove || [];
+    if (!ok.length) return;
+    chiudiTutti();
+    const nuovo = (a, t) => ({ id: P.uid(), c: t, u: t, tipo: a.tipo, imp: a.imp, da: a.da, desc: a.desc || '', data: oggi(), div: 'uguale', per: a.per, quote: null });
+    if (ro(c)) return proponi(c, ok.map(a => portando(c, { tipo: 'nuova', mov: nuovo(a, 0) }, pn)));
+    ok.forEach(a => {
+      const t = tempo(c), m = firma(c, nuovo(a, t));
+      c.mov.push(m); segnaVoce(c, t, 'ha aggiunto ' + testoMov(c, m));
+    });
+    salva(); render(); toast(ok.length === 1 ? 'Aggiunto 1 movimento' : `Aggiunti ${ok.length} movimenti`);
+  },
+  prompt: () => apri({ t: 'prompt', txt: P.prompt(C(), (top()?.txt || '').trim()) }),
+  claude: () => window.open('https://claude.ai/new?q=' + encodeURIComponent(top().txt), '_blank', 'noopener'),
+
+  // persona arrivata a conto avviato
+  ingTog: (el) => { const f = top(), id = el.dataset.id; f.sel = f.sel.includes(id) ? f.sel.filter(x => x !== id) : [...f.sel, id]; renderFoglio(); },
+  ingTutte: () => { const f = top(), L = (f.t === 'accendi' ? P.passabili(C()) : P.entrabili(C(), f.id)).map(m => m.id); f.sel = f.sel.length === L.length ? [] : L; renderFoglio(); },
+  ingOk: () => {
+    const f = top(), c = C(), nome = P.nomeDi(c, f.id), n = f.sel.length; if (!n) return;
+    const nomi = c.mov.filter(m => f.sel.includes(m.id)).map(m => m.desc || 'Spesa'), quante = n === 1 ? '1 spesa' : n + ' spese';
+    let prima; chiudi();
+    cambia(c, (c, t) => { prima = P.entra(c, f.id, f.sel, t); }, `ha fatto entrare ${nome} in ${quante} già segnate: ${elenco(nomi)}`);
+    toast(`${nome} entra in ${quante}`, 'Annulla', () => cambia(c, (c, t) => P.esci(c, prima, t), `ha tolto ${nome} da ${quante} già segnate`));
+  },
+
+  // pareggio
+  segna: (el) => {
+    const c = C(), p = P.pagamenti(c)[+el.dataset.i]; if (!p) return;
+    cambia(c, (c, t) => { firma(c, P.spunta(c, p, t, oggi())); U.festa = !P.pagamenti(c).length; }, 'ha segnato come fatto ' + testoMov(c, { tipo: 'versa', da: p.da, per: [p.a], imp: p.imp }));
+  },
+  annullaSegna: (el) => {
+    const c = C(), m = c.mov.find(x => x.id === el.dataset.id);
+    cambia(c, (c, t) => { m.del = true; m.u = t; }, 'ha tolto la spunta a ' + testoMov(c, m));
+  },
+  chiudiMovimenti: () => {
+    const n = P.inAttesa(C()).length;
+    apri({ t: 'conferma', tit: 'Chiudi i movimenti', testo: 'Potrai spuntare i pagamenti fatti. Puoi riaprire quando vuoi.' + (n ? ` Rifiuti anche ${n === 1 ? '1 proposta' : n + ' proposte'} in sospeso.` : ''), ok: 'Chiudi', azione: () => {
+      const c = C(), n = P.inAttesa(c).length;
+      cambia(c, (c, t) => { P.rifiutaTutte(c, io(c)?.id, t); c.stato = 'chiuso'; c.uf.stato = t; }, 'ha chiuso i movimenti' + (n ? ` e rifiutato ${n === 1 ? '1 proposta' : n + ' proposte'} in sospeso` : ''));
+    } });
+  },
+  riapri: () => cambia(C(), (c, t) => { c.stato = 'aperto'; c.uf.stato = t; }, 'ha riaperto i movimenti'),
+
+  // conto
+  icone: () => { const f = top(); f.icone = !f.icone; renderFoglio(); },
+  iconaConto: (el) => {
+    const f = top(), v = el.dataset.v; f.icone = false;
+    if (f.t === 'nuovo') { f.icona = v; f.toccato = true; renderFoglio(); }
+    else { const c = f.t === 'menuC' ? S.conti[f.id] : C(); if (icoOk(c.icona) !== v) cambia(c, (c, t) => { c.icona = v; c.uf.icona = t; }, 'ha cambiato l\'icona del conto'); else renderFoglio(); }
+    $('.cosa .ico')?.focus({ preventScroll: true });
+  },
+  delP: (el) => {
+    const c = C(), p = c.persone.find(x => x.id === el.dataset.id);
+    if (P.persone(c).length < 3) return toast('Servono almeno due persone');
+    cambia(c, (c, t) => { p.del = true; p.u = t; }, 'ha tolto ' + p.nome);
+  },
+  addPConto: () => { const f = top(), n = (f.np || '').trim(); if (!n) return $('[data-k=np]')?.focus(); if (aggiungiPersona(C(), n, () => { f.np = ''; f.toccato = false; })) $('[data-k=np]')?.focus(); },
+  me: (el) => { const f = top(); S.me[C().id] = el.dataset.id; salva(); if (el.dataset.chiudi) chiudi(); render(); if (el.dataset.chiudi) f.poi?.(); },
+  // proposte e link: cosa può entrare in questo telefono
+  togProp: () => { const c = C(), su = !!c.noprop; cambia(c, (c, t) => { if (su) delete c.noprop; else c.noprop = true; c.uf.noprop = t; }, su ? 'ha riacceso le proposte' : 'ha spento le proposte'); },
+  rinnova: () => apri({ t: 'conferma', tit: 'Rinnova i link', testo: 'I link già mandati non aggiorneranno più questo conto. Poi manda il link nuovo solo a chi vuoi: gli altri tengono la copia che hanno, ma non ricevono né mandano più nulla.', ok: 'Rinnova', azione: () => {
+    const c = C(), da = c.id; P.rinnova(c); cambiaId(da, c.id); delete S.inviato[c.id]; chiudiTutti();
+    cambia(c, () => { }, 'ha rinnovato i link'); A.condividi(); toast('Link rinnovati: manda quello nuovo');
+  } }),
+  accetta: () => { const f = top(), r = prepara(f.inc, f.modifica); chiudi(); concludi(r); }, // si ricalcola: nel frattempo la copia può essere cambiata
+
+  // vista dell'elenco
+  vedi: () => apri({ t: 'vedi' }),
+  vista: (el) => { const v = vista(C()), { n, v: x } = el.dataset; v[n] = x; if (n === 'ord' && x !== 'data' && v.per === 'giorno') v.per = 'niente'; if (n === 'per' && x === 'giorno') v.ord = 'data'; metti(v); render(); }, // un ordine diverso dalla data vuole un elenco unico
+  azzera: () => { delete S.vista[C().id]; if (top()) top().cerca = ''; salva(); render(); },
+  gruppo: (el) => { const k = el.dataset.id; U.giu[k] = !U.giu[k]; render(); },
+  altri: (el) => { U.tutti[el.dataset.id] = true; render(); },
+
+  // Cassa: si accende quando si vuole, si spegne solo se non ha movimenti
+  togCassa: () => {
+    const c = C(), p = c.persone.find(x => x.id === P.CASSA);
+    if (c.stato === 'chiuso') return chiusoAvviso();
+    if (P.haCassa(c)) { if (P.usata(c, P.CASSA)) return toast('La Cassa ha dei movimenti: resta accesa'); return cambia(c, (c, t) => { p.del = true; p.u = t; }, 'ha spento la Cassa'); }
+    const x = P.persone(c).find(x => P.vietato(x.nome)); if (x) return toast(`Rinomina prima la persona che si chiama ${x.nome}`);
+    apri({ t: 'accendi', quota: '', quote: {}, sel: [] });
+  },
+  accendi: () => {
+    const f = top(), c = C(), q = quoteScritte(f, P.persone(c)); if (!q) return toast('Una quota non è valida');
+    chiudi(); accendiCassa(c, q, f.sel);
+  },
+  tiene: (el) => {
+    const c = C(), v = c.tiene === el.dataset.id ? null : el.dataset.id;
+    cambia(c, (c, t) => { if (v) c.tiene = v; else delete c.tiene; c.uf.tiene = t; }, v ? `ha affidato la cassa a ${P.nomeDi(c, v)}` : 'ha lasciato la cassa senza un nome');
+  },
+
+  // proposte
+  proposta: (el) => apri({ t: 'proposta', id: el.dataset.id, nota: '' }),
+  approva: () => decidiProp(true),
+  rifiuta: () => decidiProp(false),
+  togliProp: (el) => { // chi l'ha fatta ritira una proposta in attesa, o toglie dalla vista una rifiutata
+    const c = C(), f = top(), p = c.prop.find(x => x.id === (el.dataset.id || f.id)), era = p.stato;
+    if (f?.t === 'proposta') chiudi();
+    p.del = true; p.u = tempo(c); salva(); render(); toast(era === 'attesa' ? 'Proposta ritirata' : 'Tolta');
+  },
+  inviaProposte: async () => { // link breve: solo le proposte in attesa, non tutto il conto
+    const c = C(), L = P.inAttesa(c); if (!L.length) return toast('Nessuna proposta in attesa');
+    const url = indirizzo() + '#p=' + await codifica({ id: c.id, v: P.VD, prop: L });
+    if (await condividi({ title: 'romana - ' + c.nome, text: `romana - ${c.nome} (${L.length === 1 ? '1 proposta' : L.length + ' proposte'})`, url }, url)) { S.pinv[c.id] = Math.max(ora(), ...L.map(p => p.u)); salva(); render(); }
+  },
+  avvisi: () => { // aprendo l'elenco gli avvisi risultano letti; il punto resta su quelli nuovi finché il foglio è aperto
+    const c = C(), nuovi = nonLetti(c).map(x => x.k);
+    letti(c); salva(); apri({ t: 'avvisi', nuovi }); render();
+  },
+  arr: (el) => { const v = +el.dataset.v; if (C().arr !== v) cambia(C(), (c, t) => { c.arr = v; c.uf.arr = t; }, 'ha impostato l\'arrotondamento a ' + P.fmt(v)); },
+  elimConto: (el) => {
+    const id = el.dataset.id, nome = S.conti[id].nome;
+    apri({ t: 'conferma', tit: 'Elimina conto', testo: `"${nome}" resta nel Cestino per 30 giorni. Chi ha il link lo conserva.`, ok: 'Elimina', neg: true, azione: () => {
+      butta(id); chiudiTutti(); salva(); render();
+      toast('Conto eliminato', 'Annulla', () => { riprendi(id); salva(); render(); });
+    } });
+  },
+  ripristinaConto: (el) => { riprendi(el.dataset.id); salva(); render(); toast('Ripristinato'); },
+  perSempre: (el) => { const id = el.dataset.id; apri({ t: 'conferma', tit: 'Elimina per sempre', testo: `"${S.cestino[id].c.nome}" non si potrà più recuperare.`, ok: 'Elimina', neg: true, azione: () => { delete S.cestino[id]; salva(); render(); } }); },
+
+  // condivisione
+  link: async (el) => {
+    const c = C(), m = el.dataset.m, url = indirizzo() + '#' + m + '=' + (top().cod || await codifica(c));
+    const ok = await condividi({ title: 'romana - ' + c.nome, text: `romana - ${c.nome}${m === 'v' ? ' (partecipa)' : ''}`, url }, url);
+    if (ok && m === 'e') { inviato(c); salva(); render(); }
+  },
+  fileConto: async () => {
+    const c = C(), ok = await consegna(`romana ${nomeFile(c.nome)}.json`, pacchetto([c], ro(c) ? { ro: { [c.id]: true } } : {}), 'application/json');
+    if (ok && !ro(c)) { inviato(c); salva(); render(); }
+  },
+  testo: () => apri({ t: 'testo', txt: P.testo(C()) }),
+  copiaTesto: () => copia(top().txt),
+  condTesto: () => condividi({ text: top().txt }, top().txt),
+  csv: () => { const c = C(); consegna(`romana ${nomeFile(c.nome)}.csv`, P.csv(c), 'text/csv'); },
+
+  // impostazioni
+  tema: (el) => { S.imp.tema = el.dataset.v; salva(); render(); },
+  togImp: (el) => { const k = el.dataset.v; S.imp[k] = !S.imp[k]; salva(); render(); },
+  esporta: async () => {
+    if (!Object.keys(S.conti).length) return toast('Nessun conto da esportare');
+    if (await consegna(`romana backup ${oggi()}.json`, pacchetto(Object.values(S.conti), { me: S.me, ro: S.ro }), 'application/json')) { S.backup = ora(); S.promemoria = 0; salva(); render(); }
+  },
+  rinvia: () => { S.promemoria = ora() + 14 * GIORNO; salva(); render(); },
+  importa: () => {
+    const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json';
+    i.onchange = async () => { if (i.files[0]) importaTesto(await i.files[0].text()); };
+    i.click();
+  }
+};
+function ripristina(c, id) {
+  const m = c.mov.find(x => x.id === id);
+  cambia(c, (c, t) => {
+    m.del = false; m.u = t; // se nel frattempo qualcuno è stato tolto, torna anche lui
+    c.persone.forEach(p => { if (p.del && P.usata(c, p.id)) { p.del = false; p.u = t; } });
+  }, 'ha ripristinato ' + testoMov(c, m));
+}
+const noNome = (n) => `"${n}" si confonde con la Cassa o con Tutti: scegli un altro nome`;
+const nomeNo = (c, n) => P.vietato(n) ? noNome(n) : P.persone(c).some(p => P.chiaveNome(p.nome) === P.chiaveNome(n)) ? 'Nome già presente' : '';
+const metti = (v) => { const c = C(); if (diversa(v)) S.vista[c.id] = v; else delete S.vista[c.id]; salva(); };
+function accendiCassa(c, q, ids) {
+  const tot = Object.values(q).reduce((a, x) => a + x, 0), nomi = c.mov.filter(m => ids.includes(m.id)).map(m => m.desc || 'Spesa'), n = nomi.length;
+  const parti = [tot && `${V(c, tot)} versati`, n && `${n === 1 ? '1 spesa passata' : n + ' spese passate'} alla Cassa (${elenco(nomi)})`].filter(Boolean).join(', ');
+  let prima; cambia(c, (c, t) => { prima = P.accendi(c, q, ids, t, oggi(), io(c)?.id); }, 'ha acceso la Cassa' + (parti && ': ' + parti));
+  if (n) toast('Cassa accesa', 'Annulla', () => cambia(c, (c, t) => P.spegni(c, prima, t), 'ha spento la Cassa e rimesso le spese com\'erano'));
+}
+function aggiungiPersona(c, n, prima) {
+  const no = nomeNo(conAttese(c), n); if (no) { toast(no); return false; }
+  const id = P.uid();
+  if (ro(c)) { if (!pronto(c, () => aggiungiPersona(c, n))) return false; prima?.(); proponi(c, [{ tipo: 'persona', per: { id, nome: n } }]); return true; } // chi partecipa la propone
+  prima?.(); cambia(c, (c, t) => c.persone.push({ id, nome: n, u: t }), 'ha aggiunto la persona ' + n);
+  if (c.stato !== 'chiuso' && P.entrabili(c, id).length) apri({ t: 'ingresso', id, sel: [] }); // chi arriva dopo sceglie se entrare nelle spese già segnate
+  return true;
+}
+
+// modifiche che si salvano all'uscita dal campo
+const CH = {
+  campo: (el, c, k, testo) => { const v = el.value.trim(); if (!v || v === c[k]) { el.value = c[k]; return; } cambia(c, (c, t) => { c[k] = v; c.uf[k] = t; }, testo + v); },
+  nomeConto: (el) => CH.campo(el, C(), 'nome', 'ha rinominato il conto in '),
+  rinomina: (el) => CH.campo(el, S.conti[el.dataset.id], 'nome', 'ha rinominato il conto in '),
+  valuta: (el) => CH.campo(el, C(), 'valuta', 'ha impostato la valuta '),
+  nomeP: (el) => {
+    const c = C(), p = c.persone.find(x => x.id === el.dataset.id), v = el.value.trim();
+    if (!v || v === p.nome) { el.value = p.nome; return; }
+    if (P.persone(c).some(x => x.id !== p.id && x.nome.toLowerCase() === v.toLowerCase())) { el.value = p.nome; return toast('Nome già presente'); }
+    if (P.vietato(v)) { el.value = p.nome; return toast(noNome(v)); }
+    const prima = p.nome; cambia(c, (c, t) => { p.nome = v; p.u = t; }, `ha rinominato ${prima} in ${v}`);
+  }
+};
+
+// ---------- eventi ----------
+document.addEventListener('mousedown', () => { premuto = true; }, true);
+document.addEventListener('mouseup', () => setTimeout(() => { premuto = false; if (attesa) render(); }), true);
+document.addEventListener('click', () => { premuto = false; }, true);
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-a]'); if (!el || el.disabled) return;
+  const f = A[el.dataset.a]; if (f) { e.preventDefault(); f(el, e); }
+});
+document.addEventListener('input', (e) => {
+  const el = e.target, f = top(); if (!f) return;
+  const { k, q } = el.dataset;
+  if (k) f[k] = el.value; if (q) f.quote[q] = el.value;
+  if ((k || q) && ['mov', 'nuovo', 'veloce'].includes(f.t)) f.toccato = true;
+  if (f.t === 'veloce') aggiornaPrev(); if (f.t === 'mov') aggiornaMov();
+  if (k === 'quota' || (q && f.quota !== undefined)) aggiornaCassa();
+  if (k === 'cerca') { metti({ ...vista(C()), cerca: el.value }); $('#app').innerHTML = vConto(C()); $('.piede .btn').innerHTML = mostraN(C()); }
+});
+document.addEventListener('change', (e) => { const el = e.target.closest('[data-ch]'); if (el) CH[el.dataset.ch](el); });
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && e.target.dataset?.enter) { e.preventDefault(); A[e.target.dataset.enter](e.target); }
+  else if (e.key === 'Escape' && top()) { e.preventDefault(); A.chiudi(); }
+});
+scuro.addEventListener?.('change', () => render());
+addEventListener('hashchange', daLink);
+addEventListener('storage', (e) => { if (e.key === K) { leggi(); render(); } }); // stessa app aperta due volte
+
+// con la tastiera aperta il foglio resta sopra, e il campo attivo si vede
+const vv = window.visualViewport;
+if (vv) {
+  const misura = () => {
+    if (vv.scale > 1.05) return;
+    const st = document.documentElement.style;
+    st.setProperty('--vh', vv.height + 'px'); st.setProperty('--kb', Math.max(0, innerHeight - vv.height - vv.offsetTop) + 'px');
+  };
+  vv.addEventListener('resize', misura); vv.addEventListener('scroll', misura); misura();
+}
+document.addEventListener('focusin', (e) => { if (e.target.matches('.corpo input, .corpo textarea')) setTimeout(() => e.target.scrollIntoView?.({ block: 'nearest' }), 320); });
+
+// ---------- avvio ----------
+function splash() {
+  let visto = false; try { visto = sessionStorage.getItem('romana.s'); sessionStorage.setItem('romana.s', '1'); } catch { }
+  if (!S.imp.splash || visto || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const d = document.createElement('div'); d.id = 'splash'; d.setAttribute('aria-hidden', 'true');
+  d.innerHTML = `<div class="anima">${LOGO('sotto', true)}<small>by <b>nautargo</b></small></div>`;
+  document.body.append(d);
+  setTimeout(() => d.classList.add('via'), 1500); setTimeout(() => d.remove(), 1800);
+}
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  const c0 = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    const pronta = (nw) => { if (nw && c0) toast('Nuova versione pronta', 'Aggiorna', () => nw.postMessage('salta')); };
+    pronta(reg.waiting);
+    reg.addEventListener('updatefound', () => { const nw = reg.installing; nw?.addEventListener('statechange', () => { if (nw.state === 'installed') pronta(nw); }); });
+  }).catch(() => { });
+  let ric = !c0; // alla prima installazione non serve ricaricare
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!ric) { ric = true; location.reload(); } ric = false; });
+}
+for (const id in S.cestino) if (ora() - S.cestino[id].t > 30 * GIORNO) delete S.cestino[id];
+render(); splash(); daLink();
+if (illeggibile) toast('Dati non leggibili: ne ho tenuto una copia');
+})();
+

@@ -1,5 +1,5 @@
 // prove in Chromium di romana 0.5.1: misure di telefono e computer, chiaro e scuro
-const { chromium } = require('/opt/npm-tools/node_modules/playwright');
+const { chromium } = require('playwright');
 const FILE = 'file://' + process.argv[2], FOTO = process.argv[3];
 const b64u = (s) => Buffer.from(s, 'utf8').toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
