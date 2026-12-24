@@ -69,7 +69,7 @@ const P = (() => {
   const movimenti = (c) => c.mov.filter(m => !m.del);
   const contati = (c) => movimenti(c).map(m => nelConto(c, m)); // gli stessi, con gli importi nella valuta del conto
   const perData = (a, b) => (a.data || '').localeCompare(b.data || '') || (a.c || 0) - (b.c || 0);
-  const nomeDi = (c, id) => (c.persone.find(p => p.id === id) || { nome: '?' }).nome;
+  const nomeDi = (c, id) => (c.persone.find(p => p.id === id) || (c.prop || []).find(p => p.tipo === 'persona' && p.per.id === id)?.per || { nome: '?' }).nome; // chi propone sé stesso ha un nome prima di entrare
   const usata = (c, pid) => movimenti(c).some(m => m.da === pid || (m.per || []).includes(pid) || (m.quote && m.quote[pid]));
 
   function hash(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; }

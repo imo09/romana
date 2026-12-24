@@ -39,7 +39,7 @@ const icoMov = (m) => `<span class="ico ${m.tipo === 'versa' ? 'v' : ''}">${ic(m
 
 // iniziale; se due persone la condividono, si aggiunge la prima lettera che le distingue
 function iniziali(c, id) {
-  const L = (n) => Array.from(n.toUpperCase()), p = c.persone.find(x => x.id === id), n = L(p ? p.nome : '?');
+  const L = (n) => Array.from(n.toUpperCase()), p = c.persone.find(x => x.id === id), n = L(P.nomeDi(c, id));
   const simili = P.persone(c).filter(x => x.id !== id && L(x.nome)[0] === n[0]).map(x => L(x.nome));
   if (!simili.length || !p) return n[0];
   let k = 1; while (k < n.length && simili.some(s => s[k] === n[k])) k++;
@@ -68,9 +68,9 @@ const INFO = {
   veloce: ['Testo veloce', 'Una riga o una virgola per movimento.\nNome importo descrizione: spesa tra tutti.\n... per Nome e Nome: solo tra loro.\n... tranne Nome: tutti gli altri.\nNome a Nome importo: soldi dati.\nSenza nome, vale chi ha pagato prima.\nCon la Cassa: "Anna 50 in cassa" è un versamento, "cassa 30 benzina" una spesa pagata dalla cassa.\nIn un\'altra valuta: "Anna 50 USD cena", "Luca 20 sterline taxi". Una valuta meno comune usala prima in una spesa: poi si riconosce anche qui.'],
   prompt: ['Con Claude', 'Scrivi le tue note al posto della riga tra parentesi, poi apri in Claude o copia il testo in un\'altra IA. Incolla la risposta in Testo veloce.'],
   registro: ['Registro', 'Ogni modifica, con chi l\'ha fatta e quando. È lo stesso per tutti quelli che hanno il conto.'],
-  ro: ['Partecipi', 'Hai aperto un link "partecipa": leggi il conto e, se vuoi, proponi spese, versamenti, persone, modifiche ed eliminazioni.\nTocca + per proporre una spesa, o un movimento per proporre di cambiarlo.\nLe proposte partono da sole e non entrano nei saldi finché chi ha il link di modifica non le approva.\nSe ricevi il link di modifica, il conto diventa modificabile.'],
+  ro: ['Partecipi', 'Hai aperto un link "partecipa": leggi il conto e, se vuoi, proponi spese, versamenti, persone, modifiche ed eliminazioni.\nSe le proposte sono accese e il conto è aperto, tocca + per proporre una spesa, o un movimento per proporre di cambiarlo.\nLe proposte partono da sole e non entrano nei saldi finché chi ha il link di modifica non le approva.\nSe ricevi il link di modifica, il conto diventa modificabile.'],
   proposte: ['Proposte', 'Chi partecipa propone spese, versamenti, persone, modifiche ed eliminazioni: restano in attesa e non entrano nei saldi.\nChi ha il link di modifica le trova qui, vede l\'effetto sui conti, approva o rifiuta, anche con una nota.\nUna proposta rifiutata resta visibile a chi l\'ha fatta finché la toglie.\nChiudendo il conto le proposte in sospeso vengono rifiutate. A conto chiuso si può solo segnare un pagamento come fatto, e chi ha il link di modifica lo conferma.'],
-  sicurezza: ['Proposte e link', 'Accetta proposte: se lo spegni, chi partecipa legge soltanto. Quelle già arrivate restano da decidere.\nRinnova i link: quello vecchio smette subito di funzionare. Manda quello nuovo solo a chi vuoi: gli altri tengono la copia che hanno, ma non si aggiorna più.\nTogli dall\'online: il conto resta sui telefoni che lo hanno, ma ognuno va per conto suo.\nLo può fare chiunque abbia il link di modifica.'],
+  sicurezza: ['Proposte e link', 'Accetta proposte: se lo spegni, chi partecipa legge soltanto. Quelle già arrivate restano da decidere.\nRinnova i link: quello vecchio smette subito di funzionare. Manda quello nuovo solo a chi vuoi: gli altri tengono la copia che hanno, ma non si aggiorna più.\nTogli dall\'online: il conto resta sui telefoni che lo hanno, ma ognuno va per conto suo finché qualcuno lo rimette online.\nChi ha il link di modifica può fare tutto questo.'],
   arrivo: ['Cosa cambia', 'Il conto letto dal file non entra da solo: qui vedi cosa cambierebbe nella tua copia, e scegli.\nAccetta unisce tutto. Rifiuta lascia la tua copia com\'è.\nPer gli stessi dati vale la modifica più recente.'],
   effetto: ['Effetto sui conti', 'Come cambierebbero i conti approvando: totale delle spese, saldo delle persone toccate e, se c\'è la Cassa, quanto contiene.\nA sinistra adesso, a destra dopo.'],
   vedi: ['Vedi', 'Cambia solo quello che vedi su questo telefono: i conti restano uguali e gli altri non se ne accorgono.\nCerca guarda la descrizione. Con una persona scelta restano i movimenti che la toccano: ha pagato, o ha una parte.\nAzzera torna alla vista di partenza.'],
@@ -111,7 +111,7 @@ const U = { giu: {}, tutti: {}, vista: S.ultimo && S.conti[S.ultimo] ? 'conto' :
 const C = () => S.conti[S.ultimo];
 const ro = (c) => S.rete[c.id] ? !S.rete[c.id].km : !!S.ro[c.id]; // ro senza rete: una copia della 0.6 aperta con "partecipa"
 const ultima = (c) => c.log.length ? c.log[c.log.length - 1].t : c.creato;
-const io = (c) => P.persone(c).find(p => p.id === S.me[c.id]);
+const io = (c) => P.persone(c).find(p => p.id === S.me[c.id]) || (ro(c) && P.inAttesa(c).find(p => p.tipo === 'persona' && p.per.id === S.me[c.id])?.per) || undefined; // chi partecipa può essersi proposto, e non essere ancora nel conto
 // il link decide: chi ha aperto un link "partecipa" (ro) legge e propone, chi ha il link di modifica può tutto
 const firma = (c, m) => { const a = io(c); if (a) m.aut = a.id; return m; }; // un movimento nuovo ricorda chi l'ha aggiunto
 const propone = (c) => ro(c) && !c.noprop && !!S.rete[c.id] && !['chiave', 'assente'].includes(S.rete[c.id].st); // chi partecipa, se le proposte sono accese e il link vale ancora
@@ -192,7 +192,11 @@ function render(foglio = true) {
 const VIVI = ['avvisi', 'registro', 'estratto', 'eliminati', 'condividi', 'proposta', 'origine'];
 function aggiornaSchermo() {
   if (premuto || dito) { arrivi = true; return; }
-  arrivi = false; render(!top() || VIVI.includes(top().t));
+  // la riga che si sta leggendo resta dov'è, anche se sopra ne arrivano altre
+  const L = scrollY > 40 && !top() ? [...document.querySelectorAll('main [data-id]')].find(e => e.getBoundingClientRect().bottom > 72) : null, dove = L && L.getBoundingClientRect().top, sel = L && chiave(L);
+  const scrive = top() && $('#fogli').contains(document.activeElement) && document.activeElement.matches('input,textarea') && !(top().t === 'proposta' && !P.inAttesa(C()).some(p => p.id === top().id));
+  arrivi = false; render(!top() || (VIVI.includes(top().t) && !scrive));
+  const e = sel && $(sel, $('#app')); if (e) scrollBy(0, e.getBoundingClientRect().top - dove);
 }
 
 const avvisoSalva = () => U.nonSalva ? `<div class="striscia err">${ic('avviso')}<span>Non riesco a salvare qui. Fai una copia.</span><button data-a="esporta">Esporta</button></div>` : '';
@@ -209,10 +213,10 @@ const GUAI = { chiave: 'Il link di questo conto è stato rinnovato: la tua copia
 function avvisoRete(c) {
   const r = S.rete[c.id], g = r && giro(c.id);
   if (!r) return ro(c) ? `<div class="striscia">${ic('avviso')}<span>Copia di una versione vecchia: chiedi il link nuovo.</span></div>` : '';
-  if (r.st) return `<div class="striscia err">${ic('avviso')}<span>${GUAI[r.st]}</span>${r.st === 'assente' && r.km ? '<button data-a="rimetti">Rimetti online</button>' : ''}</div>`;
+  if (r.st) return `<div class="striscia err">${ic('avviso')}<span>${GUAI[r.st]}</span>${r.st === 'assente' && r.km ? '<button data-a="rimetti">Rimetti online</button>' : ['assente', 'guasto'].includes(r.st) ? '<button data-a="riprova">Riprova</button>' : ''}</div>`;
   return g.male ? `<div class="striscia">${ic('attesa')}<span>Non ancora aggiornato</span><button data-a="riprova">Riprova</button></div>` : '';
 }
-const mioSaldo = (c) => io(c) && P.movimenti(c).length ? P.saldi(c).find(s => s.id === S.me[c.id]).saldo : null;
+const mioSaldo = (c) => io(c) && P.movimenti(c).length ? P.saldi(c).find(s => s.id === S.me[c.id])?.saldo ?? null : null;
 const saldoTesto = (x) => `<span class="sd ${tinta(x)}"><span class="mono">${segno(x)}</span></span>`;
 const parola = (x) => x > 0 ? 'deve avere' : x < 0 ? 'deve dare' : 'in pari';
 
@@ -303,13 +307,13 @@ function effetto(b, k) {
   const v = (x, y, s) => `<span class="mono">${x === y ? s(y) : s(x) + FR + s(y)}</span>`;
   const r = [`<span class="nm">Totale spese</span>${v(...k.tot, P.fmt)}`];
   if (k.cassa) r.push(`<span class="nm">In cassa</span>${v(...k.cassa, P.fmt)}`);
-  k.saldi.forEach(x => r.push(`<span class="nm">${av(b, x.id)}${h(x.nome)}</span>${v(x.da, x.a, segno)}`));
+  k.saldi.forEach(x => r.push(`<span class="nm">${av(b, x.id)}<span class="tr">${h(x.nome)}</span></span>${v(x.da, x.a, segno)}`));
   return `${lab('Effetto sui conti', info('effetto'))}<div class="eff">${r.map(x => `<div>${x}</div>`).join('')}</div>`;
 }
 // in cima ai Movimenti: le proposte in attesa e, per chi le ha fatte, quelle rifiutate, finché le toglie
 function vProposte(c) {
   const L = P.proposte(c), att = P.inAttesa(c), no = L.filter(p => p.stato === 'no' && p.da === S.me[c.id]);
-  if (!att.length && !no.length) return '';
+  if (!att.length && !no.length) return ro(c) && c.noprop && c.stato !== 'chiuso' && S.rete[c.id] ? '<p class="nota">Le proposte sono spente: per ora puoi solo leggere.</p>' : '';
   return `<div class="sez"><h2>Proposte</h2>${att.length ? `<span class="num">${att.length}</span>` : ''}<span class="sp"></span>${info('proposte')}</div>
     ${no.map(p => `<div class="striscia err">${ic('avviso')}<span>Rifiutata${p.chi ? ' da ' + h(P.nomeDi(c, p.chi)) : ''}: ${frecce(cosaProp(c, p))}${p.nota ? ' - ' + h(p.nota) : ''}</span><button data-a="togliProp" data-id="${p.id}">Togli</button></div>`).join('')}
     ${att.length ? `<div class="card lista">${att.map(p => rigaProp(c, p)).join('')}</div>` : ''}
@@ -474,7 +478,8 @@ const F = {
       ${f.val === 'altra' ? `<input class="in" data-k="altra" value="${h(f.altra)}" placeholder="Es. DKK" maxlength="8" aria-label="Valuta" autocapitalize="characters" autocomplete="off">` : ''}</div>`,
     piede: `<button class="btn acc" data-a="creaConto">${ic('ok')}Crea</button>` }),
 
-  apriLink: (f) => ({ tit: 'Apri link', info: 'link', body: `<textarea class="in" data-k="txt" placeholder="Incolla qui il link" aria-label="Link" spellcheck="false" autocapitalize="off">${h(f.txt)}</textarea>`,
+  linkNo: (f) => ({ tit: 'Il link non si apre', body: `<p class="spiega">${{ chiave: 'Questo link è stato rinnovato: chiedi quello nuovo a chi te l\'ha mandato.', assente: 'Questo conto non è più online: chiedi un link nuovo a chi te l\'ha mandato.', vecchio: 'Questo link è di una versione vecchia di romana: chiedine uno nuovo a chi te l\'ha mandato.', vecchia: 'Il conto usa una versione più nuova di romana: chiudi l\'app, riaprila con la rete e riprova.' }[f.e] || 'Il link è incompleto o rovinato: copialo di nuovo dalla chat.'}</p>`, piede: `<button class="btn acc" data-a="chiudi">${ic('ok')}Ho capito</button>` }),
+  apriLink: (f) => ({ tit: 'Apri link', info: 'link', body: `${f.nota ? `<div class="striscia">${ic('attesa')}<span>${h(f.nota)}. Il link è qui sotto: tocca Apri.</span></div>` : ''}<textarea class="in" data-k="txt" placeholder="Incolla qui il link" aria-label="Link" spellcheck="false" autocapitalize="off">${h(f.txt)}</textarea>`,
     piede: `<div class="fila">${navigator.clipboard?.readText ? `<button class="btn ghost" data-a="incolla">${ic('incolla')}Incolla</button>` : ''}<button class="btn acc" data-a="apriTesto">${ic('ok')}Apri</button></div>` }),
 
   mov: (f) => {
@@ -578,10 +583,11 @@ const F = {
   condividi: (f) => {
     const c = C(), mod = !ro(c), r = S.rete[c.id], t = (a, i, x, m = '') => `<button class="tile" data-a="${a}" ${m && `data-m="${m}"`}>${ic(i)}${x}</button>`, vivo = r && !['chiave', 'assente'].includes(r.st), g = r && giro(c.id);
     return { tit: 'Condividi', info: 'condividi', body: `${vivo ? `<div class="tiles">${mod ? t('link', 'link', 'Link modifica', 'm') : ''}${t('link', 'occhio', 'Link partecipa', 'p')}</div>`
-      : mod && (!r || r.st === 'assente') ? `<p class="spiega">Mettendolo online ottieni i link da mandare, e ogni modifica arriva a tutti da sola. Parte già cifrato: lo legge solo chi ha un link.</p><button class="btn acc mt mb" data-a="online" ${f.corre ? 'disabled' : ''}>${ic('link')}${f.corre ? 'Un momento' : 'Metti online'}</button>`
+      : mod && (!r || r.st === 'assente') ? `<p class="spiega">Mettendolo online ottieni i link da mandare, e ogni modifica arriva a tutti da sola. Parte già cifrato: lo legge solo chi ha un link.</p>${!r && c.log.some(l => l.p && l.p !== S.me[c.id]) ? '<p class="nota">Se qualcuno lo ha già messo online chiedi il suo link: da qui ne nascerebbe un altro, separato.</p>' : ''}<button class="btn acc mt mb" data-a="online" ${f.corre ? 'disabled' : ''}>${ic('link')}${f.corre ? 'Un momento' : 'Metti online'}</button>`
       : `<p class="spiega mb">${r ? GUAI[r.st] : 'Copia di una versione vecchia: chiedi il link nuovo.'}</p>`}
+      ${vivo && mod ? '<p class="nota mb">Modifica: chi lo apre cambia il conto. Partecipa: chi lo apre legge e propone.</p>' : ''}
       <div class="tiles tre">${t('testo', 'msg', 'Testo')}${t('csv', 'tabella', 'Excel')}${t('fileConto', 'file', 'File')}</div>
-      ${vivo ? `<p class="nota">${g.male || r.st || r.sp ? 'Non ancora aggiornato' : g.t ? 'Aggiornato alle ' + oraDi(g.t) : 'Aggiorno'}</p>` : ''}` };
+      ${vivo ? `<p class="nota">${g.male || r.st || r.sp ? 'Non ancora aggiornato' : g.t ? 'Aggiornato alle ' + oraDi(g.t) : 'Aggiornamento in corso'}</p>` : ''}` };
   },
   rinnova: () => ({ tit: 'Rinnova i link', info: 'sicurezza', body: `<p class="spiega">Il link vecchio smette subito di funzionare: manda quello nuovo a chi deve restare.</p>
       <div class="voci mt">${voce('rinnova', 'occhio', 'Solo "partecipa"', '', 'data-v="p"')}${voce('rinnova', 'link', 'Modifica e "partecipa"', '', 'data-v="m"')}</div>
@@ -602,7 +608,7 @@ const F = {
       ${att && p.cambio && c !== c0 ? `<p class="nota">Porta con sé il cambio ${h(P.testoCambio(c, p.cambio.v, p.cambio.x))}, che non è ancora nel conto.</p>` : ''}
       ${att && p.cambio && P.cambioDi(c0, p.cambio.v) && P.cambioDi(c0, p.cambio.v) !== p.cambio.x ? `<p class="nota">Vale il cambio del conto, ${h(P.testoCambio(c, p.cambio.v, P.cambioDi(c0, p.cambio.v)))}, non quello scritto da chi propone (${P.fmtCambio(p.cambio.x)}).</p>` : ''}
       ${i ? effetto(i.dopo, i) : ''}
-      ${!att ? `<p class="spiega mt">${p.stato !== 'ok' ? pag ? 'Rifiutato' : 'Rifiutata' : pag ? 'Confermato' : 'Approvata'}${p.chi ? ' da ' + h(P.nomeDi(c, p.chi)) : ''}${p.nota ? ': ' + h(p.nota) : ''}</p>` : pt ? '<p class="nota">In attesa di chi ha il link di modifica.</p>'
+      ${!att ? `<p class="spiega mt">${p.stato !== 'ok' ? pag ? 'Rifiutato' : 'Rifiutata' : pag ? 'Confermato' : 'Approvata'}${p.chi ? ' da ' + h(P.nomeDi(c, p.chi)) : ''}${p.nota ? ': ' + h(p.nota) : ''}</p>` : pt ? `<p class="nota">${mia && S.rete[c.id] && p.u > (S.rete[c.id].mie?.[p.id] ?? Infinity) ? 'Non ancora partita: parte da sola appena c\'è rete.' : 'In attesa di chi ha il link di modifica.'}</p>`
         : `${lab('Nota')}<input class="in" data-k="nota" value="${h(f.nota || '')}" placeholder="Facoltativa" maxlength="120" aria-label="Nota" enterkeyhint="done">`}`,
       piede: att && !pt ? `<div class="fila"><button class="btn neg" data-a="rifiuta">${ic('x')}Rifiuta</button><button class="btn acc" data-a="approva" ${i ? '' : 'disabled'}>${ic('ok')}${pag ? 'Conferma' : 'Approva'}</button></div>`
         : mia && p.stato !== 'ok' ? `<button class="btn ghost" data-a="togliProp">${ic('cestino')}${att ? 'Ritira' : 'Togli'}</button>` : '' };
@@ -624,7 +630,7 @@ const F = {
     const blocco = (t, L, fn) => L.length ? `<h3>${t}<span class="num"> ${L.length}</span></h3><div class="card lista">${L.slice(0, MAX).map(fn).join('')}</div>${L.length > MAX ? `<p class="nota">e altri ${L.length - MAX}</p>` : ''}` : '';
     const riga = (c, m, sotto = '') => `<div class="riga">${icoMov(m)}${testoRiga(c, m)}<span class="am">${Q(c, m)}</span></div>${sotto && `<p class="nota sotto">${frecce(sotto[0].toUpperCase() + sotto.slice(1))}</p>`}`;
     const voci = [...n.voci, ...conta(pr.nuove, 'proposta da decidere', 'proposte da decidere'), ...conta(pr.ok, 'proposta approvata', 'proposte approvate'), ...conta(pr.no, 'proposta rifiutata', 'proposte rifiutate')];
-    return { tit: 'Cosa cambia', info: 'arrivo', body: `<p class="spiega">${h(b.nome)}</p>
+    return { tit: 'Cosa cambia', info: 'arrivo', body: `<p class="spiega">${h(b.nome)}</p>${S.rete[a.id] && S.rete[a.id].km ? `<div class="striscia">${ic('avviso')}<span>Questo conto è online: se accetti, cambia per tutti.</span></div>` : ''}
       ${effetto(b, k)}
       ${blocco('Nuovi', n.nuovi, m => riga(b, m))}${blocco('Modificati', n.cambiati, x => riga(b, x.m, x.dif))}${blocco('Eliminati', n.tolti, m => riga(a, m))}
       ${voci.length ? `<h3>Nel conto</h3><ul class="nov">${voci.map(x => `<li>${frecce(x)}</li>`).join('')}</ul>` : ''}`,
@@ -659,7 +665,7 @@ const F = {
     return { tit: 'Avvisi', body: L.length ? `<div class="card lista piatta">${L.map(x => { const p = x.p; return p ? `<button class="riga" data-a="proposta" data-id="${p.id}">
       <span class="ico ${p.stato === 'no' ? 'err' : p.stato === 'ok' ? '' : 'v'}">${ic(p.stato === 'ok' ? 'ok' : p.stato === 'no' ? 'x' : 'attesa')}</span>
       <span class="tx"><span class="t1 va">${p.stato !== 'attesa' ? chi(p) + (p.stato !== 'ok' ? ' ha rifiutato' : p.tipo === 'pagato' ? ' ha confermato' : ' ha approvato') : p.tipo === 'pagato' && p.mov.da === p.da ? `${h(P.nomeDi(c, p.da))} ha segnato ${P.fmt(p.mov.imp)} a ${h(P.nomeDi(c, p.mov.per[0]))}` : h(P.nomeDi(c, p.da)) + ' ' + COSA[p.tipo]}</span>
-      <span class="t2"><span class="tr va">${frecce(cosaProp(c, p))}${p.nota ? ' - ' + h(p.nota) : ''}</span></span></span>${nuovo(x)}</button>`
+      <span class="t2"><span class="tr va">${frecce(cosaProp(c, p).replace(/^pagamento /, ''))}${p.nota ? ' - ' + h(p.nota) : ''}</span></span></span>${nuovo(x)}</button>`
       : `<div class="riga log"><span class="ico">${ic(IC[P.tipoVoce(x.l.x)])}</span><span class="tx"><span class="lx">${h(x.l.a)} ${frecce(x.l.x)}</span><span class="t2"><span>${quando(x.t)}</span></span></span>${nuovo(x)}</div>`; }).join('')}</div>` : '<div class="vuoto"><p>Nessun avviso</p></div>' };
   },
 
@@ -679,7 +685,8 @@ const F = {
         <div class="fila"><button class="btn ghost" data-a="chiudi" data-v="no">Solo da ora</button><button class="btn acc" data-a="ingOk" ${n ? '' : 'disabled'} aria-label="${n === 1 ? 'Entra in 1 spesa' : `Entra in ${n} spese`}">${ic('ok')}${n ? `Entra in ${n}` : 'Entra'}</button></div>` };
   },
 
-  chiSei: () => { const c = C(); return { tit: 'Chi sei?', info: 'me', body: `<div class="chips">${P.persone(c).map(p => chipP(c, p, S.me[c.id] === p.id, 'me', 'data-chiudi="1"')).join('')}</div>` }; },
+  chiSei: (f) => { const c = C(), puo = !fermo(c); return { tit: 'Chi sei?', info: 'me', body: `<div class="chips">${P.persone(c).map(p => chipP(c, p, S.me[c.id] === p.id, 'me', 'data-chiudi="1"')).join('')}${puo && !f.npOn ? chip(false, 'nonCiSono', '', 'Non ci sono') : ''}</div>
+    ${puo && f.npOn ? `<div class="pers mt"><input class="in" data-k="np" data-enter="sonoIo" value="${h(f.np || '')}" placeholder="Il tuo nome" maxlength="30" aria-label="Il tuo nome" enterkeyhint="done"><button class="ib pieno" data-a="sonoIo" aria-label="Aggiungi">${ic('ok')}</button></div>${ro(c) ? '<p class="nota">Parte come proposta: entri nel conto quando chi ha il link di modifica la approva.</p>' : ''}` : ''}` }; },
 
   imp: () => {
     const tog = (k, t) => `<button class="sw" data-a="togImp" data-v="${k}" role="switch" aria-checked="${S.imp[k]}"><span>${t}</span><i class="tog ${S.imp[k] ? 'on' : ''}"></i></button>`, n = Object.keys(S.cestino).length;
@@ -785,8 +792,8 @@ function importaTesto(testo) {
     const T = ['pari', 'romana'].includes(d.app) && Array.isArray(d.conti) ? d.conti.map(P.controlla) : [], L = T.filter(Boolean), no = T.length - L.length; // 'pari' era il nome fino alla 0.2
     if (!L.length) throw 0;
     if (T.length === 1) { chiudiTutti(); return ricevi(L[0], d); }
-    L.forEach(inc => { if (!siAggiorna(inc.id)) accogli(prepara(inc), d); }); // un backup con più conti si unisce senza anteprima
-    chiudiTutti(); U.vista = 'conti'; salva(); render(); chiediSpazio(); tuttiSubito(); toast((L.length === 1 ? 'Importato 1 conto' : `Importati ${L.length} conti`) + (no ? `, ${no} non leggibil${no === 1 ? 'e' : 'i'}` : ''));
+    const gia = []; L.forEach(inc => { promuovi(inc.id, d); siAggiorna(inc.id) ? gia.push(inc) : accogli(prepara(inc), d); }); const n = L.length - gia.length; // un backup con più conti si unisce senza anteprima
+    chiudiTutti(); U.vista = 'conti'; salva(); render(); chiediSpazio(); tuttiSubito(); toast((n === 1 ? 'Importato 1 conto' : `Importati ${n} conti`) + (gia.length ? `, ${gia.length} si aggiorna${gia.length === 1 ? '' : 'no'} già da sol${gia.length === 1 ? 'o' : 'i'}` : '') + (no ? `, ${no} non leggibil${no === 1 ? 'e' : 'i'}` : ''));
   } catch { toast('File non valido'); }
 }
 const chiediSpazio = () => { try { navigator.storage?.persist?.()?.catch(() => { }); } catch { } };
@@ -814,6 +821,10 @@ const nuovoMovDraft = (c, x = {}) => {
 };
 const testoMov = (c, m) => m.tipo === 'versa' ? `${P.nomeDi(c, m.da)} → ${Object.keys(P.quoteDi(m)).map(k => P.nomeDi(c, k)).join(', ')} ${P.originale(c, m)}` : `${m.desc || 'Spesa'} ${P.originale(c, m)} (${P.nomeDi(c, m.da)})`;
 const chiusoAvviso = () => C().stato !== 'chiuso' ? toast(C().noprop ? 'Le proposte sono spente' : 'Questa copia non si aggiorna più: chiedi il link nuovo') : ro(C()) ? toast('Conto chiuso') : toast('Conto chiuso', 'Riapri', () => A.riapri());
+function nelFrattempo(c, poi) { // chi sta scrivendo scopre che il conto è stato chiuso: la bozza resta
+  if (ro(c)) return toast(c.stato === 'chiuso' ? 'Nel frattempo il conto è stato chiuso: non si può più proporre' : 'Le proposte sono spente');
+  apri({ t: 'conferma', tit: 'Conto chiuso', testo: 'Nel frattempo i movimenti sono stati chiusi. Per salvare questo movimento vanno riaperti, per tutti.', ok: 'Riapri e salva', azione: () => { A.riapri(); poi(); } });
+}
 function usaValuta(v) {
   const f = top(), c = C(); f.val = v === P.sigla(c.valuta) ? undefined : v; f.vals = f.altOn = false; f.altra = ''; f.toccato = true;
   const x = f.val && !P.cambioDi(c, f.val) && cambioNoto(c, f.val); f.x = x ? P.fmtCambio(x) : '';
@@ -859,7 +870,7 @@ const A = {
   imp: () => apri({ t: 'imp' }),
   foglio: (el) => apri({ t: el.dataset.v }),
   conti: () => { U.vista = 'conti'; render(); },
-  apri: (el) => { S.ultimo = el.dataset.id; U.vista = 'conto'; U.tab = 'mov'; salva(); render(); sincro(S.ultimo); },
+  apri: (el) => { S.ultimo = el.dataset.id; U.vista = 'conto'; U.tab = 'mov'; salva(); render(); sincro(S.ultimo, true); },
   tab: (el) => { U.tab = el.dataset.v; render(); },
   togChiusi: (el) => { U.chiusi = el.getAttribute('aria-expanded') !== 'true'; render(); },
   togCat: () => { U.cat = !U.cat; render(); },
@@ -871,7 +882,7 @@ const A = {
   condividi: () => apri({ t: 'condividi' }),
   online: async () => { const f = top(), c = C(); f.corre = true; renderFoglio(); await mettiOnline(c); f.corre = false; if (top() === f) renderFoglio(); },
   rimetti: async () => { if (await mettiOnline(C())) toast('Di nuovo online: i link sono gli stessi'); render(); },
-  riprova: () => { const g = giro(C().id); g.poi = 0; sincro(C().id).then(ok => { if (!ok) toast(NOPE.rete); }); },
+  riprova: () => { const g = giro(C().id); g.poi = 0; sincro(C().id, true).then(ok => { if (!ok) toast(S.rete[C()?.id]?.st ? 'Ancora niente: riprova più tardi' : NOPE.rete); }); },
 
   nuovoConto: () => apri({ t: 'nuovo', nome: '', icona: 'conto', val: '€', altra: '', pers: [], np: '', cassa: false, quota: '', quote: {}, focus: '[data-k=nome]' }),
   modo: () => { const f = top(); f.cassa = !f.cassa; f.toccato = true; renderFoglio(); },
@@ -960,7 +971,7 @@ const A = {
   setCat: (el) => { const f = top(); f.cat = el.dataset.v || undefined; f.cats = false; renderFoglio(); $('.cosa .ico')?.focus({ preventScroll: true }); },
   salvaMov: () => {
     if (top().altOn && P.sigla(top().altra)) return A.addVal(); // la valuta scritta a mano vale anche senza toccare la spunta
-    const f = top(), c = C(), imp = P.parseImporto(f.imp), div = f.per.length > 1 ? f.div : 'uguale'; if (fermo(c)) return chiusoAvviso(); // può essere stato chiuso mentre si scriveva
+    const f = top(), c = C(), imp = P.parseImporto(f.imp), div = f.per.length > 1 ? f.div : 'uguale'; if (fermo(c)) return nelFrattempo(c, () => A.salvaMov()); // può essere stato chiuso mentre si scriveva
     if (!imp || imp <= 0) { $('[data-k=imp]')?.focus(); return toast('Importo non valido'); }
     const noto = f.val ? P.cambioDi(c, f.val) : 1, x = noto || P.parseCambio(f.x);
     if (!x) { $('[data-k=x]')?.focus(); return toast((f.x || '').trim() ? NOCAMBIO : 'Manca il cambio'); }
@@ -1082,13 +1093,21 @@ const A = {
     cambia(c, (c, t) => { p.del = true; p.u = t; }, 'ha tolto ' + p.nome);
   },
   addPConto: () => { const f = top(), n = (f.np || '').trim(); if (!n) return $('[data-k=np]')?.focus(); if (aggiungiPersona(C(), n, () => { f.np = ''; f.toccato = false; })) $('[data-k=np]')?.focus(); },
+  nonCiSono: () => { top().npOn = true; renderFoglio(); $('[data-k=np]')?.focus(); },
+  sonoIo: () => { // chi arriva dal link e non è fra i nomi: entra, o si propone, e da lì firma con il suo
+    const f = top(), c = C(), n = (f.np || '').trim(); if (!n) return $('[data-k=np]')?.focus();
+    const no = nomeNo(conAttese(c), n); if (no) return toast(no);
+    const id = P.uid(); S.me[c.id] = id; chiudi();
+    if (ro(c)) { proponi(c, [{ tipo: 'persona', per: { id, nome: n } }]); f.poi?.(); }
+    else { cambia(c, (c, t) => c.persone.push({ id, nome: n, u: t }), 'ha aggiunto la persona ' + n); if (P.entrabili(c, id).length) apri({ t: 'ingresso', id, sel: [] }); }
+  },
   me: (el) => { const f = top(); S.me[C().id] = el.dataset.id; salva(); if (el.dataset.chiudi) chiudi(); render(); if (el.dataset.chiudi) f.poi?.(); },
   // proposte e link: cosa può entrare in questo telefono
   togProp: () => { const c = C(), su = !!c.noprop; cambia(c, (c, t) => { if (su) delete c.noprop; else c.noprop = true; c.uf.noprop = t; }, su ? 'ha riacceso le proposte' : 'ha spento le proposte'); },
   rinnova: (el) => { const tutti = el.dataset.v === 'm', id = C().id; apri({ t: 'conferma', tit: 'Rinnova i link', testo: (tutti ? 'I due link di adesso smettono di funzionare, anche per chi modifica.' : 'Il link "partecipa" di adesso smette di funzionare.') + ' Chi resta fuori tiene la copia che ha, ma non si aggiorna più.', ok: 'Rinnova', azione: async () => {
     toast('Un momento'); if (!await rinnovaLink(id, tutti)) return; if (C()?.id !== id) return; chiudiTutti(); render(); A.condividi(); toast(tutti ? 'Link rinnovati: manda quelli nuovi' : 'Link rinnovato: manda quello nuovo');
   } }); },
-  togliOnline: () => { const c = C(); apri({ t: 'conferma', tit: 'Togli dall\'online', testo: `"${c.nome}" sparisce dal servizio per tutti e i link smettono di funzionare. Ogni telefono tiene la copia che ha.`, ok: 'Togli', neg: true, azione: () => togliOnline(c.id) }); },
+  togliOnline: () => { const c = C(); apri({ t: 'conferma', tit: 'Togli dall\'online', testo: `"${c.nome}" si toglie dall'online per tutti e i link smettono di funzionare. Ogni telefono tiene la copia che ha. Chi ha il link di modifica può rimetterlo online, con gli stessi link.`, ok: 'Togli', neg: true, azione: () => togliOnline(c.id) }); },
   accetta: () => { const f = top(), r = prepara(f.inc); chiudi(); concludi(r, f.d); }, // si ricalcola: nel frattempo la copia può essere cambiata
 
   // vista dell'elenco
@@ -1131,18 +1150,18 @@ const A = {
   arr: (el) => { const v = +el.dataset.v; if (C().arr !== v) cambia(C(), (c, t) => { c.arr = v; c.uf.arr = t; }, 'ha impostato l\'arrotondamento a ' + P.fmt(v)); },
   elimConto: (el) => {
     const id = el.dataset.id, nome = S.conti[id].nome;
-    apri({ t: 'conferma', tit: 'Elimina conto', testo: `"${nome}" resta nel Cestino per 30 giorni.${S.rete[id] ? ' Si toglie solo da questo telefono: per gli altri non cambia nulla.' : ''}`, ok: 'Elimina', neg: true, azione: () => {
+    apri({ t: 'conferma', tit: 'Elimina conto', testo: `"${nome}" resta nel Cestino per 30 giorni.${!S.rete[id] ? '' : daMandare(id) ? ' Attenzione: le ultime modifiche non sono ancora partite e gli altri non le hanno. Aspetta la rete prima di eliminarlo.' : ' Si toglie solo da questo telefono: per gli altri non cambia nulla.'}`, ok: 'Elimina', neg: true, azione: () => {
       butta(id); chiudiTutti(); salva(); render();
       toast('Conto eliminato', 'Annulla', () => { riprendi(id); salva(); render(); tuttiSubito(); });
     } });
   },
   ripristinaConto: (el) => { riprendi(el.dataset.id); salva(); render(); toast('Ripristinato'); tuttiSubito(); },
-  perSempre: (el) => { const id = el.dataset.id; apri({ t: 'conferma', tit: 'Elimina per sempre', testo: `"${S.cestino[id].c.nome}" non si potrà più recuperare.`, ok: 'Elimina', neg: true, azione: () => { delete S.cestino[id]; salva(); render(); } }); },
+  perSempre: (el) => { const id = el.dataset.id; apri({ t: 'conferma', tit: 'Elimina per sempre', testo: `"${S.cestino[id].c.nome}" ${S.cestino[id].rete && S.cestino[id].rete.st !== 'assente' ? 'sparisce da questo telefono. Online resta per gli altri: lo ritrovi solo con un link.' : 'non si potrà più recuperare.'}`, ok: 'Elimina', neg: true, azione: () => { delete S.cestino[id]; salva(); render(); } }); },
 
   // condivisione
   link: (el) => {
     const c = C(), m = el.dataset.m, url = linkDi(S.rete[c.id], m);
-    condividi({ title: 'romana - ' + c.nome, text: `romana - ${c.nome}${m === 'p' ? ' (partecipa)' : ''}`, url }, url);
+    condividi({ title: 'romana - ' + c.nome, text: `romana - ${c.nome}${m === 'p' ? ' (partecipa)' : ' (modifica)'}`, url }, url);
   },
   fileConto: () => { const c = C(); consegna(`romana ${nomeFile(c.nome)}.json`, pacchetto([c]), 'application/json'); }, // una copia a parte: senza i link
   testo: () => apri({ t: 'testo', txt: P.testo(C()) }),

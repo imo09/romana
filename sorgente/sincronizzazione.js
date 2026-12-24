@@ -66,6 +66,7 @@ function sincro(id, forza) {
       if (FERMI.includes(n)) { if (x) x.st = n; } else { g.male++; g.poi = ora() + Math.max(e.fra * 1000 || 0, Math.min(3e5, 5000 * 2 ** g.male)); }
     }
     g.corsa = null; const x = S.rete[id]; if (x && [x.st, !!g.male].join() !== era) { salva(); aggiornaSchermo(); }
+    else if (['condividi', 'proposta'].includes(top()?.t)) aggiornaSchermo();
     battito(); return !!x && !x.st && !g.male;
   })();
 }
@@ -127,11 +128,11 @@ let tB, tS, tocco = ora();
 function battito() {
   clearTimeout(tB); if (document.hidden) return;
   const n = ora(), qui = U.vista === 'conto' && S.ultimo; let fra = 6e4;
-  for (const id in S.rete) {
-    const g = giro(id), r = S.rete[id]; if (!S.conti[id] || r.st) continue;
-    const ogni = id === qui ? (n - tocco > 3e5 ? 6e4 : 1e4) : qui ? 3e5 : 6e4; // il conto aperto ogni 10 secondi; dopo 5 minuti senza toccare nulla, ogni minuto
-    const quando = Math.max(r.sp ? 0 : g.ult + ogni, g.poi);
-    if (quando <= n && !g.corsa) { sincro(id); fra = Math.min(fra, ogni); } else fra = Math.min(fra, quando - n);
+  for (const id in S.rete) { // anche un conto fermo ogni tanto si riprova: può essere tornato online
+    const g = giro(id), r = S.rete[id]; if (!S.conti[id]) continue;
+    const ogni = r.st ? (id === qui ? 6e4 : 18e5) : id === qui ? (n - tocco > 3e5 ? 6e4 : 1e4) : qui ? 3e5 : 6e4; // il conto aperto ogni 10 secondi; dopo 5 minuti senza toccare nulla, ogni minuto
+    const quando = Math.max(r.sp && !r.st ? 0 : g.ult + ogni, g.poi);
+    if (quando <= n && !g.corsa) { sincro(id, true); fra = Math.min(fra, ogni); } else fra = Math.min(fra, quando - n);
   }
   tB = setTimeout(battito, Math.max(1000, fra + 20));
 }
@@ -170,7 +171,7 @@ async function rinnovaLink(id, tutti) {
 }
 async function togliOnline(id) {
   try { await chiedi(S.rete[id], 'DELETE'); } catch (e) { if (e.message !== 'assente') { toast(perche(e)); return; } }
-  delete S.rete[id]; salva(); render(); toast('Il conto non è più online');
+  const r = S.rete[id]; if (r) { r.st = 'assente'; r.ver = r.np = 0; r.h = ''; } salva(); render(); toast('Il conto non è più online'); // le chiavi restano: rimettendolo online i link sono gli stessi
 }
 
 // ---------- link ----------
@@ -179,7 +180,7 @@ const linkDi = (r, m) => `${indirizzo()}#${m}=${r.cod}.${r.kc}.${m === 'm' ? r.k
 const cercaLink = (t) => t.match(/(?:^|#)([mp])=([\w-]{22})\.([\w-]{43})\.([\w-]{20,64})(?![\w-])/) || (/(?:^|#)[evp]=[zj][\w-]{20}/.test(t) ? ['vecchio'] : null);
 function mostraConto(id) { S.ultimo = id; U.vista = 'conto'; U.tab = 'mov'; U.fogli = []; salva(); render(); }
 async function apriLink(m) {
-  if (m[0] === 'vecchio') { toast('Link di una versione vecchia: chiedine uno nuovo'); return false; }
+  if (m[0] === 'vecchio') { apri({ t: 'linkNo', e: 'vecchio' }); return false; }
   const [, tipo, cod, kc, k] = m, mod = tipo === 'm', r = { cod, kc, [mod ? 'km' : 'kp']: k };
   const mio = Object.keys(S.rete).find(id => S.rete[id].cod === cod && S.conti[id]) || Object.keys(S.cestino).find(id => S.cestino[id].rete?.cod === cod);
   if (mio) { // questo conto c'è già: chi modifica resta tale anche aprendo il link "partecipa"
@@ -191,7 +192,10 @@ async function apriLink(m) {
   toast('Apro il conto');
   let c, kp, y;
   try { y = await chiedi(r, 'GET', '?ver=0'); if (!y) throw guaio('servizio'); ({ c, kp } = await leggiConto(r, y.dati)); }
-  catch (e) { toast(perche(e)); if (!FERMI.includes(e.message) && !top()) apri({ t: 'apriLink', txt: indirizzo() + '#' + m[0].replace(/^#/, '') }); return false; } // senza rete il link non si perde
+  catch (e) { // senza rete il link non si perde
+    if (FERMI.includes(e.message)) apri({ t: 'linkNo', e: e.message }); else if (top()?.t === 'apriLink') toast(perche(e)); else apri({ t: 'apriLink', txt: indirizzo() + '#' + m[0].replace(/^#/, ''), nota: perche(e) });
+    return false;
+  }
   const rete = { ...r, kp: kp || r.kp, ver: 0, np: 0, h: '' }, id = c.id, cest = !S.conti[id] && riprendi(id), loc = S.conti[id];
   if (!mod) rete.kp = k;
   const entra = () => {
@@ -226,6 +230,9 @@ function prepara(inc) {
   return { ...r, loc, nuovo: !loc || cest, uguale: !!loc && P.forma(loc) === P.forma(r.c) };
 }
 const reteOk = (r) => r && /^[\w-]{22}$/.test(r.cod) && /^[\w-]{43}$/.test(r.kc) && [r.km || r.kp, r.kp || r.km].every(k => /^[\w-]{20,64}$/.test(k)) ? { cod: r.cod, kc: r.kc, ...(r.km && { km: r.km }), ...(r.kp && { kp: r.kp }), ver: 0, np: 0, h: '' } : null;
+function promuovi(id, d) { // il backup di chi modifica, su un telefono che partecipa allo stesso conto: arriva la chiave per modificare
+  const r = S.rete[id], x = reteOk(d?.rete?.[id]); if (r && !r.km && x?.km && x.cod === r.cod) { r.km = x.km; r.ver = r.np = 0; r.h = ''; delete r.st; }
+}
 function accogli(r, d = {}) { // un backup porta anche i collegamenti: il conto torna ad aggiornarsi da solo
   const c = r.c, id = c.id, gia = new Set(r.loc?.log.map(l => l.id)), rete = !S.rete[id] && reteOk(d.rete?.[id]), me = d.me?.[id];
   S.conti[id] = c; if (rete) { S.rete[id] = rete; delete S.ro[id]; }
@@ -238,8 +245,8 @@ function concludi(r, d) {
   if (!ro(C()) && !io(C())) apri({ t: 'chiSei' });
   chiediSpazio(); return true;
 }
-const siAggiorna = (id) => !!S.rete[id] && !S.rete[id].km; // chi partecipa ha già il conto online: un file non può cambiarlo
-function ricevi(inc, d) { // se il conto c'è già e qualcosa cambia, prima si mostra l'anteprima
+const siAggiorna = (id) => !!S.rete[id] && !S.rete[id].km && !S.rete[id].st; // chi partecipa ha già il conto online: un file non può cambiarlo
+function ricevi(inc, d) { promuovi(inc.id, d); // se il conto c'è già e qualcosa cambia, prima si mostra l'anteprima
   if (siAggiorna(inc.id)) { mostraConto(inc.id); toast('Questo conto si aggiorna già da solo'); return false; }
   const r = prepara(inc);
   if (r.nuovo || r.uguale) return concludi(r, d);
