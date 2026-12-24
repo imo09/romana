@@ -1,5 +1,5 @@
 // romana - lavora anche senza rete
-const CACHE = 'romana-0.6.0';
+const CACHE = 'romana-0.7.0';
 const FILE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-180.png', './icon-maskable-512.png'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILE))));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x.startsWith('romana-') && x !== CACHE).map((x) => caches.delete(x)))).then(() => self.clients.claim())));

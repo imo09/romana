@@ -338,33 +338,48 @@ const P = (() => {
   }
 
   // ---------- unione di due copie dello stesso conto ----------
-  // filtra: il link non è di modifica; se il conto non accetta proposte, quelle nuove restano fuori
-  function unisci(loc, inc, filtra) {
-    const pr = { nuove: 0, ok: 0, no: 0, fuori: 0 }; // proposte arrivate in attesa, proposte che risultano decise, proposte lasciate fuori
+  // scrittura unica di un valore: chiavi in ordine, senza ciò che non è definito. Due telefoni con gli stessi dati ottengono lo stesso testo
+  const canonico = (x) => Array.isArray(x) ? '[' + x.map(canonico).join() + ']' : x && typeof x === 'object' ? '{' + Object.keys(x).sort().filter(k => x[k] !== undefined).map(k => JSON.stringify(k) + ':' + canonico(x[k])).join() + '}' : JSON.stringify(x ?? null);
+  const CAMPI = ['nome', 'valuta', 'arr', 'stato', 'icona', 'tiene', 'noprop'];
+  // impronta di quello che viaggia: cambia solo se c'è qualcosa da mandare agli altri
+  function forma(c) {
+    const y = { id: c.id, creato: c.creato, cambi: c.cambi || {}, uf: {} }, per = (L) => [...(L || [])].sort(perId);
+    for (const k of CAMPI) { y[k] = c[k]; y.uf[k] = (c.uf || {})[k] || 0; }
+    for (const k of ['persone', 'mov', 'prop', 'log']) y[k] = per(c[k]);
+    const s = canonico(y); let a = 0xdeadbeef, b = 0x41c6ce57;
+    for (let i = 0; i < s.length; i++) { const ch = s.charCodeAt(i); a = Math.imul(a ^ ch, 2654435761); b = Math.imul(b ^ ch, 1597334677); }
+    a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+    return (a >>> 0).toString(36) + '.' + (b >>> 0).toString(36) + '.' + s.length.toString(36);
+  }
+  // l'ora più recente scritta nel conto: una modifica nuova viene sempre dopo, anche con orologi diversi
+  const ultimaOra = (c) => [c.persone, c.mov, c.prop || [], c.log].reduce((a, L) => L.reduce((b, x) => Math.max(b, x.u || 0, x.t || 0), a), Math.max(c.creato || 0, ...Object.values(c.uf || {}), ...Object.values(c.cambi || {}).map(x => x.u || 0)));
+  // fra due copie della stessa cosa vince la più recente; a pari ora vince la stessa su ogni telefono. Una proposta approvata è già nei conti: non torna rifiutata
+  const vince = (x, y) => (y.stato === 'ok') !== (x.stato === 'ok') ? x.stato === 'ok' : (x.u || 0) !== (y.u || 0) ? (x.u || 0) > (y.u || 0) : canonico(x) > canonico(y);
+  function unisci(loc, inc) {
+    const pr = { nuove: 0, ok: 0, no: 0 }; // proposte arrivate in attesa, proposte che risultano decise
     if (!loc) { const c = JSON.parse(JSON.stringify(inc)); c.log = c.log || []; const s = sistema(c); return { c, nuovi: c.mov.filter(m => !m.del).length, agg: 0, uniti: s.uniti, pr }; }
     const c = JSON.parse(JSON.stringify(loc));
     let nuovi = 0, agg = 0;
-    c.uf = c.uf || {}; c.v = Math.max(c.v || 1, inc.v || 1); if (inc.ex) c.ex = inc.ex;
-    for (const k of ['nome', 'valuta', 'arr', 'stato', 'icona', 'tiene', 'noprop']) {
+    c.uf = c.uf || {}; c.v = Math.max(c.v || 1, inc.v || 1); c.creato = Math.min(c.creato || inc.creato, inc.creato || c.creato);
+    for (const k of CAMPI) {
       const ti = (inc.uf || {})[k] || 0;
       // i cambi sono scritti rispetto alla valuta del conto: se una sola delle due copie ne ha, vale la sua valuta
       if (k === 'valuta' && !c.cambi !== !inc.cambi) { if (inc.cambi) { c[k] = inc[k]; c.uf[k] = ti; } continue; }
-      if (ti > (c.uf[k] || 0)) { c[k] = inc[k]; c.uf[k] = ti; }
+      if (ti > (c.uf[k] || 0) || (ti === (c.uf[k] || 0) && canonico(inc[k]) > canonico(c[k]))) { c[k] = inc[k]; c.uf[k] = ti; }
     }
     for (const [v, x] of Object.entries(inc.cambi || {})) { const y = c.cambi && Object.hasOwn(c.cambi, v) && c.cambi[v]; if (!y || ultimoCambio(x, y) > 0) segnaCambio(c, v, x.x, x.u); }
     for (const key of ['persone', 'mov', 'prop']) { // le proposte si uniscono come i movimenti: per id, vince la più recente
       const map = new Map((c[key] || []).map(x => [x.id, x]));
       for (const x of inc[key] || []) {
         const y = map.get(x.id);
-        if (!y && key === 'prop' && filtra && c.noprop && x.stato === 'attesa' && !x.del) { pr.fuori++; continue; }
         if (!y) { map.set(x.id, { ...x }); if (key === 'mov' && !x.del) nuovi++; }
-        else if ((x.u || 0) > (y.u || 0)) { map.set(x.id, { ...x }); if (key === 'mov') agg++; }
+        else if (vince(x, y)) { map.set(x.id, { ...x }); if (key === 'mov') agg++; }
       }
       if (key !== 'prop' || map.size) c[key] = [...map.values()];
     }
     const lm = new Map(c.log.map(l => [l.id, l]));
-    (inc.log || []).forEach(l => lm.set(l.id, l));
-    c.log = [...lm.values()].sort((a, b) => a.t - b.t);
+    (inc.log || []).forEach(l => { const y = lm.get(l.id); if (!y || canonico(l) > canonico(y)) lm.set(l.id, l); });
+    c.log = [...lm.values()].sort((a, b) => a.t - b.t || perId(a, b));
     const { uniti } = sistema(c);
     for (const p of c.prop || []) if (!p.del) {
       const y = (loc.prop || []).find(x => x.id === p.id);
@@ -372,8 +387,31 @@ const P = (() => {
     }
     return { c, nuovi, agg, uniti, pr };
   }
-  // link rinnovati: il conto prende un identificativo nuovo e ricorda quelli vecchi, che da qui in poi non si uniscono più
-  function rinnova(c) { c.ex = [...(c.ex || []), c.id].slice(-50); c.id = uid(); return c; }
+  // le proposte arrivate nella cassetta del servizio, viste da chi modifica. Chi partecipa può solo proporre e ritirare:
+  // ciò che è già deciso non si tocca, e l'ora non può essere nel futuro
+  function cassetta(c, L, adesso) {
+    for (const x0 of L) {
+      const x = { ...x0, c: Math.min(x0.c, adesso), u: Math.min(x0.u, adesso) }, y = (c.prop || []).find(p => p.id === x.id);
+      delete x.chi; delete x.nota; x.nota = '';
+      if (!y) { if (x.del || x.stato !== 'attesa') continue; if (c.noprop) { x.stato = 'no'; x.nota = 'Proposte spente'; x.u++; } (c.prop = c.prop || []).push(x); }
+      else if (y.del || y.stato === 'ok') continue;
+      else if (x.del) { y.del = true; y.u = Math.max(x.u, y.u + 1); }
+      else if (y.stato === 'attesa' && x.stato === 'attesa' && x.u > y.u) c.prop[c.prop.indexOf(y)] = x;
+    }
+    sistema(c); return c;
+  }
+  // il conto visto da chi partecipa: vale quello online, più le proprie proposte che non ci sono ancora arrivate
+  function partecipa(inc, loc, mie) {
+    const c = JSON.parse(JSON.stringify(inc));
+    for (const id of mie) {
+      const p = (loc.prop || []).find(x => x.id === id), q = (c.prop || []).find(x => x.id === id); if (!p) continue;
+      if (!q) { if (p.del || p.stato === 'attesa') (c.prop = c.prop || []).push(JSON.parse(JSON.stringify(p))); }
+      else if (q.del || q.stato === 'ok') continue;
+      else if (p.del) q.del = true;
+      else if (q.stato === 'attesa' && p.stato === 'attesa' && p.u > q.u) c.prop[c.prop.indexOf(q)] = JSON.parse(JSON.stringify(p));
+    }
+    return c;
+  }
 
   // ---------- confronto fra due stati dello stesso conto ----------
   // a prima, b dopo: totale, cassa e saldi delle persone toccate
@@ -457,16 +495,12 @@ const P = (() => {
     if (!idOk(k.tiene)) delete k.tiene;
     if (x.noprop) k.noprop = true; else delete k.noprop;
     if (Object.keys(cambi).length) k.cambi = cambi; else delete k.cambi;
-    k.ex = (Array.isArray(x.ex) ? x.ex : []).filter(e => idOk(e) && e !== x.id).slice(-50); if (!k.ex.length) delete k.ex;
+    delete k.ex; // i link rinnovati della 0.5 e della 0.6: ora li gestisce il servizio
     if (prop.length) k.prop = prop; else delete k.prop;
     return k;
   }
-  const breve = (id, prop) => ({ id, v: Math.max(3, versione({ persone: [], mov: [], prop })), prop }); // il contenuto del link breve
-  // link breve con le sole proposte: torna l'id del conto e le proposte ancora in attesa, o null
-  function controllaProposte(x) {
-    const k = x && Array.isArray(x.prop) && !troppoNuovo(x) ? controlla({ id: x.id, mov: [], persone: [], prop: x.prop }) : null;
-    return k && breve(k.id, (k.prop || []).filter(p => p.stato === 'attesa' && !p.del));
-  }
+  // una proposta arrivata dalla cassetta: torna pulita, o null
+  const controllaProposta = (p) => { const k = controlla({ id: 'x', mov: [], persone: [], prop: [p] }); return k && k.prop ? k.prop[0] : null; };
 
   // ---------- proposte con approvazione ----------
   // una proposta resta in attesa e non entra nei saldi; chi approva la applica ai movimenti, oppure la rifiuta
@@ -539,7 +573,7 @@ const P = (() => {
       if (!applica(c, p, chi, t)) return false;
       if (p.mov) { p.rif = p.rif || p.mov.id; delete p.mov; } delete p.cambio; // approvata: il contenuto è già nel movimento, e il link resta corto
     }
-    p.stato = si ? 'ok' : 'no'; p.u = t; p.nota = String(nota || '').trim().slice(0, 120);
+    p.stato = si ? 'ok' : 'no'; p.u = Math.max(t, (p.u || 0) + 1); p.nota = String(nota || '').trim().slice(0, 120);
     if (chi) p.chi = chi;
     return true;
   }
@@ -556,8 +590,8 @@ const P = (() => {
     if (!applica(d, JSON.parse(JSON.stringify(p)), null, (p.u || 0) + 1)) return null;
     return { ...confronto(c, d), dopo: d, dif: p.tipo === 'modifica' ? differenze(conPersone(c, p), o, m) : '', entra: persone(d).filter(x => !persone(c).some(y => y.id === x.id)).map(x => x.nome) };
   }
-  // versione dei dati: 4 con altre valute o pagamenti segnati da chi partecipa; 3 con proposte, proposte spente o link rinnovati; 2 con la sola Cassa; 1 per tutto il resto
-  const versione = (c) => c.cambi || c.mov.some(m => m.val) || (c.prop || []).some(p => p.tipo === 'pagato' || (p.mov && p.mov.val)) ? 4 : c.noprop || c.ex || (c.prop || []).length || c.mov.some(m => m.pr) ? 3 : haCassa(c) ? 2 : 1;
+  // versione dei dati: 4 con altre valute o pagamenti segnati da chi partecipa; 3 con proposte o proposte spente; 2 con la sola Cassa; 1 per tutto il resto
+  const versione = (c) => c.cambi || c.mov.some(m => m.val) || (c.prop || []).some(p => p.tipo === 'pagato' || (p.mov && p.mov.val)) ? 4 : c.noprop || (c.prop || []).length || c.mov.some(m => m.pr) ? 3 : haCassa(c) ? 2 : 1;
 
   // ---------- categorie ----------
   // nome a schermo, parole chiave, parole deboli (valgono solo se non c'è altro)
@@ -844,7 +878,7 @@ ${note || '[scrivi o incolla qui le tue note]'}`;
     return c;
   }
 
-  return { VALUTE, troppo, ostacolo, sigla, cambioDi, segnaCambio, nelConto, valore, originale, parseCambio, fmtCambio, testoCambio, inverso, valutaFissa, cambiUsati, percentuali, converti, pagato, segnato, daRifiutare, CASSA, VD, VISTA, haCassa, cassa, passabili, accendi, spegni, vietato, vedi, proposte, inAttesa, movProposto, conPersone, proponi, decidi, rifiutaTutte, impatto, confronto, novita, rinnova, versione, troppoNuovo, breve, controllaProposte, CAT, categoria, catDi, perCategoria, chiaveNome, canonica, sistema, entrabili, entra, esci, perTesto, perData, differenze, tipoVoce, parlato, controlla, fatti, pagamenti, spunta, estratto, esempio, uid, parseImporto, fmt, fmtV, persone, movimenti, nomeDi, usata, quoteDi, saldi, totaleSpese, pareggio, unisci,
+  return { VALUTE, troppo, ostacolo, sigla, cambioDi, segnaCambio, nelConto, valore, originale, parseCambio, fmtCambio, testoCambio, inverso, valutaFissa, cambiUsati, percentuali, converti, pagato, segnato, daRifiutare, CASSA, VD, VISTA, haCassa, cassa, passabili, accendi, spegni, vietato, vedi, proposte, inAttesa, movProposto, conPersone, proponi, decidi, rifiutaTutte, impatto, confronto, novita, versione, troppoNuovo, controllaProposta, canonico, forma, ultimaOra, cassetta, partecipa, CAT, categoria, catDi, perCategoria, chiaveNome, canonica, sistema, entrabili, entra, esci, perTesto, perData, differenze, tipoVoce, parlato, controlla, fatti, pagamenti, spunta, estratto, esempio, uid, parseImporto, fmt, fmtV, persone, movimenti, nomeDi, usata, quoteDi, saldi, totaleSpese, pareggio, unisci,
     testoVeloce, prompt, testo, csv, nuovoConto, dataIt };
 })();
 if (typeof module !== 'undefined') module.exports = P;
