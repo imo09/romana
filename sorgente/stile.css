@@ -228,7 +228,7 @@ button.riga:active,.rb:active{background:var(--soft)}
 .scegli select{appearance:none;-webkit-appearance:none;font:inherit;color:inherit;letter-spacing:inherit;background:none;border:0;min-height:44px;padding:0 24px 0 8px;border-radius:12px;max-width:100%;text-align:right;text-align-last:right;field-sizing:content;text-overflow:ellipsis;cursor:pointer}
 .scegli option{color:var(--ink);background:var(--card)}
 .scegli svg.i{position:absolute;right:4px;width:14px;height:14px;pointer-events:none}
-h2>.scegli{margin-left:-8px}h2>.scegli select{text-align:left;text-align-last:left}
+h2:has(>.scegli){flex:none}h2>.scegli{margin-left:-8px;max-width:none}h2>.scegli select{max-width:none;text-align:left;text-align-last:left}
 .lista>.riga.nuda::before{left:15px}.r1 .mono.pc{font-size:12px;color:var(--mute)}
 .sw .scegli{flex:0 1 auto}
 .passo.cp{margin:0 0 4px;color:var(--ink)}.passo.cp #cpx{flex:1;text-align:center}
