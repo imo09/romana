@@ -73,7 +73,7 @@ main>.sez:first-child{margin-top:0}
 .pila{display:inline-flex;flex:none}
 .pila .av{width:24px;height:24px;font-size:10px;letter-spacing:-.05em;box-shadow:0 0 0 2px var(--card)}
 .pila .av+.av{margin-left:-3px}
-.rb .t2>*{flex:none}.rb .t2 .pila{flex:0 1 auto;min-width:0;overflow:hidden;padding:2px;margin:-2px}.rb .t2 .sp{flex:1}
+.rb .t2>*{flex:none}.rb .t2 .pila{flex:0 1000 auto;min-width:0;flex-wrap:wrap;height:28px;overflow:hidden;padding:2px;margin:-2px}.rb .t2 .sp{flex:1}
 
 /* intestazione del conto */
 .hero{padding:20px 20px 16px;margin-top:4px}
@@ -283,7 +283,7 @@ p.nota{margin-top:14px;display:block}
 .eff{border-radius:12px;background:var(--bg);padding:4px 14px}
 .eff>div{display:flex;align-items:center;gap:10px;min-height:40px;font-size:15px}
 .eff>div+div{border-top:1px solid var(--line)}
-.eff .nm{flex:1;min-width:0;display:flex;align-items:center;gap:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.eff>div{flex-wrap:wrap}.eff .nm{flex:1 1 auto;min-width:0;max-width:100%;display:flex;align-items:center;gap:8px;white-space:nowrap}.eff .nm .tr{overflow:hidden;text-overflow:ellipsis}.eff>div>.mono{margin-left:auto}
 .eff .mono{font-size:14px;white-space:nowrap}
 .eff .dx{text-align:right;padding:8px 0;min-width:0}.eff .dx>*{display:block}.eff b{font-weight:500;overflow:hidden;text-overflow:ellipsis}
 .corpo:has(#effc) .blocco+.blocco{margin-top:12px}

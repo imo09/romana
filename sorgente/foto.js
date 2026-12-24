@@ -34,6 +34,8 @@ async function riduci(file) {
 const jpeg = (d) => d.length > 3 && d[0] === 255 && d[1] === 216 && d[2] === 255;
 const legataF = (r, id) => `${r.cod}/f/${id}`;
 
+// il conto non è più online, e con lui le sue foto: se torna, ogni telefono rimanda quelle che ha
+async function fotoDaRifare(id) { try { for (const x of await Archivio.del(id)) if (x.su) await Archivio.metti({ ...x, su: '' }); } catch { } FOTO[id] = true; }
 // porta online le foto che mancano e toglie quelle che nessuno nomina più. Parte dopo ogni aggiornamento riuscito
 const FOTO = {}; // conti con qualcosa da fare; all'avvio si guardano tutti
 async function giroFoto(id) {

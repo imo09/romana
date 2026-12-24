@@ -194,3 +194,11 @@ Nessuno dei punti segnati [aperto] ha ancora una risposta. Le proposte sono cons
 82. **Cloudflare, conto**: collegato e raggiungibile. Nome del conto registrato: `nautargo.workers.dev`, valido anche per servizi di altre app. Per il resto è vuoto: nessun Worker, nessun archivio D1, nessun dominio [fatto]. L'archivio va creato con la restrizione all'Unione europea, che si può indicare solo alla creazione [da fare in fase B].
 83. **Ramo di lavoro**: sorgenti, prove, marchio e documenti nel ramo `sviluppo` dal 24/12/2026; `main` resta com'è fino alla pubblicazione, così nulla va online per sbaglio [fatto].
 84. **Cloudflare**: il collegamento a GitHub si fa da "Workers e Pages" quando nel repository c'è già il servizio, anche minimo. Il nome del Worker deve coincidere con `name` nel file di configurazione, altrimenti la costruzione fallisce. Dopo, ogni caricamento aggiorna il servizio da solo [da fare].
+
+## Decisioni del 24/12/2026 sulla fase B
+
+85. **Aggiornamento a schermo** (punto 64) [deciso]: controllo ogni 10 secondi a conto aperto, e subito dopo ogni modifica, all'apertura e tornando sull'app. Dopo 5 minuti senza toccare nulla, ogni minuto.
+86. **Conti fermi** (punto 63) [deciso]: (b), 24 mesi senza aperture.
+87. **Link** (punto 65) [deciso]: (a), due per conto. Rinnovando "modifica" si rinnova anche "partecipa" (supera il punto 39).
+88. **Pubblicazione** [deciso]: in due tempi, 0.7.0 con sincronizzazione e ruoli, 0.8.0 con cambi BCE, foto e codice QR.
+89. **Cambi e foto** (punti 44 e 46) [deciso]: i cambi li legge il servizio una volta al giorno; le foto, cifrate, stanno nello stesso archivio.

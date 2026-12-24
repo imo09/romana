@@ -154,7 +154,7 @@ function contiDoppi() { // due telefoni: stessa base, ognuno aggiunge "Marta"
     await p.goBack(); await p.waitForTimeout(350);
     t(`${et}: icona cambiata dall'elenco`, (await ico()).includes('M10 2v15'));
     await tocca('[data-a=imp]'); await p.waitForTimeout(250); await p.click('[data-a=foglio][data-v=chi]'); await p.waitForTimeout(300);
-    t(`${et}: informazioni`, await p.evaluate(() => document.querySelector('.chi .wm').textContent === 'romana' && document.querySelector('.chi .mono').textContent === '0.7.0'));
+    t(`${et}: informazioni`, await p.evaluate(() => document.querySelector('.chi .wm').textContent === 'romana' && document.querySelector('.chi .mono').textContent === '0.8.0'));
     await foto('10-informazioni'); await p.goBack(); await p.waitForTimeout(300);
     await p.click('[data-a=foglio][data-v=guida]'); await p.waitForTimeout(300); await largo('guida');
     t(`${et}: la Guida non parla più di "pari" come app`, !(await p.evaluate(() => document.querySelector('.corpo').textContent)).includes('usi pari'));
@@ -199,7 +199,7 @@ function contiDoppi() { // due telefoni: stessa base, ognuno aggiunge "Marta"
     };
     const A = await telefono();
     const corpo = (x) => x.p.evaluate(() => document.querySelector('.foglio:not(.via) .corpo')?.textContent.replace(/\s+/g, ' ').trim() || '');
-    const eff = (x) => x.p.evaluate(() => [...document.querySelectorAll('.foglio:not(.via) .eff > div')].map(r => [...r.querySelector('.nm').childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim() + ' ' + r.querySelector('.mono').textContent.replace(/\s+/g, '')));
+    const eff = (x) => x.p.evaluate(() => [...document.querySelectorAll('.foglio:not(.via) .eff > div')].map(r => (r.querySelector('.nm .tr') || r.querySelector('.nm')).textContent.trim() + ' ' + r.querySelector('.mono').textContent.replace(/\s+/g, '')));
     const reg = async (x, n = 1) => { await x.tocca('[data-a=contoMenu]', 300); await x.tocca('[data-a=registro]', 300); const r = await x.p.evaluate((n) => [...document.querySelectorAll('.log .lx')].slice(0, n).map(e => e.textContent.replace(/\s+/g, ' ')), n); await x.esc(); await x.esc(); return r; };
     const manda = async (x, m) => { await x.tocca('[data-a=condividi]', 300); if (await x.p.$('[data-a=online]')) { await x.tocca('[data-a=online]'); await R.allinea(x.p, x.st, false); await x.p.waitForSelector('[data-a=link]'); } const u = await x.link(`[data-a=link][data-m=${m}]`); await x.esc(); return u; };
     const tutti = async (...L) => { for (const x of [...L, ...L]) await x.agg(); }; // ognuno manda e riceve
@@ -341,7 +341,7 @@ function contiDoppi() { // due telefoni: stessa base, ognuno aggiunge "Marta"
     await A.tocca('[data-a=contoMenu]', 300); await A.tocca('[data-a=foglio][data-v=rinnova]', 300); await A.largo('rinnova'); await A.foto('40-rinnova'); await A.tocca('[data-a=rinnova][data-v=m]', 300); await A.tocca('[data-a=confOk]', 300); await A.p.waitForFunction(() => document.querySelector('.foglio:not(.via) #tf')?.textContent === 'Condividi');
     t(`${et}: rinnovati: si apre Condividi`, (await A.toast()).toLowerCase().includes('rinnovat'), await A.toast()); await A.p.waitForTimeout(300); await A.esc(); while (await A.fogli()) await A.esc();
     const nE = await manda(A, 'm'), nV = await manda(A, 'p'); t(`${et}: tutti e due nuovi`, nE !== linkE && nV !== linkV);
-    const M = await telefono(); await M.apriLink(linkE); t(`${et}: il link vecchio non si apre`, (await M.toast()).startsWith('Questo link è stato rinnovato') && await M.p.evaluate(() => !Object.keys(JSON.parse(localStorage.getItem('pari.v1') || '{"conti":{}}').conti).length), await M.toast()); while (await M.fogli()) await M.esc();
+    const M = await telefono(); await M.apriLink(linkE); t(`${et}: il link vecchio non si apre`, (await corpo(M)).includes('Questo link è stato rinnovato') && await M.p.evaluate(() => !Object.keys(JSON.parse(localStorage.getItem('pari.v1') || '{"conti":{}}').conti).length), await M.toast()); while (await M.fogli()) await M.esc();
     L.st.giu = false; await L.agg(); await B.agg(); t(`${et}: chi aveva i link vecchi lo legge e tiene la sua copia`, (await L.p.evaluate(() => document.querySelector('main .striscia').textContent)).includes('rinnovato') && (await L.movimenti()).some(x => x.startsWith('Giornale')) && (await B.p.evaluate(() => document.querySelector('main').textContent)).includes('rinnovato')); await L.largo('link rinnovato'); await L.foto('41-rinnovato');
     await L.apriLink(nE); await tutti(L, A); t(`${et}: con il link nuovo la spesa fatta senza rete arriva, un conto solo`, (await A.totale()).includes('178,00') && (await L.totale()).includes('178,00') && await L.p.evaluate(() => { const s = JSON.parse(localStorage.getItem('pari.v1')); return Object.keys(s.conti).length === 1 && Object.keys(s.me).length === 1; }), await A.totale());
     await B.apriLink(nV); await tutti(B, A); t(`${et}: Marta rientra`, (await B.totale()).includes('178,00') && !!(await B.p.$('.fab')), await B.totale());
@@ -372,7 +372,7 @@ function contiDoppi() { // due telefoni: stessa base, ognuno aggiunge "Marta"
     await A.tocca('[data-a=contoMenu]', 300); await A.tocca('[data-a=togCassa]', 200); t(`${et}: la Cassa con movimenti resta accesa`, (await A.toast()).includes('resta accesa')); await A.esc();
     await A.tocca('[data-a=tab][data-v=saldi]', 300); await A.tocca('[data-a=estratto][data-id=cassa]', 300); t(`${et}: il foglio della Cassa`, (await A.p.evaluate(() => document.querySelector('.somma').textContent.replace(/\s+/g, ' ').trim())) === 'Versato+200,00Speso-96,00In cassa104,00 €'); await A.largo('foglio Cassa'); await A.esc();
 
-    await M.apriLink('x#e=j' + b64u(JSON.stringify({ id: 'futuro1', v: 5, persone: [], mov: [] }))); t(`${et}: un link di una versione vecchia si dice`, (await M.toast()) === 'Link di una versione vecchia: chiedine uno nuovo', await M.toast());
+    await M.apriLink('x#e=j' + b64u(JSON.stringify({ id: 'futuro1', v: 5, persone: [], mov: [] }))); t(`${et}: un link di una versione vecchia si dice`, (await corpo(M)).includes('Questo link è di una versione vecchia di romana'), await corpo(M)); while (await M.fogli()) await M.esc();
     for (const [n, x] of [['Anna', A], ['Marta', B], ['Luca', L], ['chi ha il link vecchio', M]]) { t(`${et}: nessun errore (${n})`, x.err.length === 0, x.err); await x.cx.close(); }
   }
   if (fa('casi')) { // ================= compatibilità: quello che la 0.3.2 ha salvato e condiviso si apre nella 0.5.0 senza perdere nulla =================

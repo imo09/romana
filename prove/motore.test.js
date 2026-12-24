@@ -378,7 +378,7 @@ const nuovaSpesa = (id, t, da, imp, per, altro) => ({ tipo: 'nuova', mov: mv(id,
   const p1 = P.proponi(c, { tipo: 'persona', per: g }, 'm1', 100), i = P.impatto(c, p1);
   t('persona proposta: in attesa non è nel conto', P.persone(c).length === 3 && eq(i.entra, ['Gino']) && eq(i.tot, [12000, 12000]) && !i.saldi.length);
   const p2 = P.proponi(c, { ...nuovaSpesa('g2', 0, 'gg', 800, ['gg', 'a1'], { desc: 'Pane' }), pers: [g] }, 'm1', 110);
-  t('persona dentro la spesa: la proposta conosce il nome', P.nomeDi(P.conPersone(c, p2), 'gg') === 'Gino' && P.nomeDi(c, 'gg') === '?');
+  t('persona dentro la spesa: la proposta conosce il nome', P.nomeDi(P.conPersone(c, p2), 'gg') === 'Gino' && P.nomeDi(contoRuoli(), 'gg') === '?');
   t('persona dentro la spesa: approvando la spesa entra anche la persona', P.decidi(c, p2.id, true, 'a1', '', 200) && P.persone(c).length === 4 && P.nomeDi(c, 'gg') === 'Gino' && P.saldi(c).find(x => x.id === 'gg').saldo === 400);
   t('persona proposta e già entrata con la spesa: approvarla non la raddoppia', P.decidi(c, p1.id, true, 'a1', '', 210) && P.persone(c).filter(x => x.nome === 'Gino').length === 1);
   const d = contoRuoli(); const q = P.proponi(d, { ...nuovaSpesa('g3', 0, 'gg', 800, ['gg', 'a1'], {}), pers: [g] }, 'm1', 100); P.decidi(d, q.id, false, 'a1', '', 200);
@@ -619,6 +619,15 @@ const valuta = () => { const c = P.nuovoConto('Londra', '€', [{ id: 'a1', nome
   t('cassetta: più vecchia di quella che c\'è, non entra', v([sp('a', 5, { rif: 's2' })]).a.rif === 's1' && v([sp('a', 15, { rif: 's2' })]).a.rif === 's2');
   const mio = contoRuoli(); mio.nome = 'Cambiato qui'; mio.prop = [sp('a', 20, { rif: 's2' }), sp('b', 30, { del: true }), sp('d', 30), sp('n', 40), sp('altrui', 50)]; const w = P.partecipa(c, mio, ['a', 'b', 'd', 'n']), y = Object.fromEntries(w.prop.map(p => [p.id, p]));
   t('chi partecipa: vale il conto online, più le sue proposte', w.nome === c.nome && y.a.rif === 's2' && y.b.del && y.d.stato === 'ok' && y.n.stato === 'attesa' && !y.altrui);
+}
+
+{ // ---- foto e cambi di riferimento (0.8.0)
+  const c = contoRuoli(), s = c.mov.find(m => m.id === 's1'), pul = (x) => P.controlla(clona({ ...c, mov: c.mov.map(m => m.id === 's1' ? { ...m, foto: x } : m) })).mov.find(m => m.id === 's1').foto;
+  t('foto: il codice resta, uno strano si toglie', pul('f1') === 'f1' && [{ a: 1 }, '<b>', '', 7, '__proto__'].every(x => pul(x) === undefined), [pul({ a: 1 }), pul('<b>')]);
+  const dif = (a, b) => P.differenze(c, { ...s, foto: a }, { ...s, foto: b }); t('foto: le differenze lo dicono', [[undefined, 'f1', 'aggiunta'], ['f1', 'f2', 'cambiata'], ['f1', undefined, 'tolta']].every(([a, b, x]) => dif(a, b).includes(x)) && dif('f1', 'f1') === '', [dif(undefined, 'f1'), dif('f1', 'f1')]);
+  s.foto = 'f1'; const { id, c: _c, u, ...campi } = clona(s), p = P.controllaProposta(P.proponi(clona(c), { id: 'pf', tipo: 'modifica', rif: 's1', mov: { ...campi, foto: null } }, 'm1', 100)); t('foto: una proposta può toglierla', p.mov.foto === null); const d = clona(c); d.prop = [p]; P.decidi(d, 'pf', true, 'a1', '', 200); t('foto: approvata, sparisce il campo', !('foto' in d.mov.find(m => m.id === 's1')));
+  const b = { data: '2026-12-23', x: { USD: 1.0834, GBP: .8312, JPY: 163.5 } }; t('cambio BCE: dalla valuta del conto', P.cambioBCE(b, '€', 'USD') === 1.0834 && P.cambioBCE(b, 'USD', 'EUR') === .92302 && P.cambioBCE(b, 'GBP', 'JPY') === 196.7, [P.cambioBCE(b, 'USD', 'EUR'), P.cambioBCE(b, 'GBP', 'JPY')]);
+  t('cambio BCE: senza dati, o con dati strani, niente', [P.cambioBCE(null, '€', 'USD'), P.cambioBCE(b, '€', 'XYZ'), P.cambioBCE(b, 'XYZ', 'USD'), P.cambioBCE({ x: { USD: 'x' } }, '€', 'USD'), P.cambioBCE(b, '€', 'constructor')].every(x => !x));
 }
 
 console.log(`motore: ${ok} controlli passati, ${ko} falliti`);

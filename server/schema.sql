@@ -17,6 +17,10 @@ CREATE TABLE IF NOT EXISTS prop (
   dati TEXT NOT NULL,           -- proposta cifrata sul telefono
   PRIMARY KEY (cod, id)
 ) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS tolti ( -- conti tolti dall'online: solo l'impronta di chi può rimetterli
+  cod TEXT PRIMARY KEY, hm TEXT NOT NULL,
+  t INTEGER NOT NULL
+) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS foto (
   cod TEXT NOT NULL, id TEXT NOT NULL,
   dati TEXT NOT NULL,           -- immagine cifrata sul telefono
