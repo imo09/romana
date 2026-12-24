@@ -26,9 +26,9 @@ const TEMI = [false, true].filter(s => !process.env.TEMA || process.env.TEMA ===
     x.largo = async (dove) => { const d = await p.evaluate(() => { const c = document.querySelector('.foglio:not(.via) .corpo'); return Math.max(document.documentElement.scrollWidth - innerWidth, c ? c.scrollWidth - c.clientWidth : 0); }); t(`${et}: nessuno scorrimento orizzontale (${dove})`, d <= 0, d); };
     x.foto = async (nome) => { if (FOTO) await p.screenshot({ path: `${FOTO}/${nome}-${w}${scuro ? '-scuro' : ''}.png` }); };
     x.link = async (sel) => { await p.evaluate(() => { window.__sh = null; }); await x.tocca(sel, 250); return p.evaluate(() => window.__sh?.url || ''); };
-    x.manda = async (m) => { await x.tocca('[data-a=condividi]', 250); if (await p.$('[data-a=online]')) { await x.tocca('[data-a=online]'); await R.allinea(p, st, false); } const u = await x.link(`[data-a=link][data-m=${m}]`); await x.esc(); return u; };
+    x.manda = async (m) => { await x.tocca('[data-a=condividi]', 250); if (await p.$('[data-a=online]')) { await x.tocca('[data-a=online]'); await R.allinea(p, st, false); } const u = await x.link(`.foglio [data-a=link][data-m=${m}]`); await x.esc(); return u; };
     x.apriLink = async (url) => { await p.evaluate((u) => { location.hash = u.split('#')[1]; }, url); await p.waitForTimeout(60); await R.allinea(p, st, false); await p.waitForTimeout(200); };
-    x.reg = async (n) => { await x.tocca('[data-a=contoMenu] >> nth=0', 250); await x.tocca('[data-a=registro]', 250); const r = (await testi('.log .lx')).slice(0, n); await x.esc(); await x.esc(); return r; };
+    x.reg = async (n) => { await x.tocca('[data-a=contoMenu] >> nth=0', 250); await x.tocca('.foglio [data-a=registro]', 250); const r = (await testi('.log .lx')).slice(0, n); await x.esc(); await x.esc(); return r; };
     x.tab = (v) => x.tocca(`[data-a=tab][data-v=${v}]`, 150);
     x.totale = () => p.evaluate(() => { const k = document.querySelector('.big').cloneNode(true); k.querySelector('.sr').remove(); return k.textContent; });
     await p.goto(file); await p.waitForTimeout(300); return x;

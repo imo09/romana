@@ -160,14 +160,15 @@ function dueTelefoni() {
   P.esci(c, ind, 950); t('50: Annulla riporta le spese com\'erano', c.mov.every(m => eq({ ...m, u: 0 }, { ...prima.mov.find(x => x.id === m.id), u: 0 })));
   t('50: entrare due volte non raddoppia', (P.entra(c, 'p99', scelte, 1), P.entra(c, 'p99', scelte, 2)).length === 0);
 }
+const perCat = (c) => P.analisi(c, { per: 'tutto' }, '2026-12-24').cat;
 // ---- 53: categorie
 {
   let va = true;
-  for (let i = 0; i < 100; i++) { const c = contoCasuale(4, 15), k = P.perCategoria(c); if (k.reduce((a, x) => a + x.tot, 0) !== P.totaleSpese(c)) va = false; if (k.some((x, j) => j && x.tot > k[j - 1].tot)) va = false; if (k.reduce((a, x) => a + x.n, 0) !== P.movimenti(c).filter(m => m.tipo !== 'versa').length) va = false; }
+  for (let i = 0; i < 100; i++) { const c = contoCasuale(4, 15), k = perCat(c); if (k.reduce((a, x) => a + x.tot, 0) !== P.totaleSpese(c)) va = false; if (k.some((x, j) => j && x.tot > k[j - 1].tot)) va = false; if (k.reduce((a, x) => a + x.n, 0) !== P.movimenti(c).filter(m => m.tipo !== 'versa').length) va = false; }
   t('53: le categorie sommano al totale spese, in ordine', va);
-  const e = P.esempio('2026-12-22', '2026-12-21'), k = P.perCategoria(e);
+  const e = P.esempio('2026-12-22', '2026-12-21'), k = perCat(e);
   t('53: esempio', k[0].k === 'ristorante' && k[0].tot === 9600 && k.find(x => x.k === 'bar').tot === 2700 && !k.some(x => x.tot === 2000), JSON.stringify(k));
-  const c = P.nuovoConto('Vuoto', '€', ['A', 'B']); t('53: nessuna spesa, nessuna categoria', P.perCategoria(c).length === 0);
+  const c = P.nuovoConto('Vuoto', '€', ['A', 'B']); t('53: nessuna spesa, nessuna categoria', perCat(c).length === 0);
 }
 // ---- dati ricevuti
 {
@@ -465,7 +466,7 @@ const valuta = () => { const c = P.nuovoConto('Londra', '€', [{ id: 'a1', nome
   t('valute: 80,00 GBP a 0,80 fanno 100,00 €', P.valore(c, c.mov[0]) === 10000 && P.totaleSpese(c) === 13000 && P.originale(c, c.mov[0]) === '80,00 GBP' && saldo(c, 'a1') === 10000 - P.quoteDi(P.nelConto(c, c.mov[0])).a1 - 1000 && somma(c) === 0);
   P.segnaCambio(c, 'GBP', .5, 20); t('valute: cambiando il cambio si ricalcola tutto', P.totaleSpese(c) === 19000 && somma(c) === 0 && P.pagamenti(c).reduce((a, x) => a + x.imp, 0) > 0 && c.mov[0].imp === 8000);
   t('valute: il movimento salvato non cambia mai', eq(c.mov[0], mv('g1', 11, 'spesa', 'a1', 8000, ['a1', 'b1', 'm1'], { val: 'GBP', desc: 'Cena' })));
-  t('valute: categorie, estratto e vista contano nella valuta del conto', P.perCategoria(c)[0].tot === 16000 && P.estratto(c, 'a1').find(r => r.m.id === 'g1').pagato === 16000 && P.vedi(c)[0].tot === 19000 && P.vedi(c, { per: 'niente', ord: 'giu' })[0].mov[0].id === 'g1' && P.vedi(c, { per: 'niente', ord: 'giu' })[0].mov[0].imp === 8000);
+  t('valute: categorie, estratto e vista contano nella valuta del conto', perCat(c)[0].tot === 16000 && P.estratto(c, 'a1').find(r => r.m.id === 'g1').pagato === 16000 && P.vedi(c)[0].tot === 19000 && P.vedi(c, { per: 'niente', ord: 'giu' })[0].mov[0].id === 'g1' && P.vedi(c, { per: 'niente', ord: 'giu' })[0].mov[0].imp === 8000);
   t('valute: un centesimo non sparisce mai', P.converti(1, 20000) === 1);
 }
 { // ---- a caso: valute miste, tutte le divisioni, Cassa, cambi che cambiano
@@ -565,7 +566,7 @@ const valuta = () => { const c = P.nuovoConto('Londra', '€', [{ id: 'a1', nome
 { // ---- dati scritti da altri: niente entra se poi i saldi non tornano o l'app si blocca
   const N = [['a', 'Anna'], ['b', 'Bea'], ['c', 'Ciro']], mv = (x = {}) => ({ id: 'm1', c: 10, u: 10, tipo: 'spesa', imp: 1000, da: 'a', per: ['a', 'b'], div: 'uguale', quote: null, desc: 'X', data: '2026-12-01', ...x });
   const conto = (mov, x = {}) => ({ id: 'k1', v: 4, nome: 'K', valuta: '€', arr: 1, stato: 'aperto', creato: 1, uf: {}, persone: N.map(([id, nome]) => ({ id, nome, u: 1 })), mov, log: [], ...x }), tot = (c) => P.saldi(c).reduce((a, r) => a + r.saldo, 0);
-  const sano = (x, y) => { const c = P.controlla(conto([mv(x)], y)); return !c || (P.sistema(c), tot(c) === 0 && P.perCategoria(c).length > 0 && P.vedi(c).length > 0); };
+  const sano = (x, y) => { const c = P.controlla(conto([mv(x)], y)); return !c || (P.sistema(c), tot(c) === 0 && perCat(c).length > 0 && P.vedi(c).length > 0); };
   const cambi = { cambi: { USD: { x: 1.1, u: 1 } } };
   t('ostile: i saldi sommano sempre a zero', [{ div: 'importi', quote: { b: 1 } }, { per: [] }, { per: ['b', 'b'] }, { per: 'b' }, { per: ['b', 'constructor'] }, { da: 'constructor' }, { div: 'importi', quote: { constructor: 1000 } }, { div: 'quote', pesi: { a: 1e308, b: 1e308 } }, { div: 'quote', pesi: { a: 0, b: -3 } }, { div: 'importi', quote: { a: 1e308, b: 1e308 } }, { cat: 'constructor' }, { cat: ['bar'] }, { div: '<b>' }].every(x => sano(x) && sano({ ...x, val: 'USD' }, cambi)));
   t('ostile: importi in valuta con parti tutte a zero', sano({ val: 'USD', div: 'importi', quote: { a: 0, b: 0 } }, cambi));
@@ -637,6 +638,77 @@ const valuta = () => { const c = P.nuovoConto('Londra', '€', [{ id: 'a1', nome
   s.foto = 'f1'; const { id, c: _c, u, ...campi } = clona(s), p = P.controllaProposta(P.proponi(clona(c), { id: 'pf', tipo: 'modifica', rif: 's1', mov: { ...campi, foto: null } }, 'm1', 100)); t('foto: una proposta può toglierla', p.mov.foto === null); const d = clona(c); d.prop = [p]; P.decidi(d, 'pf', true, 'a1', '', 200); t('foto: approvata, sparisce il campo', !('foto' in d.mov.find(m => m.id === 's1')));
   const b = { data: '2026-12-23', x: { USD: 1.0834, GBP: .8312, JPY: 163.5 } }; t('cambio BCE: dalla valuta del conto', P.cambioBCE(b, '€', 'USD') === 1.0834 && P.cambioBCE(b, 'USD', 'EUR') === .92302 && P.cambioBCE(b, 'GBP', 'JPY') === 196.7, [P.cambioBCE(b, 'USD', 'EUR'), P.cambioBCE(b, 'GBP', 'JPY')]);
   t('cambio BCE: senza dati, o con dati strani, niente', [P.cambioBCE(null, '€', 'USD'), P.cambioBCE(b, '€', 'XYZ'), P.cambioBCE(b, 'XYZ', 'USD'), P.cambioBCE({ x: { USD: 'x' } }, '€', 'USD'), P.cambioBCE(b, '€', 'constructor')].every(x => !x));
+}
+
+// ---- 0.9.0: analisi dei costi, spese ricorrenti, categorie della casa
+{
+  const O = '2026-12-24', sm = (L, k = 'tot') => L.reduce((s, x) => s + x[k], 0);
+  let male = 0, coerenti = 0;
+  for (let i = 0; i < 300; i++) {
+    const c = contoCasuale(4, 25), ids = c.persone.map(p => p.id); c.mov.forEach((m, j) => { m.data = P.piuM('2026-12-05', -((i * 7 + j * 5) % 30)); });
+    for (const v of [{ per: 'tutto' }, { per: 'anno', rif: '2026-03-01' }, { per: 'mese', rif: '2026-11-20' }, { per: 'date', da: '2025-09-10', a: '2026-02-14' }, { per: 'date', da: '2026-02-14', a: '2025-09-10', chi: [ids[0]] }, { per: 'tutto', chi: ids.slice(0, 2), mis: 'pagato' }]) {
+      const a = P.analisi(c, v, O); coerenti++;
+      if (sm(a.cat) !== a.tot || sm(a.chi) !== a.tot || sm(a.righe, 'x') !== a.tot || (a.col.length && sm(a.col) !== a.tot) || a.righe.length !== a.n) male++;
+    }
+    const tutte = P.analisi(c, { per: 'tutto' }, O); if (tutte.tot !== P.totaleSpese(c)) male++;
+    if (sm(ids.map(x => P.analisi(c, { per: 'tutto', chi: [x] }, O)), 'tot') !== tutte.tot) male++; // le parti delle persone fanno il totale
+    if (sm(tutte.cat.map(x => P.analisi(c, { per: 'tutto', cat: [x.k] }, O)), 'tot') !== tutte.tot) male++; // e così le categorie
+  }
+  t(`analisi: categorie, persone, colonne e righe fanno sempre il totale (${coerenti} casi)`, !male, male);
+  const c = P.nuovoConto('Casa', '€', ['Anna', 'Luca']), [a, l] = c.persone.map(p => p.id); let n = 0;
+  const sp = (desc, imp, data, da = a, x = {}) => { const m = { id: 'x' + n, c: ++n, u: n, tipo: 'spesa', imp, da, per: [a, l], div: 'uguale', quote: null, desc, data, ...x }; c.mov.push(m); return m; };
+  sp('Affitto', 80000, '2026-10-01'); sp('Affitto', 80000, '2026-11-01'); sp('Affitto', 80000, '2026-12-01'); sp('Bolletta luce ottobre', 6000, '2026-10-12', l); sp('Bolletta luce dicembre', 9000, '2026-12-12', l); sp('Pizza', 3001, '2026-11-20', l); sp('Bonifico', 40000, '2026-12-02', l, { tipo: 'versa', per: [a] }); sp('Tolta', 99900, '2026-12-03', a, { del: true });
+  const A = (v) => P.analisi(c, v, O);
+  t('analisi: versamenti ed eliminati non contano', A({ per: 'tutto' }).tot === 258001, A({ per: 'tutto' }).tot);
+  t('analisi: un mese', A({ per: 'mese', rif: '2026-12-05' }).tot === 89000 && A({ per: 'mese', rif: '2026-12-05' }).a === '2026-12-31', A({ per: 'mese', rif: '2026-12-05' }));
+  t('analisi: un anno ha dodici colonne', A({ per: 'anno', rif: '2026-12-05' }).col.length === 12 && A({ per: 'anno', rif: '2026-12-05' }).passo === 'mese');
+  t('analisi: fra due date, estremi compresi', A({ per: 'date', da: '2026-10-12', a: '2026-11-01' }).tot === 86000, A({ per: 'date', da: '2026-10-12', a: '2026-11-01' }).tot);
+  t('analisi: categoria, persona e periodo insieme', A({ per: 'mese', rif: '2026-10-05', cat: ['luce'], chi: [a] }).tot === 3000 && A({ per: 'mese', rif: '2026-10-05', cat: ['luce'], chi: [a], mis: 'pagato' }).tot === 0 && A({ per: 'tutto', cat: ['luce', 'affitto'], chi: [l], mis: 'pagato' }).tot === 15000);
+  t('analisi: una colonna scelta restringe il resto', (() => { const x = A({ per: 'anno', rif: '2026-12-05', sel: '2026-11-01' }); return x.tot === 83001 && x.n === 2 && !x.conf && !x.media; })());
+  t('analisi: il centesimo dispari non si perde', A({ per: 'tutto', chi: [a] }).tot + A({ per: 'tutto', chi: [l] }).tot === 258001);
+  t('analisi: a mese in corso si confrontano gli stessi giorni', (() => { const k = A({ per: 'mese', rif: O }).conf; return k && k.corso && k.era === 83001 && k.ora === 89000; })(), A({ per: 'mese', rif: O }).conf);
+  t('analisi: niente confronto se il periodo prima non è coperto dai dati', !A({ per: 'mese', rif: '2026-10-05' }).conf && !A({ per: 'anno', rif: O }).conf);
+  sp('Senza data', 500, ''); sp('Data impossibile', 700, '0026-01-01'); const g = A({ per: 'tutto' });
+  t('analisi: una data guasta conta nel totale, non nel grafico', g.tot === 259201 && g.senza === 2 && sm(g.col) === 258001 && g.col.length <= 24, [g.tot, g.senza, g.col.length]);
+  t('analisi: periodi e filtri strani non rompono', [{ per: 'date', da: 'x', a: '9999-99-99' }, { per: 'mese', rif: 'boh' }, { per: 'tutto', passo: 'ora', sel: 'x' }, { per: 'tutto', cat: ['__proto__'], chi: ['nessuno'] }, {}].every(v => Number.isInteger(A(v).tot)) && P.analisi(P.nuovoConto('V', '€', ['A']), {}, O).tot === 0);
+  t('analisi: 29 febbraio, fine mese e cambio d\'anno', P.piuM('2024-02-29', 12) === '2025-02-28' && P.piuM('2026-01-31', 1) === '2026-02-28' && P.piuM('2026-12-31', 2) === '2027-02-28' && P.piuM('2026-01-15', -1) === '2025-12-15');
+  const giorni = P.nuovoConto('Ora legale', '€', ['A']), gi = giorni.persone[0].id; for (let d = 1; d <= 31; d++) giorni.mov.push({ id: 'g' + d, c: d, u: d, tipo: 'spesa', imp: 100, da: gi, per: [gi], div: 'uguale', quote: null, desc: 'x', data: `2026-03-${String(d).padStart(2, '0')}` });
+  t('analisi: nel mese dell\'ora legale 31 giorni, uno per colonna', (() => { const x = P.analisi(giorni, { per: 'mese', rif: '2026-03-02', passo: 'giorno' }, O); return x.col.length === 31 && x.col.every(y => y.tot === 100); })());
+
+  const r = P.ricorrenti(c, O); t('ricorrenti: l\'affitto torna ogni mese, già segnato', r.length === 1 && r[0].m.desc === 'Affitto' && r[0].ogni === 1 && r[0].media === 80000 && !r[0].manca, r);
+  t('ricorrenti: il mese dopo, dal giorno solito, manca', !P.ricorrenti(c, '2026-12-31')[0].manca && P.ricorrenti(c, '2027-01-02')[0].manca && !P.ricorrenti(c, '2027-06-02').length, P.ricorrenti(c, '2027-01-02'));
+  sp('Bolletta luce agosto', 5000, '2026-08-12', l); t('ricorrenti: i nomi dei mesi non contano, ogni due mesi', P.ricorrenti(c, O).some(x => x.m.desc === 'Bolletta luce dicembre' && x.ogni === 2 && x.media === 6667), P.ricorrenti(c, O).map(x => [x.m.desc, x.ogni, x.media]));
+
+  const cat = (d) => P.catDi({ tipo: 'spesa', desc: d });
+  t('categorie della casa dalla descrizione', eq2([['Affitto dicembre', 'affitto'], ['Bolletta luce', 'luce'], ['Bolletta gas', 'gas'], ['Bolletta dell\'acqua', 'acqua'], ['Spese condominiali', 'condominio'], ['Idraulico', 'riparazioni'], ['Internet', 'internet'], ['Tari', 'tasse'], ['Netflix', 'abbonamenti'], ['Lavatrice', 'arredo'], ['Bolletta', 'bollette']]), [cat('Bolletta dell\'acqua'), cat('Tari')]);
+  function eq2(L) { return L.every(([d, k]) => cat(d) === k); }
+  t('una bottiglia d\'acqua non è una bolletta', cat('Acqua') !== 'acqua', cat('Acqua'));
+
+  const v5 = P.nuovoConto('V', '€', ['A', 'B']), [va, vb] = v5.persone.map(p => p.id), mv = (x) => ({ id: 'm', c: 1, u: 1, tipo: 'spesa', imp: 100, da: va, per: [va, vb], div: 'uguale', quote: null, desc: 'Affitto', data: O, ...x }); v5.mov = [mv()];
+  t('versione dei dati: la categoria riconosciuta da sola non la alza', P.versione(v5) === 1); v5.mov = [mv({ cat: 'casa' })]; t('versione dei dati: una categoria di prima non la alza', P.versione(v5) === 1); v5.mov = [mv({ cat: 'luce' })];
+  t('versione dei dati: 5 solo con una categoria della casa scelta a mano', P.versione(v5) === 5 && P.versioneProp({ mov: { cat: 'luce' } }) === 5 && P.versioneProp({ mov: { cat: 'casa' } }) === 4 && P.versioneProp({}) === 4);
+  const es = P.esempioCasa(O), ea = P.analisi(es, { per: 'anno', rif: O }, O); t('esempio dell\'appartamento: sano, con un anno intero e spese che tornano', P.controlla(JSON.parse(JSON.stringify(es))).mov.length === es.mov.length && ea.col.every(x => x.tot > 0) && P.ricorrenti(es, O).length >= 4 && es.mov.every(m => m.data <= O) && P.saldi(es).reduce((s, x) => s + x.saldo, 0) === 0);
+}
+
+// ---- 0.9.0: uso scorretto del link "partecipa"
+{
+  const base = () => { const c = P.nuovoConto('Casa', '€', [{ id: 'a1', nome: 'Anna' }, { id: 's1', nome: 'Sara' }]); return c; }, F1 = 'a'.repeat(32), F2 = 'b'.repeat(32);
+  const prop = (id, x = {}) => { const m = { tipo: 'spesa', imp: 1000, da: 's1', per: ['a1', 's1'], div: 'uguale', quote: null, desc: 'Pane', data: '2026-12-20', id: 'm' + id, c: 5, u: 5, ...x.mov }; const p = P.controllaProposta({ id, c: 5, u: 5, da: 's1', stato: 'attesa', tipo: 'nuova', mov: m, ...x, ...(x.mov && { mov: m }) }); if (x.fk) p.fk = x.fk; return p; };
+  let c = P.cassetta(base(), [prop('p1', { fk: F1 })], 100); const imp = () => c.prop[0].mov.imp;
+  c = P.cassetta(c, [prop('p1', { fk: F2, u: 50, mov: { imp: 99999 } })], 100); t('un altro telefono non cambia la proposta in attesa', imp() === 1000, imp());
+  c = P.cassetta(c, [prop('p1', { u: 60, mov: { imp: 88888 } })], 100); t('nemmeno senza segno', imp() === 1000);
+  c = P.cassetta(c, [prop('p1', { fk: F2, u: 70, del: true })], 100); t('un altro telefono non la ritira', !c.prop[0].del);
+  c = P.cassetta(c, [prop('p1', { fk: F1, u: 80, mov: { imp: 1200 } })], 100); t('chi l\'ha fatta la cambia', imp() === 1200);
+  t('il segno resta passando dal controllo, uno finto no', P.controllaProposta(c.prop[0]).fk === F1 && !P.controllaProposta({ ...c.prop[0], fk: '<b>' }).fk);
+  c = P.cassetta(c, [prop('p2', { fk: F2 })], 100); t('telefono diverso per la stessa persona: si avvisa', P.estranea(c, c.prop.find(p => p.id === 'p2')) === 'dubbio'); c = P.cassetta(c, [prop('p3', { fk: F1 })], 100); t('lo stesso telefono di sempre: nessun avviso', !P.estranea(P.cassetta(base(), [prop('q1', { fk: F1 }), prop('q2', { fk: F1 })], 100), prop('q2', { fk: F1 })) && !P.estranea(base(), prop('z', { fk: F1 })));
+  // a raffica
+  const fuori = [], molte = Array.from({ length: 900 }, (_, i) => prop('r' + i, { fk: F2 })), T0 = Date.now(), d = P.cassetta(base(), molte, 100, fuori);
+  t('900 proposte insieme: ne entrano al massimo 300, le altre aspettano', P.inAttesa(d).length <= 300 && P.inAttesa(d).length > 200 && fuori.length === 900 - P.inAttesa(d).length && Date.now() - T0 < 4000, [P.inAttesa(d).length, fuori.length, Date.now() - T0]);
+  const grosse = Array.from({ length: 100 }, (_, i) => prop('g' + i, { mov: { desc: 'x'.repeat(4000) } })), e = P.cassetta(base(), grosse, 100, []); t('proposte enormi: il peso in attesa ha un tetto', JSON.stringify(e.prop).length < 160000, JSON.stringify(e.prop).length);
+  P.rifiutaTutte(d, 'a1', 200, 'Rifiutate tutte insieme'); t('rifiuta tutte: nessuna in attesa, conti fermi', !P.inAttesa(d).length && d.prop.every(p => p.stato === 'no') && !d.mov.length);
+  t('dopo il rifiuto entrano quelle rimaste fuori', P.inAttesa(P.cassetta(d, molte.filter(p => fuori.includes(p.id)).slice(0, 50), 300, [])).length === 50);
+  const pieno = base(); pieno.prop = Array.from({ length: 1400 }, (_, i) => ({ ...prop('d' + i), u: 1000 + i, stato: 'no' })); pieno.prop.push(prop('viva')); const mesc = JSON.parse(JSON.stringify(pieno)); mesc.prop.reverse();
+  P.sistema(pieno); P.sistema(mesc); const chi = (x) => x.prop.map(p => p.id).sort().join(); t('le decise si sfoltiscono: stesse su ogni telefono, restano le più recenti e quelle in attesa', pieno.prop.length <= 501 && chi(pieno) === chi(mesc) && pieno.prop.some(p => p.id === 'd1399') && pieno.prop.some(p => p.id === 'viva') && !pieno.prop.some(p => p.id === 'd0'), pieno.prop.length);
 }
 
 console.log(`motore: ${ok} controlli passati, ${ko} falliti`);

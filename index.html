@@ -99,7 +99,7 @@ main>.sez:first-child{margin-top:0}
 .big{font-family:var(--ui);font-weight:500;font-variant-numeric:tabular-nums;font-size:32px;font-size:min(42px,calc(100cqi / var(--n)));line-height:1.1;letter-spacing:-.03em;white-space:nowrap}
 .big small{font-size:.55em;color:var(--mute)}
 .big i{font:500 .5em var(--ui);color:var(--mute);margin-left:.35em;letter-spacing:0}
-.hero .sub{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:24px;color:var(--mute);font-size:13px;margin-top:14px}
+.hero .sub{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:24px;color:var(--mute);font-size:13px;line-height:1.5;margin-top:14px}
 .mio{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:15px}
 .mio .av{width:24px;height:24px}
 .pill{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;padding:3px 9px 3px 7px;border-radius:99px;background:var(--soft);color:var(--soft-t);white-space:nowrap}
@@ -134,6 +134,7 @@ button.riga:active,.rb:active{background:var(--soft)}
 .am>span{display:block}
 .am .cq{display:flex;justify-content:flex-end;gap:4px;font:400 12px/1.3 var(--ui);color:var(--mute);margin-top:4px;max-width:104px}
 .altri{justify-content:center;min-height:48px;gap:6px;font-weight:500;font-size:15px}
+.altri .num{margin-left:2px}
 .altri svg.i{width:16px;height:16px}
 .lista>.riga.altri::before{left:0}
 .fine{display:flex;flex-direction:column;align-items:flex-end;gap:3px;font-size:15px;white-space:nowrap;flex:none}
@@ -146,6 +147,7 @@ button.riga:active,.rb:active{background:var(--soft)}
 .azz{min-height:44px;padding:0 6px;font-size:14px;font-weight:600;color:var(--acct-t)}
 .info.dot{position:relative}
 .sez+.blocco .giorno,.corpo>.blocco:first-child .giorno{margin-top:0}
+.corpo>.blocco+.blocco .giorno{margin-top:20px}
 .vuoto{text-align:center;padding:48px 24px 32px;color:var(--mute)}
 .vuoto p{margin:12px 0 20px}
 .vuoto>svg.i{width:32px;height:32px}
@@ -154,6 +156,7 @@ button.riga:active,.rb:active{background:var(--soft)}
 .vuoto p.nota{margin:20px 0 8px}
 .striscia{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:0 10px;font-size:13px;color:var(--soft-t);padding:4px 12px;margin-top:16px;border-radius:12px;background:var(--soft)}
 .striscia span{flex:1;min-width:120px;padding:8px 0}
+.striscia.alta{margin-bottom:12px}.striscia.alta span{flex:1 1 calc(100% - 40px);padding-bottom:0}
 .striscia button{min-height:44px;min-width:44px;font-weight:600;color:var(--ink);padding:0 6px}
 .striscia button.mute{color:var(--soft-t);font-weight:500}
 .striscia.err{background:var(--neg-bg);color:var(--neg-t);margin:0 0 12px}
@@ -187,6 +190,33 @@ button.riga:active,.rb:active{background:var(--soft)}
 .chk svg.i{width:16px;height:16px;stroke-width:2.6}
 .fatto .t1,.fatto .am{color:var(--mute);text-decoration:line-through}
 
+/* chi dà a chi: i nomi si riconoscono a colpo d'occhio */
+.riga .dac .nm{font-weight:600}
+
+/* analisi: una serie sola, un colore solo. La barra scelta resta accesa, le altre si spengono */
+.passo{display:flex;align-items:center;gap:4px;min-height:32px;margin:-6px 0 2px;font-size:15px;color:var(--mute)}
+.passo #lett{flex:1;min-width:0}.passo #lett::first-letter{text-transform:uppercase}
+.passo .ib:first-child{margin-left:-14px}.passo .ib:last-child{margin-right:-14px}.passo .ib[disabled]{opacity:.3}
+.passo .ib+#lett{text-align:center}
+.passo .ib svg.i{width:20px;height:20px}
+.conf{margin-top:6px!important}
+.graf{position:relative;margin-top:16px}
+.gx{display:block;font-size:12px;color:var(--mute);padding-bottom:2px}
+.cols{display:flex;align-items:stretch;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;background:linear-gradient(var(--line),var(--line)) 0 0/100% 1px no-repeat,linear-gradient(var(--line),var(--line)) 0 70px/100% 1px no-repeat}
+.cols::-webkit-scrollbar{display:none}
+.col{flex:1 0 var(--l);min-width:var(--l);display:flex;flex-direction:column;align-items:center;border-radius:6px}
+.col:focus-visible{outline-offset:-2px}
+.asta{display:flex;align-items:flex-end;justify-content:center;width:100%;height:140px;border-bottom:1px solid var(--orlo)}
+.asta i{display:block;width:calc(100% - 4px);max-width:28px;border-radius:4px 4px 0 0;background:var(--acct);transform-origin:bottom}
+.scelta .asta i{background:var(--orlo)}.scelta .on .asta i{background:var(--acct)}
+.ey{font-size:11px;line-height:1;padding:7px 0 5px;color:var(--mute);white-space:nowrap}
+.col.on .ey{color:var(--ink);font-weight:600}
+@media (hover:hover){.col:hover .asta{background:var(--soft)}}
+.entra .asta i{animation:sale .24s .1s var(--mor) both}
+@keyframes sale{from{transform:scaleY(0)}}
+.lista .riga[aria-pressed=true]{background:var(--acc-bg)}
+.riga>.pill{flex:none}
+
 /* pulsanti */
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;padding:0 14px;border-radius:14px;font-weight:600;white-space:nowrap}
 .btn.acc{background:var(--acc);color:var(--su-acc)}
@@ -204,10 +234,10 @@ button.riga:active,.rb:active{background:var(--soft)}
 .bot nav{max-width:480px;margin:0 auto;display:flex;align-items:center;justify-content:space-around;padding:6px 16px calc(6px + env(safe-area-inset-bottom))}
 .bot nav.az{gap:8px;padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
 .az .btn.acc{flex:1.4}.az .btn.ghost{flex:1}
-.tb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;color:var(--mute);width:96px;min-height:52px;border-radius:12px}
+.tb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;color:var(--mute);flex:1;min-width:0;max-width:112px;min-height:52px;border-radius:12px}
 .tb svg.i{width:24px;height:24px}
 .tb.on{color:var(--ink);font-weight:600}
-.fab{width:56px;height:56px;border-radius:16px;background:var(--acc);color:var(--su-acc);display:grid;place-items:center;margin-top:-24px}
+.fab{flex:none;margin-left:8px;width:56px;height:56px;border-radius:16px;background:var(--acc);color:var(--su-acc);display:grid;place-items:center;margin-top:-24px}
 .fab svg.i{width:28px;height:28px;stroke-width:2}
 
 /* fogli dal basso: intestazione e pulsante fermi, scorre solo il corpo */
@@ -215,7 +245,7 @@ button.riga:active,.rb:active{background:var(--soft)}
 .foglio{position:fixed;left:0;right:0;bottom:var(--kb,0px);margin:0 auto;max-width:480px;max-height:min(92dvh,calc(var(--vh,100dvh) - 12px));display:flex;flex-direction:column;z-index:21;background:var(--card);border-radius:24px 24px 0 0;border-top:1px solid var(--bordo)}
 .fh{display:flex;align-items:center;gap:4px;padding:10px 8px 6px 20px;flex:none}
 .fh h2{flex:1;min-width:0;font-size:18px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fh .info{margin:0}
+.fh .info{margin:0}.fh>.mono{color:var(--mute);font-size:15px}
 .corpo{overflow:auto;overscroll-behavior:contain;padding:4px 20px 20px;min-height:0;flex:0 1 auto}
 .corpo:last-child{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
 .foglio .piede{flex:none;padding:12px 20px calc(16px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
@@ -278,7 +308,7 @@ textarea.alta{min-height:min(44dvh,360px)}
 .cosa{display:flex;gap:8px}
 .ico.tocca{width:48px;height:48px;border:1px solid var(--orlo);background:var(--bg)}
 .cats{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:8px}
-.cats .chip{grid-column:1/-1;justify-content:center}
+.cats .nota{grid-column:1/-1;margin:10px 0 0}.cats .chip{grid-column:1/-1;justify-content:center}
 .cat{min-height:60px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;color:var(--mute);min-width:0}
 .cat svg{color:var(--ink)}
 .cat.on{background:var(--acc-bg);color:var(--acct-t)}
@@ -371,7 +401,7 @@ p.nota{margin-top:14px;display:block}
 // romana - motore: calcoli puri, nessun accesso al DOM
 const P = (() => {
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-  const CASSA = 'cassa', VD = 4; // id fisso della Cassa: due telefoni che la accendono ne ottengono una sola. VD: versione dei dati che questa app conosce
+  const CASSA = 'cassa', VD = 5; // id fisso della Cassa: due telefoni che la accendono ne ottengono una sola. VD: versione dei dati che questa app conosce
 
   // ---------- importi (sempre in centesimi interi) ----------
   function parseImporto(s) {
@@ -639,6 +669,7 @@ const P = (() => {
     }
     // un pagamento che risulta già spuntato è confermato, chiunque l'abbia spuntato
     for (const p of c.prop || []) if (!p.del && p.stato === 'attesa' && p.tipo === 'pagato' && c.mov.some(m => m.id === p.mov.id && !m.del)) { p.stato = 'ok'; p.rif = p.mov.id; p.nota = ''; delete p.mov; p.u = (p.u || 0) + 1; }
+    sfoltisci(c);
     if (c.stato === 'chiuso') rifiutaTutte(c); // una proposta arrivata a conto chiuso è già rifiutata, su ogni telefono allo stesso modo
     if (voci.length) c.log = [...c.log, ...voci].sort((a, b) => a.t - b.t);
     return { uniti, tornati };
@@ -699,14 +730,65 @@ const P = (() => {
     return G.sort((a, b) => v.per === 'giorno' ? b.k.localeCompare(a.k) : b.tot - a.tot);
   }
 
-  // dove sono andati i soldi: spese sommate per categoria, dalla più grande
-  function perCategoria(c) {
-    const r = {};
-    for (const m of contati(c)) if (m.tipo !== 'versa') {
-      const x = catDi(m), k = CAT[x] ? x : 'altro';
-      r[k] = r[k] || { k, nome: CAT[k][0], tot: 0, n: 0 }; r[k].tot += m.imp; r[k].n++;
+  // ---------- analisi dei costi ----------
+  // date come testo "aaaa-mm-gg": i conti si fanno a mezzanotte UTC, così l'ora legale non sposta i giorni
+  const msDi = (s) => Date.parse(s + 'T00:00:00Z'), piuG = (s, n) => new Date(msDi(s) + n * 864e5).toISOString().slice(0, 10), nM = (s) => +s.slice(0, 4) * 12 + +s.slice(5, 7) - 1;
+  const piuM = (s, n) => { const k = nM(s) + n, y = Math.floor(k / 12), m = k - y * 12, due = (x) => String(x).padStart(2, '0'); return `${y}-${due(m + 1)}-${due(Math.min(+s.slice(8), new Date(Date.UTC(y, m + 1, 0)).getUTCDate()))}`; }; // il 31 diventa l'ultimo del mese
+  const iniM = (s) => s.slice(0, 8) + '01', iniA = (s) => s.slice(0, 4) + '-01-01', lunedi = (s) => piuG(s, -((new Date(msDi(s)).getUTCDay() + 6) % 7));
+  const datata = (s) => s >= '1970' && s < '2200' ? s : ''; // una data fuori da qui è un errore: la spesa conta solo in "Tutto", senza una colonna
+  // per ogni passo: da dove parte la colonna di un giorno, la colonna dopo, quante ce ne sono, quante se ne disegnano al massimo e quante si leggono bene
+  const PASSI = {
+    giorno: [(s) => s, (s) => piuG(s, 1), (a, b) => (msDi(b) - msDi(a)) / 864e5 + 1, 31, 16],
+    settimana: [lunedi, (s) => piuG(s, 7), (a, b) => (msDi(lunedi(b)) - msDi(lunedi(a))) / 6048e5 + 1, 27, 10],
+    mese: [iniM, (s) => piuM(s, 1), (a, b) => nM(b) - nM(a) + 1, 60, 24],
+    anno: [iniA, (s) => piuM(s, 12), (a, b) => b.slice(0, 4) - a.slice(0, 4) + 1, 300, 300]
+  };
+  const chiaveCat = (m) => { const k = catDi(m); return Object.hasOwn(CAT, k) ? k : 'altro'; };
+  // le spese di un periodo, con quanti filtri si vuole insieme: categorie, persone, una colonna del grafico.
+  // v: per (mese, anno, tutto, date), rif (un giorno del mese o dell'anno), da e a, passo, sel (colonna scelta), cat, chi, mis: con delle persone conta la loro parte, oppure quello che hanno pagato
+  function analisi(c, v, oggi) {
+    const S = contati(c).filter(m => m.tipo !== 'versa'), cat = v.cat || [], chi = v.chi || [], pagato = v.mis === 'pagato';
+    const D = S.map(m => datata(m.data)).filter(Boolean).sort(), prima = D[0] || oggi, ultima = D[D.length - 1] || oggi, fine = ultima > oggi ? ultima : oggi;
+    const per = v.per || (PASSI.giorno[2](prima, ultima) > 45 ? 'anno' : 'tutto'), rif = datata(v.rif || '') || D.filter(d => d <= oggi).pop() || prima, n = { mese: 1, anno: 12 }[per];
+    let da = prima, a = ultima;
+    if (n) { da = n === 1 ? iniM(rif) : iniA(rif); a = piuG(piuM(da, n), -1); }
+    else if (per === 'date') { da = datata(v.da || '') || prima; a = datata(v.a || '') || ultima; if (da > a) [da, a] = [a, da]; }
+    // quanto conta ogni spesa con questi filtri, diviso fra le persone
+    const righe = [];
+    for (const m of S) {
+      const k = chiaveCat(m); if (cat.length && !cat.includes(k)) continue;
+      const q = Object.entries(pagato ? { [m.da]: m.imp } : quoteDi(m)).filter(([id, x]) => x && (!chi.length || chi.includes(id))), x = q.reduce((s, y) => s + y[1], 0);
+      if (x) righe.push({ m, k, q, x, d: datata(m.data) });
     }
-    return Object.values(r).sort((a, b) => b.tot - a.tot || a.nome.localeCompare(b.nome));
+    const somma = (L) => L.reduce((s, r) => s + r.x, 0), fra = (x, y) => righe.filter(r => r.d && r.d >= x && r.d <= y), T = per === 'tutto' ? righe : fra(da, a);
+    const passi = Object.keys(PASSI).filter(p => { const k = PASSI[p][2](da, a); return k > 1 && k <= PASSI[p][3]; }), di = { mese: 'settimana', anno: 'mese' }[per];
+    const passo = passi.includes(v.passo) ? v.passo : passi.includes(di) ? di : passi.find(p => PASSI[p][2](da, a) <= PASSI[p][4]) || passi[passi.length - 1] || '';
+    const col = new Map(); if (passo) for (let k = PASSI[passo][0](da); k <= a; k = PASSI[passo][1](k)) { const dopo = piuG(PASSI[passo][1](k), -1); col.set(k, { k, da: k < da ? da : k, a: dopo > a ? a : dopo, tot: 0 }); }
+    if (passo) for (const r of T) if (r.d) col.get(PASSI[passo][0](r.d)).tot += r.x;
+    const sel = col.has(v.sel) ? v.sel : '', R = sel ? fra(col.get(sel).da, col.get(sel).a) : T, tot = somma(R);
+    const raccogli = (voci) => { const g = new Map(); for (const [k, x] of voci) { const y = g.get(k) || { k, tot: 0, n: 0 }; y.tot += x; y.n++; g.set(k, y); } return [...g.values()]; };
+    const ord = (L) => L.sort((x, y) => y.tot - x.tot || x.nome.localeCompare(y.nome));
+    // il periodo prima; se quello guardato è ancora in corso, si confrontano gli stessi giorni
+    let conf = null;
+    if (n && !sel && da <= oggi) { const corso = oggi < a, x = piuM(da, -n), y = corso ? piuM(oggi, -n) : piuG(da, -1), era = somma(fra(x, y)); if (era && x >= iniM(prima)) conf = { era, ora: corso ? somma(fra(da, oggi)) : tot, da: x, corso }; }
+    const m0 = da > prima ? da : prima, m1 = a < fine ? a : fine, mesi = m0 <= m1 ? nM(m1) - nM(m0) + 1 : 0;
+    return { per, rif, da, a, passi, passo, col: [...col.values()], sel, tot, n: R.length, conf, mesi, media: !sel && mesi > 1 ? Math.round(tot / mesi) : 0, indietro: !!n && da > prima, avanti: !!n && a < fine, senza: T.filter(r => !r.d).length,
+      cat: ord(raccogli(R.map(r => [r.k, r.x])).map(x => ({ ...x, nome: CAT[x.k][0] }))), chi: ord(raccogli(R.flatMap(r => r.q)).map(x => ({ ...x, nome: nomeDi(c, x.k) }))),
+      righe: R.sort((x, y) => perData(y.m, x.m)) };
+  }
+  // spese che tornano: stessa descrizione (senza numeri e nomi dei mesi) in almeno tre mesi diversi, circa una volta al mese o meno.
+  // manca: di solito a questo punto c'è già
+  const MESI = 'gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre gen feb mar apr mag giu lug ago set ott nov dic'.split(' ');
+  function ricorrenti(c, oggi) {
+    const g = new Map();
+    for (const m of movimenti(c)) { const d = m.tipo !== 'versa' && datata(m.data); if (!d || d > oggi) continue; const k = (piega(m.desc || '').match(/\p{L}+/gu) || []).filter(w => !MESI.includes(w)).join(' '); if (k) g.has(k) ? g.get(k).push(m) : g.set(k, [m]); }
+    const out = [];
+    for (const L of g.values()) {
+      const mesi = [...new Set(L.map(m => nM(m.data)))].sort((x, y) => x - y); if (mesi.length < 3 || L.length > mesi.length * 1.5) continue;
+      const salti = mesi.slice(1).map((x, i) => x - mesi[i]).sort((x, y) => x - y), ogni = salti[salti.length >> 1], da = nM(oggi) - mesi[mesi.length - 1]; if (da > ogni * 2) continue; // finita
+      const m = L.sort(perData)[L.length - 1]; out.push({ m, ogni, media: Math.round(L.reduce((s, x) => s + valore(c, x), 0) / L.length), manca: da >= ogni && piuM(m.data, ogni) <= oggi });
+    }
+    return out.sort((x, y) => y.manca - x.manca || y.media - x.media || perId(x.m, y.m));
   }
 
   // ---------- unione di due copie dello stesso conto ----------
@@ -733,6 +815,11 @@ const P = (() => {
     if (!(d > 0 || (!d && f(l) > f(w)))) return { ...w };
     const z = nudo(w); if (l.foto) z.foto = l.foto; if (l.fu) z.fu = l.fu; return z;
   };
+  // il segno del telefono di una proposta non si perde se una delle due copie è passata da un'app che non lo conosce
+  const conSegno = (x, y) => {
+    const nudo = ({ fk, ...p }) => p, a = nudo(x), b = nudo(y), w = vince(a, b) ? x : y, l = w === x ? y : x, fk = canonico(a) === canonico(b) && x.fk && y.fk ? (x.fk > y.fk ? x.fk : y.fk) : w.fk || l.fk;
+    return fk ? { ...w, fk } : w;
+  };
   function unisci(loc, inc) {
     const pr = { nuove: 0, ok: 0, no: 0 }; // proposte arrivate in attesa, proposte che risultano decise
     if (!loc) { const c = JSON.parse(JSON.stringify(inc)); c.log = c.log || []; const s = sistema(c); return { c, nuovi: c.mov.filter(m => !m.del).length, agg: 0, uniti: s.uniti, pr }; }
@@ -752,7 +839,7 @@ const P = (() => {
         const y = map.get(x.id);
         if (!y) { map.set(x.id, { ...x }); if (key === 'mov' && !x.del) nuovi++; }
         else if (key === 'mov') { const z = insieme(x, y); if (canonico(z) !== canonico(y)) { map.set(x.id, z); agg++; } }
-        else if (vince(x, y)) map.set(x.id, { ...x });
+        else map.set(x.id, key === 'prop' ? conSegno(x, y) : vince(x, y) ? { ...x } : y);
       }
       if (key !== 'prop' || map.size) c[key] = [...map.values()];
     }
@@ -766,16 +853,35 @@ const P = (() => {
     }
     return { c, nuovi, agg, uniti, pr };
   }
+  // le proposte già decise non devono riempire il conto: restano le più recenti, le stesse su ogni telefono. Quelle in attesa non si toccano
+  const DECISE = 500, PESO_DECISE = 100000, ATTESA = 300, PESO_ATTESA = 150000; // quante e quanti caratteri
+  function sfoltisci(c) {
+    if (!(c.prop || []).some(p => p.del || p.stato !== 'attesa')) return c;
+    let n = 0, peso = 0; const via = new Set();
+    for (const p of c.prop.filter(p => p.del || p.stato !== 'attesa').sort((a, b) => (b.u || 0) - (a.u || 0) || perId(a, b))) {
+      if (++n > DECISE) { via.add(p.id); continue; }
+      const k = JSON.stringify(p).length; if (peso + k <= PESO_DECISE || p.del || p.stato === 'ok') { peso += k; continue; }
+      p.del = true; p.u = (p.u || 0) + 1; p.nota = ''; for (const x of ['mov', 'cambio', 'pers']) delete p[x]; // una rifiutata pesante resta come segno: se sparisse, potrebbe tornare in attesa
+      peso += JSON.stringify(p).length;
+    }
+    if (via.size) c.prop = c.prop.filter(p => !via.has(p.id));
+    return c;
+  }
   // le proposte arrivate nella cassetta del servizio, viste da chi modifica. Chi partecipa può solo proporre e ritirare:
-  // ciò che è già deciso non si tocca, e l'ora non può essere nel futuro
-  function cassetta(c, L, adesso) {
+  // ciò che è già deciso non si tocca, e l'ora non può essere nel futuro. Una proposta la cambia o la ritira solo il telefono che l'ha fatta (fk).
+  // In fuori vanno i codici di quelle che per ora non entrano: troppe in attesa insieme
+  function cassetta(c, L, adesso, fuori = []) {
+    const att = inAttesa(c); let n = att.length, peso = att.reduce((s, p) => s + JSON.stringify(p).length, 0);
     for (const x0 of L) {
       const x = { ...x0, c: Math.min(x0.c, adesso), u: Math.min(x0.u, adesso) }, y = (c.prop || []).find(p => p.id === x.id);
       delete x.chi; delete x.nota; x.nota = '';
-      if (!y) { if (x.del || x.stato !== 'attesa' || (c.prop || []).length >= MAX_PROP) continue; if (c.noprop) { x.stato = 'no'; x.nota = 'Proposte spente'; x.u++; } (c.prop = c.prop || []).push(x); }
-      else if (y.del || y.stato === 'ok') continue;
+      if (!y) { if (x.del || x.stato !== 'attesa') continue; if (!c.noprop && (++n > ATTESA || (peso += JSON.stringify(x).length) > PESO_ATTESA)) { fuori.push(x.id); continue; } if (c.noprop) { x.stato = 'no'; x.nota = 'Proposte spente'; x.u++; } (c.prop = c.prop || []).push(x); }
+      else if (y.del || y.stato === 'ok' || (y.fk && x.fk !== y.fk)) continue;
       else if (x.del) { y.del = true; y.u = Math.max(x.u, y.u + 1); delete y.mov; }
-      else if (y.stato === 'attesa' && x.stato === 'attesa' && x.u > y.u) c.prop[c.prop.indexOf(y)] = x;
+      else if (y.stato === 'attesa' && x.stato === 'attesa' && x.u > y.u) { // anche chi allunga una proposta già entrata resta sotto il tetto
+        const d = JSON.stringify(x).length - JSON.stringify(y).length; if (d > 0 && peso + d > PESO_ATTESA) { fuori.push(x.id); continue; }
+        peso += d; c.prop[c.prop.indexOf(y)] = x;
+      }
     }
     sistema(c); return c;
   }
@@ -826,7 +932,6 @@ const P = (() => {
   // controlla un conto ricevuto da un link o da un file: torna una copia pulita, o null se non è un conto
   // chi paga e chi divide devono essere fra le persone del conto (anche tolte)
   const conosce = (c, m) => [m.da, ...(m.per || []), ...Object.keys((m.div === 'importi' && m.quote) || {}).filter(k => m.quote[k])].every(id => c.persone.some(p => p.id === id));
-  const MAX_PROP = 1000; // proposte tenute in un conto, comprese quelle decise
   const idOk = (s) => typeof s === 'string' && !(s in {}) && /^[a-z0-9][\w-]{0,99}$/i.test(s);
   const troppoNuovo = (x) => !!x && x.v > VD; // conto di una versione che questa app non conosce: meglio rifiutarlo che leggerlo male
   function controlla(x) {
@@ -868,6 +973,7 @@ const P = (() => {
         if (p.tipo === 'persona') y.per = pers1(p.per); else if (idOk(p.rif)) y.rif = p.rif;
         if (y.stato !== 'ok' && !p.del && ['nuova', 'modifica', 'pagato'].includes(p.tipo)) { y.mov = mov1(soli(p.mov)); if (p.tipo !== 'pagato') delete y.mov.pg; if (y.mov.val && p.cambio && p.cambio.v === y.mov.val && cambioOk(p.cambio.x)) y.cambio = { v: y.mov.val, x: p.cambio.x }; const L = (Array.isArray(p.pers) ? p.pers : []).filter(persOk).map(pers1); if (L.length) y.pers = L; }
         for (const k of ['da', 'chi']) if (idOk(p[k])) y[k] = p[k];
+        if (/^[0-9a-f]{32}$/.test(p.fk)) y.fk = p.fk; // impronta del telefono che l'ha mandata
         if (p.del) y.del = true;
         return y;
       });
@@ -965,9 +1071,9 @@ const P = (() => {
   }
   // chiudendo il conto le proposte in attesa si rifiutano, tranne i pagamenti segnati come fatti: torna quante sono
   const daRifiutare = (c) => inAttesa(c).filter(p => p.tipo !== 'pagato');
-  function rifiutaTutte(c, chi, t) {
+  function rifiutaTutte(c, chi, t, nota = 'Conto chiuso') {
     const L = daRifiutare(c);
-    for (const p of L) { p.stato = 'no'; p.nota = 'Conto chiuso'; p.u = t || (p.u || 0) + 1; if (chi) p.chi = chi; }
+    for (const p of L) { p.stato = 'no'; p.nota = nota; p.u = t || (p.u || 0) + 1; if (chi) p.chi = chi; }
     return L.length;
   }
   // l'effetto di una proposta prima di decidere: il conto come sarebbe, e il confronto con quello di adesso
@@ -976,8 +1082,12 @@ const P = (() => {
     if (!applica(d, JSON.parse(JSON.stringify(p)), null, (p.u || 0) + 1)) return null;
     return { ...confronto(c, d), dopo: d, dif: p.tipo === 'modifica' ? differenze(conPersone(c, p), o, m) : '', entra: persone(d).filter(x => !persone(c).some(y => y.id === x.id)).map(x => x.nome) };
   }
-  // versione dei dati: 4 con altre valute o pagamenti segnati da chi partecipa; 3 con proposte o proposte spente; 2 con la sola Cassa; 1 per tutto il resto
-  const versione = (c) => c.cambi || c.mov.some(m => m.val) || (c.prop || []).some(p => p.tipo === 'pagato' || (p.mov && p.mov.val)) ? 4 : c.noprop || (c.prop || []).length || c.mov.some(m => m.pr) ? 3 : haCassa(c) ? 2 : 1;
+  // una proposta che dice di essere di una persona: 'altro' se non arriva da un telefono da cui ne è già stata approvata una, 'dubbio' se non ce ne sono di approvate ma ne arrivano da telefoni diversi
+  const estranea = (c, p) => { const L = p.da ? proposte(c).filter(x => x.id !== p.id && x.da === p.da && x.fk) : [], ok = L.filter(x => x.stato === 'ok'); return ok.length ? (ok.some(x => x.fk === p.fk) ? '' : 'altro') : L.some(x => x.fk !== p.fk) ? 'dubbio' : ''; };
+  // versione dei dati: 5 con una categoria della casa scelta a mano, che le versioni prima butterebbero; 4 con altre valute o pagamenti segnati da chi partecipa; 3 con proposte o proposte spente; 2 con la sola Cassa; 1 per tutto il resto
+  const nuovaCat = (m) => !!m && !!m.cat && DELLA_CASA.includes(m.cat);
+  const versioneProp = (p) => nuovaCat(p.mov) ? 5 : 4;
+  const versione = (c) => c.mov.some(nuovaCat) || (c.prop || []).some(p => nuovaCat(p.mov)) ? 5 : c.cambi || c.mov.some(m => m.val) || (c.prop || []).some(p => p.tipo === 'pagato' || (p.mov && p.mov.val)) ? 4 : c.noprop || (c.prop || []).length || c.mov.some(m => m.pr) ? 3 : haCassa(c) ? 2 : 1;
 
   // ---------- categorie ----------
   // nome a schermo, parole chiave, parole deboli (valgono solo se non c'è altro)
@@ -998,9 +1108,22 @@ const P = (() => {
     acquisti: ['Acquisti', 'vestiti scarpe maglietta magliette libro libri souvenir abbigliamento negozio', 'acquisto acquisti shopping'],
     regalo: ['Regalo', 'regalo regali bomboniera fiori compleanno'],
     salute: ['Salute', 'farmacia farmaci medicina medicine medico dottore dentista cerotti'],
-    casa: ['Casa', 'affitto bolletta bollette condominio luce gas internet pulizie detersivo detersivi mobili arredamento idraulico elettricista', 'casa'],
+    affitto: ['Affitto', 'affitto affitti mutuo caparra locazione', 'canone'],
+    condominio: ['Condominio', 'condominio condominiale condominiali ascensore portineria'],
+    bollette: ['Bollette', 'utenza utenze', 'bolletta bollette'],
+    luce: ['Luce', 'luce elettricita elettrica corrente', 'enel'],
+    gas: ['Gas', 'gas riscaldamento teleriscaldamento'],
+    acqua: ['Acqua', 'acquedotto idrica idrico'],
+    internet: ['Internet', 'internet wifi fibra adsl modem telefono telefonia'],
+    pulizie: ['Pulizie', 'pulizie pulizia detersivo detersivi lavanderia'],
+    riparazioni: ['Riparazioni', 'idraulico elettricista caldaia manutenzione riparazione riparazioni fabbro imbianchino muratore tecnico spurgo'],
+    arredo: ['Arredo', 'mobili mobile arredamento arredo lavatrice lavastoviglie frigorifero materasso divano lampada ikea'],
+    tasse: ['Tasse', 'tari tasse tassa imu rifiuti rai bollo'],
+    abbonamenti: ['Abbonamenti', 'abbonamento abbonamenti netflix spotify disney dazn'],
+    casa: ['Casa', '', 'casa'],
     altro: ['Altro', '']
   };
+  const DELLA_CASA = ['affitto', 'condominio', 'bollette', 'luce', 'gas', 'acqua', 'internet', 'pulizie', 'riparazioni', 'arredo', 'tasse', 'abbonamenti'];
   const FORTI = {}, DEBOLI = {};
   for (const k in CAT) { CAT[k][1].split(' ').forEach(w => FORTI[w] = k); (CAT[k][2] || '').split(' ').forEach(w => DEBOLI[w] = k); }
   delete FORTI['']; delete DEBOLI[''];
@@ -1008,6 +1131,7 @@ const P = (() => {
   function categoria(desc) {
     const w = piega(desc || '').match(/[a-z]+/g) || [];
     const trova = (M) => { const x = w.find(y => Object.hasOwn(M, y)); return x && M[x]; };
+    if (w.includes('acqua') && w.some(x => ['bolletta', 'bollette', 'utenza'].includes(x))) return 'acqua'; // da sola è una bottiglia
     return trova(FORTI) || trova(DEBOLI) || 'altro';
   }
   const catDi = (m) => m.cat || categoria(m.desc);
@@ -1265,7 +1389,22 @@ ${note || '[scrivi o incolla qui le tue note]'}`;
     return c;
   }
 
-  return { VALUTE, troppo, ostacolo, sigla, cambioDi, segnaCambio, nelConto, valore, originale, parseCambio, cambioBCE, fmtCambio, testoCambio, inverso, valutaFissa, cambiUsati, percentuali, converti, pagato, segnato, daRifiutare, CASSA, VD, VISTA, haCassa, cassa, passabili, accendi, spegni, vietato, vedi, proposte, inAttesa, movProposto, conPersone, proponi, decidi, rifiutaTutte, impatto, confronto, novita, versione, troppoNuovo, controllaProposta, canonico, forma, ultimaOra, cassetta, partecipa, CAT, categoria, catDi, perCategoria, chiaveNome, canonica, sistema, entrabili, entra, esci, perTesto, perData, differenze, tipoVoce, parlato, controlla, fatti, pagamenti, spunta, estratto, esempio, uid, parseImporto, fmt, fmtV, persone, movimenti, nomeDi, usata, quoteDi, saldi, totaleSpese, pareggio, unisci,
+  // un appartamento in tre, da un anno e poco più: affitto anticipato da una persona, bollette, imprevisti
+  function esempioCasa(oggi) {
+    const c = nuovoConto('Appartamento di esempio', '€', ['Anna', 'Luca', 'Sara']), [a, l, s] = c.persone.map(x => x.id), tutti = [a, l, s]; c.icona = 'casa'; c.uf.icona = c.creato;
+    const L = [], GAS = [118, 104, 82, 46, 24, 18, 15, 14, 19, 38, 77, 109]; // il gas segue le stagioni
+    for (let i = -13; i <= 0; i++) {
+      const m0 = piuM(iniM(oggi), i), k = +m0.slice(5, 7), g = (d) => piuG(m0, d - 1), sp = (d, da, imp, desc) => L.push(['spesa', da, imp, desc, tutti, g(d)]);
+      sp(1, a, 90000, 'Affitto'); L.push(['versa', l, 30000, 'Affitto', [a], g(2)], ['versa', s, 30000, 'Affitto', [a], g(3)]);
+      sp(5, l, 2790, 'Internet'); sp(8, s, 6240 + (k * 731) % 1900, 'Supermercato'); sp(21, l, 5480 + (k * 977) % 2300, 'Supermercato'); sp(27, a, 1799, 'Netflix');
+      if (k % 2) sp(12, s, 7150 + (k * 613) % 2400, 'Bolletta luce'); else sp(14, l, (GAS[k - 1] + GAS[(k + 10) % 12]) * 100, 'Bolletta gas');
+      if (k % 3 === 0) sp(18, a, 13500, 'Condominio'); if (k === 6) sp(16, s, 18600, 'Tari'); if (i === -9) sp(11, l, 12000, 'Idraulico'); if (i === -4) sp(24, s, 38900, 'Lavatrice');
+    }
+    L.filter(x => x[5] <= oggi).forEach(([tipo, da, imp, desc, per, data], i) => c.mov.push({ id: uid() + i, c: c.creato + i, u: c.creato + i, tipo, imp, da, desc, data, div: 'uguale', per: [...per], quote: null }));
+    return c;
+  }
+
+  return { sfoltisci, analisi, ricorrenti, piuM, DELLA_CASA, versioneProp, estranea, esempioCasa, VALUTE, troppo, ostacolo, sigla, cambioDi, segnaCambio, nelConto, valore, originale, parseCambio, cambioBCE, fmtCambio, testoCambio, inverso, valutaFissa, cambiUsati, percentuali, converti, pagato, segnato, daRifiutare, CASSA, VD, VISTA, haCassa, cassa, passabili, accendi, spegni, vietato, vedi, proposte, inAttesa, movProposto, conPersone, proponi, decidi, rifiutaTutte, impatto, confronto, novita, versione, troppoNuovo, controllaProposta, canonico, forma, ultimaOra, cassetta, partecipa, CAT, categoria, catDi, chiaveNome, canonica, sistema, entrabili, entra, esci, perTesto, perData, differenze, tipoVoce, parlato, controlla, fatti, pagamenti, spunta, estratto, esempio, uid, parseImporto, fmt, fmtV, persone, movimenti, nomeDi, usata, quoteDi, saldi, totaleSpese, pareggio, unisci,
     testoVeloce, prompt, testo, csv, nuovoConto, dataIt };
 })();
 if (typeof module !== 'undefined') module.exports = P;
@@ -1274,6 +1413,19 @@ if (typeof module !== 'undefined') module.exports = P;
 <script>
 // icone Lucide (licenza ISC, vedi LICENZE.txt), solo quelle usate
 const ICONE = {
+  affitto: '<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/>',
+  condominio: '<path d="M12 10h.01"/><path d="M12 14h.01"/><path d="M12 6h.01"/><path d="M16 10h.01"/><path d="M16 14h.01"/><path d="M16 6h.01"/><path d="M8 10h.01"/><path d="M8 14h.01"/><path d="M8 6h.01"/><path d="M9 22v-3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"/><rect x="4" y="2" width="16" height="20" rx="2"/>',
+  bollette: '<path d="M13 16H8"/><path d="M14 8H8"/><path d="M16 12H8"/><path d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z"/>',
+  luce: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
+  gas: '<path d="M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4"/>',
+  acqua: '<path d="M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7.29 6.75 7 5.3c-.29 1.45-1.14 2.84-2.29 3.76S3 11.1 3 12.25c0 2.22 1.8 4.05 4 4.05"/><path d="M12.56 6.6A11 11 0 0 0 14 3.02c.5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a6.98 6.98 0 0 1-11.91 4.97"/>',
+  internet: '<path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.859a10 10 0 0 1 14 0"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/>',
+  pulizie: '<path d="m16 22-1-4"/><path d="M19 14a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2h-3a1 1 0 0 1-1-1V4a2 2 0 0 0-4 0v5a1 1 0 0 1-1 1H6a2 2 0 0 0-2 2v1a1 1 0 0 0 1 1"/><path d="M19 14H5l-1.973 6.767A1 1 0 0 0 4 22h16a1 1 0 0 0 .973-1.233z"/><path d="m8 22 1-4"/>',
+  riparazioni: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z"/>',
+  arredo: '<path d="M20 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v3"/><path d="M2 16a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v1.5a.5.5 0 0 1-.5.5h-11a.5.5 0 0 1-.5-.5V11a2 2 0 0 0-4 0z"/><path d="M4 18v2"/><path d="M20 18v2"/><path d="M12 4v9"/>',
+  tasse: '<path d="M10 18v-7"/><path d="M11.119 2.205a2 2 0 0 1 1.762 0l7.84 3.846A.5.5 0 0 1 20.5 7h-17a.5.5 0 0 1-.22-.949z"/><path d="M14 18v-7"/><path d="M18 18v-7"/><path d="M3 22h18"/><path d="M6 18v-7"/>',
+  abbonamenti: '<path d="m17 2-5 5-5-5"/><rect width="20" height="15" x="2" y="7" rx="2"/>',
+  grafico: '<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
   foto: '<path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/>',
   allegato: '<path d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551"/>',
   qr: '<rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M3 12h.01"/><path d="M12 3h.01"/><path d="M12 16v.01"/><path d="M16 12h1"/><path d="M21 12v.01"/><path d="M12 21v-1"/>',
@@ -1406,7 +1558,7 @@ const QR = (() => {
 })();
 // romana - interfaccia
 (() => {
-const VER = '0.8.1';
+const VER = '0.9.0';
 const $ = (s, r = document) => r.querySelector(s);
 const h = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ora = () => Date.now(), GIORNO = 864e5;
@@ -1470,7 +1622,10 @@ const INFO = {
   persone: ['Partecipanti', 'Il primo nome sei tu. Puoi aggiungere persone anche dopo: chi arriva a conto avviato può entrare anche nelle spese già segnate.'],
   me: ['Tu sei', 'Serve a mostrare il tuo saldo e a firmare le tue modifiche e le tue proposte. Non cambia quello che puoi fare: quello lo decide il link.\nResta su questo dispositivo.'],
   arr: ['Arrotondamento', 'Con 0,01 il conto torna al centesimo. Con 0,10, 0,50 o 1,00 i pagamenti del pareggio sono arrotondati e può restare una piccola differenza.'],
-  condividi: ['Condividi', 'Un conto resta sul telefono finché non lo metti online. Da quel momento ha due link che non cambiano, e tutti vedono sempre lo stesso conto.\nLink modifica: chi lo apre aggiunge, cambia e approva le proposte.\nLink partecipa: chi lo apre legge e propone; le proposte entrano nei conti quando chi ha il link di modifica le approva.\nOnline il conto è cifrato: lo legge solo chi ha un link. Chi ha un link può passarlo ad altri; per escludere qualcuno rinnovalo dal conto.\nCodice QR: chi è vicino a te lo inquadra con la fotocamera e apre il conto.\nTieni un link nella chat del gruppo: senza account, è il modo per ritrovare il conto se cambi telefono.'],
+  condividi: ['Condividi', 'Un conto resta sul telefono finché non lo metti online. Da quel momento ha due link che non cambiano, e tutti vedono sempre lo stesso conto.\nLink modifica: chi lo apre aggiunge, cambia e approva le proposte.\nLink partecipa: chi lo apre legge e propone; le proposte entrano nei conti quando chi ha il link di modifica le approva.\nOnline il conto è cifrato: lo legge solo chi ha un link. Chi ha un link può passarlo ad altri; per escludere qualcuno rinnovalo dal conto.\nChi ha il link di modifica può fare tutto, anche rinnovare i link e lasciare fuori gli altri: dallo solo a chi ti fidi.\nCodice QR: chi è vicino a te lo inquadra con la fotocamera e apre il conto.\nTieni il link di modifica in un posto tuo, per esempio in una chat con te stesso: senza account, è il modo per continuare a modificare se cambi telefono o svuoti il browser.'],
+  analisi: ['Analisi', 'Quanto si è speso, quando e per cosa. I versamenti non contano.\nScegli un mese, un anno, tutto, oppure due date. Tocca una barra per vedere solo quella; toccala di nuovo per tornare al periodo.\nTocca una categoria o una persona per filtrare: i filtri si sommano, e il grafico cambia con loro.\nLa categoria è l\'icona della spesa: per cambiarla apri la spesa e tocca l\'icona.\nLa media al mese conta anche il mese in corso.\nIl confronto è con il periodo prima; se quello guardato non è finito, con gli stessi giorni.'],
+  misura: ['Parte o pagato', 'Parte: quanto spetta a ognuno, secondo come è divisa ogni spesa. È il costo vero di una persona.\nPagato: quanto ha anticipato di tasca sua, anche per gli altri.\nCon tutte le persone il totale è lo stesso.'],
+  ricorrenti: ['Ricorrenti', 'Le spese con la stessa descrizione in almeno tre mesi diversi, con la media.\n"Da segnare" vuol dire che di solito a questo punto c\'è già.\nToccane una per segnarla di nuovo: importo, categoria e divisione sono quelli dell\'ultima volta, da correggere prima di salvare.'],
   veloce: ['Testo veloce', 'Una riga o una virgola per movimento.\nNome importo descrizione: spesa tra tutti.\n... per Nome e Nome: solo tra loro.\n... tranne Nome: tutti gli altri.\nNome a Nome importo: soldi dati.\nSenza nome, vale chi ha pagato prima.\nCon la Cassa: "Anna 50 in cassa" è un versamento, "cassa 30 benzina" una spesa pagata dalla cassa.\nIn un\'altra valuta: "Anna 50 USD cena", "Luca 20 sterline taxi". Una valuta meno comune usala prima in una spesa: poi si riconosce anche qui.'],
   prompt: ['Con Claude', 'Scrivi le tue note al posto della riga tra parentesi, poi apri in Claude o copia il testo in un\'altra IA. Incolla la risposta in Testo veloce.'],
   registro: ['Registro', 'Ogni modifica, con chi l\'ha fatta e quando. È lo stesso per tutti quelli che hanno il conto.'],
@@ -1486,7 +1641,7 @@ const INFO = {
   foto: ['Scontrino', 'Una foto per spesa: scattala, o sceglila da quelle che hai. La vede chi ha il conto; chi partecipa può metterla in una proposta.\nL\'app la riduce sul telefono e toglie luogo e ora dello scatto.\nSe il conto è online la foto parte cifrata; gli altri la scaricano quando la aprono.\nSe togli una foto e salvi, sparisce per tutti; dal servizio si cancella dopo una settimana. Quella di una spesa eliminata resta, per poterla ripristinare.\nOnline ci stanno fino a 100 foto per conto.\nBackup e File non contengono le foto.'],
   cestino: ['Cestino', 'I conti eliminati restano qui 30 giorni, poi spariscono da questo dispositivo.'],
   ingresso: ['Spese già segnate', 'Chi arriva a conto avviato parte da zero ed entra solo nelle spese nuove.\nSe deve entrare anche in spese già segnate, spuntale qui: vengono divise di nuovo contando anche lui.\nLe spese divise a importi non compaiono: lì le parti sono scritte a mano.\nLa scelta resta nel Registro.'],
-  categorie: ['Dove sono andati i soldi', 'Le spese sommate per tipo, dalla più grande.\nIl tipo è l\'icona della spesa: per cambiarlo apri la spesa e tocca l\'icona.\nI versamenti non contano.']
+  copia: ['Copia in un conto nuovo', 'Nasce un conto a parte, solo tuo, con le stesse persone e gli stessi movimenti. Lì puoi modificare tutto e dare link nuovi.\nServe se nessuno ha più il link di modifica, o se il conto online non si aggiorna più.\nL\'originale resta com\'è, e i due conti non si aggiornano a vicenda. Le foto e le proposte in attesa non si copiano.']
 };
 const GUIDA = [
   ['A cosa serve', 'A dividere le spese di un gruppo e a tornare in pari con pochi pagamenti.'],
@@ -1496,16 +1651,17 @@ const GUIDA = [
   ['Online e senza rete', 'Il conto aperto si aggiorna ogni 10 secondi, e subito quando lo modifichi o torni sull\'app. Se non tocchi nulla per 5 minuti, ogni minuto.\nSenza rete lavori come sempre: "Non ancora aggiornato" sparisce quando le modifiche sono partite.\nSe due persone cambiano insieme lo stesso movimento vale la modifica più recente; il Registro le ricorda entrambe.'],
   ['Cosa va online', 'Solo i conti che condividi. Partono già cifrati dal telefono: il servizio non legge nomi, importi, descrizioni o foto, perché la chiave sta nel link.\nIl servizio conserva il contenuto cifrato, le date e un codice casuale, nell\'Unione europea.\nUn conto che nessuno apre per 24 mesi si cancella dal servizio; la copia sui telefoni resta, e si può rimettere online con gli stessi link.\nPuoi toglierlo dall\'online quando vuoi, dal conto.'],
   ['Altre valute', 'Il conto ha una valuta sola, scelta alla creazione: saldi e pareggio sono lì.\nPer una spesa in un\'altra valuta tocca la sigla accanto all\'importo; la prima volta conferma il cambio indicativo della Banca centrale europea o scrivi il tuo, per esempio 1 € = 1,08 USD.\nNell\'elenco vedi l\'importo convertito e, sotto, quello originale.\nIl cambio si corregge dal conto, in Valuta: si ricalcolano tutti i movimenti in quella valuta.'],
-  ['Elenco dei movimenti', 'Ogni giorno mostra i tre movimenti più recenti; "Altri" apre i seguenti, e toccando la data il giorno si chiude o si apre.\nSotto l\'importo c\'è chi ha aggiunto il movimento e a che ora.\nIl pulsante accanto a Movimenti cerca, raggruppa, ordina e filtra per persona; Azzera torna alla vista di partenza.'],
-  ['Opzioni', 'Una spesa si divide in parti uguali, a quote o in percentuale, a importi.\nL\'icona della spesa si sceglie da sola dalla descrizione: toccala per cambiarla.\nAnche il conto ha la sua icona, accanto al nome: toccala per sceglierne un\'altra.\nTesto veloce aggiunge più movimenti insieme, scritti o dettati.\nA una spesa puoi allegare la foto dello scontrino.\nL\'arrotondamento evita i pagamenti con i centesimi.\nChi arriva dopo può entrare anche nelle spese già segnate.\nIn Saldi trovi anche dove sono andati i soldi, per tipo di spesa.'],
+  ['Casa e spese ricorrenti', 'Per un appartamento basta un conto che resta aperto: affitto, bollette, condominio e riparazioni sono spese come le altre, con la loro categoria.\nIn Analisi vedi l\'andamento per mese, per anno o fra due date, e lo filtri per categoria e per persona.\nLe spese che tornano ogni mese stanno in Ricorrenti: toccane una per segnarla di nuovo.\nI pagamenti fra voi sono versamenti: riportano i saldi verso lo zero senza chiudere il conto.'],
+  ['Elenco dei movimenti', 'Ogni giorno mostra i tre movimenti più recenti; "Altri" ne apre altri cinque e "Vedi tutti" apre il giorno intero in una finestra. Toccando la data il giorno si chiude o si apre.\nSotto l\'importo c\'è chi ha aggiunto il movimento e a che ora.\nIl pulsante accanto a Movimenti cerca, raggruppa, ordina e filtra per persona; Azzera torna alla vista di partenza.\nIl Registro, in alto, elenca tutti i movimenti e le modifiche in ordine di tempo.'],
+  ['Opzioni', 'Una spesa si divide in parti uguali, a quote o in percentuale, a importi.\nL\'icona della spesa si sceglie da sola dalla descrizione: toccala per cambiarla.\nAnche il conto ha la sua icona, accanto al nome: toccala per sceglierne un\'altra.\nTesto veloce aggiunge più movimenti insieme, scritti o dettati.\nA una spesa puoi allegare la foto dello scontrino.\nL\'arrotondamento evita i pagamenti con i centesimi.\nChi arriva dopo può entrare anche nelle spese già segnate.'],
   ['Esempio', 'Anna paga 30,00 di benzina per Anna, Luca e Sara: la parte di ciascuno è 10,00. Anna ha saldo +20,00, Luca e Sara -10,00. Quando Luca e Sara danno 10,00 ad Anna, siete pari.'],
-  ['Attenzione', 'Un conto non condiviso sta solo su questo dispositivo: fai ogni tanto un backup dalle Impostazioni.\nUn conto condiviso si ritrova dal suo link, anche su un altro telefono: tienilo nella chat del gruppo. Se lo perdono tutti, non si recupera.\nIl backup contiene i link dei tuoi conti: non mandarlo ad altri. Per dare una copia usa File, in Condividi.\nSu iPhone l\'app nella schermata Home e Safari hanno dati separati: copia il link dalla chat e usa Apri link.\nDue persone con lo stesso nome, aggiunte da telefoni diversi, diventano una sola.'],
+  ['Attenzione', 'Un conto non condiviso sta solo su questo dispositivo: se cancelli i dati del browser si perde. Fai ogni tanto un backup dalle Impostazioni.\nSafari può cancellare da solo i dati di un sito che non apri da 7 giorni: con romana nella schermata Home non succede.\nUn conto condiviso si ritrova dal suo link, anche su un altro telefono. Se perdi il link di modifica e nessun altro lo ha, resta solo da leggere: tienilo in un posto tuo.\nSe succede, chi ha ancora il conto può farne una copia nuova, dalle opzioni del conto.\nIl backup contiene i link dei tuoi conti: non mandarlo ad altri. Per dare una copia usa File, in Condividi.\nSu iPhone l\'app nella schermata Home e Safari hanno dati separati: copia il link dalla chat e usa Apri link.\nDue persone con lo stesso nome, aggiunte da telefoni diversi, diventano una sola.'],
   ['Le parole', 'Conto: le spese di un viaggio, una cena, un periodo.\nSpesa: qualcuno paga per più persone.\nVersamento: soldi dati da una persona ad altre.\nSaldo: quanto devi ricevere (+) o dare (-).\nPareggio: i pagamenti che riportano tutti a zero.\nRegistro: chi ha cambiato cosa, e quando.\nCassa: il fondo comune del conto.\nProposta: un movimento o una persona in attesa di approvazione.']
 ];
 
 // ---------- stato ----------
 const K = 'pari.v1';
-const base0 = () => ({ conti: {}, me: {}, rete: {}, ro: {}, visti: {}, nov: {}, vista: {}, cestino: {}, tent: {}, backup: 0, promemoria: 0, ultimo: null, imp: { tema: 'auto', splash: true, info: true } });
+const base0 = () => ({ conti: {}, me: {}, rete: {}, ro: {}, visti: {}, nov: {}, vista: {}, cestino: {}, tent: {}, salvi: {}, backup: 0, promemoria: 0, ultimo: null, imp: { tema: 'auto', splash: true, info: true } });
 let S, letto = null, illeggibile = false; // letto: il testo sul telefono come lo si è lasciato, per accorgersi se un'altra scheda lo ha cambiato
 function leggi() {
   const b = base0(); let d = {}, testo = null;
@@ -1514,7 +1670,7 @@ function leggi() {
   S = Object.assign(b, d); letto = testo; for (const k of ['cond', 'inviato', 'pinv']) delete S[k]; S.imp = Object.assign(base0().imp, S.imp);
 }
 leggi();
-const U = { giu: {}, tutti: {}, vista: S.ultimo && S.conti[S.ultimo] ? 'conto' : 'conti', tab: 'mov', fogli: [], nonSalva: false };
+const U = { giu: {}, tutti: {}, ana: {}, vista: S.ultimo && S.conti[S.ultimo] ? 'conto' : 'conti', tab: 'mov', fogli: [], nonSalva: false };
 const C = () => S.conti[S.ultimo];
 const ro = (c) => S.rete[c.id] ? !S.rete[c.id].km : !!S.ro[c.id]; // ro senza rete: una copia della 0.6 aperta con "partecipa"
 const ultima = (c) => c.log.length ? c.log[c.log.length - 1].t : c.creato;
@@ -1542,7 +1698,7 @@ function fondi(testo) {
   let d, b; try { d = JSON.parse(testo); b = JSON.parse(letto || '{}') || {}; } catch { return; } if (!d || !d.conti) return;
   const eq = (x, y) => JSON.stringify(x) === JSON.stringify(y), reti = [{ ...S.rete }, d.rete || {}].map(copiaDi), ver = (i, id) => reti[i][id]?.ver || 0;
   const metti = (k, id, x) => { const o = S[k][id]; if (x === undefined) delete S[k][id]; else if (o && x && typeof o === 'object' && typeof x === 'object' && !Array.isArray(o)) { for (const n in o) delete o[n]; Object.assign(o, x); } else S[k][id] = x; };
-  for (const k of ['conti', 'rete', 'me', 'ro', 'visti', 'nov', 'vista', 'cestino']) for (const id of new Set([...Object.keys(d[k] || {}), ...Object.keys(b[k] || {})])) {
+  for (const k of ['conti', 'rete', 'me', 'ro', 'visti', 'nov', 'vista', 'cestino', 'salvi']) for (const id of new Set([...Object.keys(d[k] || {}), ...Object.keys(b[k] || {})])) {
     const a = S[k][id], y = b[k]?.[id], x = d[k]?.[id]; if (eq(x, y) || eq(x, a)) continue; // lì non è cambiato niente
     if (eq(a, y)) metti(k, id, x);
     else if (k === 'conti') {
@@ -1550,7 +1706,7 @@ function fondi(testo) {
       if (a && x && r && !r.km) metti(k, id, ver(1, id) > ver(0, id) ? P.partecipa(x, a, Object.keys(r.mie || {})) : P.partecipa(a, x, Object.keys(reti[1][id]?.mie || {})));
       else if (a && x) metti(k, id, P.unisci(a, x).c);
       else if (x && S.cestino[id]) S.cestino[id].c = P.unisci(S.cestino[id].c, x).c;
-    } else if (k === 'rete' && a && x) { const mie = { ...a.mie, ...x.mie }; if (ver(1, id) > ver(0, id)) metti(k, id, x); if (Object.keys(mie).length) S.rete[id].mie = mie; }
+    } else if (k === 'rete' && a && x) { const mie = { ...a.mie, ...x.mie }, sue = [...new Set([...(a.sue || []), ...(x.sue || [])])], seg = a.seg || x.seg; if (ver(1, id) > ver(0, id)) metti(k, id, x); const r = S.rete[id]; if (Object.keys(mie).length) r.mie = mie; if (sue.length) r.sue = sue; if (seg) r.seg = seg; }
   }
   for (const id in S.conti) delete S.cestino[id];
   for (const k of ['backup', 'promemoria']) S[k] = Math.max(S[k] || 0, d[k] || 0);
@@ -1610,15 +1766,17 @@ function render(foglio = true) {
   document.querySelectorAll('meta[name=theme-color]').forEach(m => { m.content = t === 'scuro' ? '#1C1814' : '#F3EEE2'; });
   if (U.vista === 'conto' && !C()) U.vista = 'conti';
   const app = $('#app'), k = U.vista + (U.vista === 'conto' ? U.tab + S.ultimo : ''), entra = k !== U.k; U.k = k;
+  const g0 = $('.cols', app), era = g0 && [g0.dataset.g, g0.scrollLeft];
   conFuoco(app, () => {
     app.className = entra ? 'entra' : ''; // le animazioni di ingresso solo quando cambia la vista
     app.innerHTML = U.vista === 'conti' ? vConti() : vConto(C());
   });
+  const g = $('.cols', app); if (g) g.scrollLeft = era && era[0] === g.dataset.g ? era[1] : 1e6; // di partenza si vedono le colonne più recenti
   if (entra) scrollTo(0, 0);
   if (foglio) renderFoglio();
 }
 // novità arrivate da fuori: mai sotto il dito, e mai dentro un foglio in cui si sta scrivendo
-const VIVI = ['avvisi', 'registro', 'estratto', 'eliminati', 'condividi', 'proposta', 'origine'];
+const VIVI = ['blocco', 'filtri', 'avvisi', 'registro', 'estratto', 'eliminati', 'condividi', 'proposta', 'origine'];
 function aggiornaSchermo() {
   if (premuto || dito) { arrivi = true; return; }
   // la riga che si sta leggendo resta dov'è, anche se sopra ne arrivano altre
@@ -1643,8 +1801,11 @@ function avvisoRete(c) {
   const r = S.rete[c.id], g = r && giro(c.id);
   if (!r) return ro(c) ? `<div class="striscia">${ic('avviso')}<span>Copia di una versione vecchia: chiedi il link nuovo.</span></div>` : '';
   if (r.st) return `<div class="striscia err">${ic('avviso')}<span>${GUAI[r.st]}</span>${r.st === 'assente' && r.km ? '<button data-a="rimetti">Rimetti online</button>' : ['assente', 'guasto'].includes(r.st) ? '<button data-a="riprova">Riprova</button>' : ''}</div>`;
-  return g.male ? `<div class="striscia">${ic('attesa')}<span>Non ancora aggiornato</span><button data-a="riprova">Riprova</button></div>` : '';
+  if (g.male) return `<div class="striscia">${ic('attesa')}<span>Non ancora aggiornato</span><button data-a="riprova">Riprova</button></div>`;
+  return soloQui(c) ? `<div class="striscia alta">${ic('avviso')}<span>Solo questo telefono può modificare il conto. Manda a te stesso il link di modifica: se cambi telefono o svuoti il browser, serve quello.</span><button data-a="link" data-m="m">Salva il link</button><button class="mute" data-a="hoSalvato">Fatto</button></div>` : '';
 }
+// il link di modifica non è ancora uscito da questo telefono, e nel Registro non c'è nessun altro che modifica
+const soloQui = (c) => !!S.rete[c.id]?.km && !S.rete[c.id].st && !S.salvi[c.id] && !c.log.some(l => l.p && l.p !== S.me[c.id]);
 const mioSaldo = (c) => io(c) && P.movimenti(c).length ? P.saldi(c).find(s => s.id === S.me[c.id])?.saldo ?? null : null;
 const saldoTesto = (x) => `<span class="sd ${tinta(x)}"><span class="mono">${segno(x)}</span></span>`;
 const parola = (x) => x > 0 ? 'deve avere' : x < 0 ? 'deve dare' : 'in pari';
@@ -1652,7 +1813,7 @@ const parola = (x) => x > 0 ? 'deve avere' : x < 0 ? 'deve dare' : 'in pari';
 function serveBackup() {
   const L = Object.values(S.conti).filter(c => P.movimenti(c).length && !S.rete[c.id]); // quelli online si ritrovano dal link
   if (!L.length || ora() < S.promemoria) return false;
-  return S.backup ? ora() - S.backup > 30 * GIORNO : ora() - Math.min(...L.map(c => c.creato || ora())) > 7 * GIORNO;
+  return S.backup ? ora() - S.backup > 30 * GIORNO : ora() - Math.min(...L.map(c => c.creato || ora())) > (U.fisso === false ? 2 : 7) * GIORNO; // se il browser non promette di tenere i dati, si avvisa prima
 }
 
 function rigaConto(c) {
@@ -1663,7 +1824,7 @@ function rigaConto(c) {
       <span class="t2">${pila(c)}<span class="mono">${V(c, P.totaleSpese(c))}</span><span class="sp"></span>${st}</span></span></button>
     <button class="ib" data-a="menuC" data-id="${c.id}" aria-label="Opzioni di ${h(c.nome)}">${ic('altroMenu')}</button></div>`;
 }
-const esempi = `<div class="fila"><button class="btn ghost" data-a="esempio">${ic('bilancia')}Alla romana</button><button class="btn ghost" data-a="esempio" data-v="cassa">${ic('cassa')}Con Cassa</button></div>`;
+const esempi = `<div class="fila mb"><button class="btn ghost" data-a="esempio">${ic('bilancia')}Alla romana</button><button class="btn ghost" data-a="esempio" data-v="cassa">${ic('cassa')}Con Cassa</button></div><button class="btn ghost" data-a="esempio" data-v="casa">${ic('casa')}Appartamento</button>`;
 function vConti() {
   const L = Object.values(S.conti).sort((a, b) => ultima(b) - ultima(a));
   const ap = L.filter(c => c.stato !== 'chiuso'), ch = L.filter(c => c.stato === 'chiuso'), mostra = U.chiusi ?? !ap.length;
@@ -1683,12 +1844,12 @@ function vConto(c) {
       <button class="ib" data-a="conti" aria-label="Tutti i conti">${ic('indietro')}</button>
       <button class="tit" data-a="contoMenu"><h1>${h(c.nome)}</h1></button>
       ${avv.length ? `<button class="ib ${nl ? 'dot' : ''}" data-a="avvisi" aria-label="Avvisi${nl ? `, ${nl} non ${nl === 1 ? 'letto' : 'letti'}` : ''}">${ic('campana')}</button>` : ''}
+      <button class="ib" data-a="registro" aria-label="Registro">${ic('storia')}</button>
       <button class="ib" data-a="condividi" aria-label="Condividi">${ic('condividi')}</button>
       <button class="ib" data-a="contoMenu" data-v="2" aria-label="Opzioni del conto">${ic('altroMenu')}</button></header>
-    <main>${avvisoSalva()}${avvisoRete(c)}${U.tab === 'saldi' ? vSaldi(c) : vMov(c)}</main>
-    <div class="bot"><nav>${tb('mov', 'elenco', 'Movimenti')}
-      ${!fermo(c) ? `<button class="fab" data-a="nuovoMov" aria-label="${mod ? 'Nuovo movimento' : 'Proponi una spesa'}">${ic('piu')}</button>` : ''}
-      ${tb('saldi', 'bilancia', 'Saldi')}</nav></div>`;
+    <main>${avvisoSalva()}${avvisoRete(c)}${U.tab === 'saldi' ? vSaldi(c) : U.tab === 'ana' ? vAna(c) : vMov(c)}</main>
+    <div class="bot"><nav>${tb('mov', 'elenco', 'Movimenti')}${tb('saldi', 'bilancia', 'Saldi')}${tb('ana', 'grafico', 'Analisi')}
+      ${!fermo(c) ? `<button class="fab" data-a="nuovoMov" aria-label="${mod ? 'Nuovo movimento' : 'Proponi una spesa'}">${ic('piu')}</button>` : ''}</nav></div>`;
 }
 
 const verso = (c, m) => `<span class="nm">${h(P.nomeDi(c, m.da))}</span>${FR}<span class="nm">${h(Object.keys(P.quoteDi(m)).map(k => P.nomeDi(c, k)).join(', '))}</span>`;
@@ -1710,8 +1871,8 @@ function importo(c, m, conData) {
   const chi = m.aut ? P.nomeDi(c, P.canonica(c, m.aut)) : '?', q = conData ? P.dataIt(m.data).slice(0, 5) : m.c > 1e11 ? oraDi(m.c) : '';
   return `<span class="am"><span>${Q(c, m)}</span><span class="cq">${chi === '?' ? '' : `<span class="tr">${h(chi)}</span>`}${q ? `<span>${q}</span>` : ''}</span></span>`;
 }
-function grande(c) {
-  const [i, d] = P.fmt(P.totaleSpese(c)).split(',');
+function grande(c, x = P.totaleSpese(c)) {
+  const [i, d] = P.fmt(x).split(',');
   return `<div class="gr"><div class="big" style="--n:${(i.length * .58 + 1 + c.valuta.length * .3).toFixed(2)}"><span class="sr">Totale spese</span>${i}<small>,${d}</small><i>${h(c.valuta)}</i></div></div>`;
 }
 
@@ -1742,11 +1903,11 @@ function effetto(b, k) {
 }
 // in cima ai Movimenti: le proposte in attesa e, per chi le ha fatte, quelle rifiutate, finché le toglie
 function vProposte(c) {
-  const L = P.proposte(c), att = P.inAttesa(c), no = L.filter(p => p.stato === 'no' && p.da === S.me[c.id]);
+  const L = P.proposte(c), att = P.inAttesa(c), no = L.filter(p => p.stato === 'no' && p.da === S.me[c.id] && sua(c, p));
   if (!att.length && !no.length) return ro(c) && c.noprop && c.stato !== 'chiuso' && S.rete[c.id] ? '<p class="nota">Le proposte sono spente: per ora puoi solo leggere.</p>' : '';
   return `<div class="sez"><h2>Proposte</h2>${att.length ? `<span class="num">${att.length}</span>` : ''}<span class="sp"></span>${info('proposte')}</div>
     ${no.map(p => `<div class="striscia err">${ic('avviso')}<span>Rifiutata${p.chi ? ' da ' + h(P.nomeDi(c, p.chi)) : ''}: ${frecce(cosaProp(c, p))}${p.nota ? ' - ' + h(p.nota) : ''}</span><button data-a="togliProp" data-id="${p.id}">Togli</button></div>`).join('')}
-    ${att.length ? `<div class="card lista">${att.map(p => rigaProp(c, p)).join('')}</div>` : ''}
+    ${att.length ? `<div class="card lista">${att.map(p => rigaProp(c, p)).join('')}</div>${!ro(c) && P.daRifiutare(c).length > 4 ? `<button class="btn ghost mt" data-a="rifiutaTutte">${ic('x')}Rifiuta tutte</button>` : ''}` : ''}
     ${ro(c) && c.noprop && c.stato !== 'chiuso' ? `<p class="nota">Le proposte sono spente: ${att.length ? 'chi ha il link di modifica non le riceve. Puoi ritirarle.' : 'per ora puoi solo leggere.'}</p>` : ''}`;
 }
 
@@ -1754,14 +1915,15 @@ function vProposte(c) {
 const vista = (c) => ({ ...P.VISTA, ...S.vista[c.id] });
 const diversa = (v) => Object.keys(P.VISTA).some(k => v[k] !== P.VISTA[k]);
 const quantiVisti = (c) => P.vedi(c, vista(c)).reduce((a, g) => a + g.mov.length, 0);
+const PRIMI = 3, PASSO = 5;
 function elencoMov(c) {
   const v = vista(c), base = !diversa(v), G = P.vedi(c, v), giorno = v.per === 'giorno';
   if (!G.length) return `<div class="vuoto">${ic('altro')}<p>${base ? 'Nessun movimento' : 'Nessun movimento con questa vista'}</p></div>`;
   return G.map(g => {
-    const id = [c.id, v.per, g.k].join('|'), giu = !!U.giu[id], n = g.mov.length, corto = base && n > 4 && !U.tutti[id]; // di partenza ogni giorno mostra i tre più recenti
+    const id = [c.id, v.per, g.k].join('|'), giu = !!U.giu[id], n = g.mov.length, corto = base && n > 4, tutto = n <= PRIMI + PASSO + 1, visti = !corto || (U.tutti[id] && tutto) ? n : U.tutti[id] ? PRIMI + PASSO : PRIMI; // di partenza ogni giorno mostra i tre più recenti, poi altri cinque; il resto in una finestra a parte
     const riga = (m) => `<button class="riga" data-a="mov" data-id="${m.id}">${icoMov(m)}${testoRiga(c, m)}${importo(c, m, !giorno)}</button>`;
     return `<div class="blocco">${v.per === 'niente' ? '' : `<h3 class="giorno"><button data-a="gruppo" data-id="${h(id)}" aria-expanded="${!giu}"><span>${h(giorno ? nomeGiorno(g.k) : g.tit)}</span>${g.tot ? `<span class="mono">${P.fmt(g.tot)}</span>` : ''}${ic('giu', giu ? '' : 'su')}</button></h3>`}
-      ${giu ? '' : `<div class="card lista">${(corto ? g.mov.slice(0, 3) : g.mov).map(riga).join('')}${corto ? `<button class="riga altri" data-a="altri" data-id="${h(id)}">Altri ${n - 3}${ic('giu')}</button>` : ''}</div>`}</div>`;
+      ${giu ? '' : `<div class="card lista">${g.mov.slice(0, visti).map(riga).join('')}${visti === n ? '' : visti === PRIMI ? `<button class="riga altri" data-a="altri" data-id="${h(id)}">Altri ${tutto ? n - PRIMI : PASSO}${ic('giu')}</button>` : `<button class="riga altri" data-a="blocco" data-id="${h(id)}">Vedi tutti<span class="num">${n}</span></button>`}</div>`}</div>`;
   }).join('');
 }
 function vMov(c) {
@@ -1787,27 +1949,58 @@ function vSaldi(c) {
       <span class="t2">${parola(s.saldo)}</span><span class="barra">${s.saldo ? `<i class="${tinta(s.saldo)}" style="width:${Math.abs(s.saldo) / max * 50}%"></i>` : ''}</span></span></button>`).join('');
   const da = pg.map(t => {
     const q = P.segnato(c, t), sotto = !q ? '' : `<span class="t2"><span class="tr va">${mod ? `Segnato da ${h(P.nomeDi(c, q.da))}, da confermare` : 'In attesa di conferma'}</span></span>`; // chi partecipa l'ha segnato come fatto
-    const x = `${chiuso ? `<span class="chk ${q ? 'att' : ''}">${q ? ic('attesa') : ''}</span>` : av(c, t.da, 'm')}<span class="tx"><span class="t1 vs">${verso(c, { da: t.da, per: [t.a], imp: t.imp })}</span>${sotto}</span><span class="am">${P.fmt(t.imp)}</span>`;
+    const x = `${chiuso ? `<span class="chk ${q ? 'att' : ''}">${q ? ic('attesa') : ''}</span>` : av(c, t.da, 'm')}<span class="tx"><span class="t1 vs dac">${verso(c, { da: t.da, per: [t.a], imp: t.imp })}</span>${sotto}</span><span class="am">${P.fmt(t.imp)}</span>`;
     if (!mod && chiuso && q) return `<button class="riga" data-a="proposta" data-id="${q.id}">${x}</button>`;
     if (chiuso && propone(c)) return `<button class="riga" data-a="hoPagato" data-i="${chiP(t)}" role="checkbox" aria-checked="false">${x}</button>`;
     return mod && chiuso ? `<button class="riga" data-a="segna" data-i="${chiP(t)}" role="checkbox" aria-checked="false">${x}</button>` : `<div class="riga ${chiuso ? '' : 'ante'}">${x}</div>`;
   }).join('');
   const ok = (chiuso ? P.fatti(c) : []).map(m => {
-    const x = `<span class="chk on">${ic('ok')}</span><span class="tx"><span class="t1 vs">${verso(c, m)}</span></span><span class="am">${P.fmt(m.imp)}</span>`;
+    const x = `<span class="chk on">${ic('ok')}</span><span class="tx"><span class="t1 vs dac">${verso(c, m)}</span></span><span class="am">${P.fmt(m.imp)}</span>`;
     return mod ? `<button class="riga fatto" data-a="annullaSegna" data-id="${m.id}" role="checkbox" aria-checked="true">${x}</button>` : `<div class="riga fatto">${x}</div>`;
   }).join('');
   const festa = U.festa; U.festa = false;
-  const cat = P.perCategoria(c), tot = P.totaleSpese(c) || 1;
-  const dove = !cat.length ? '' : `<div class="sez"><button class="apri" data-a="togCat" aria-expanded="${!!U.cat}">Dove sono andati i soldi<span class="num">${cat.length}</span>${ic('giu', U.cat ? 'su' : '')}</button><span class="sp"></span>${info('categorie')}</div>
-    ${U.cat ? `<div class="card lista">${cat.map(x => `<div class="riga"><span class="ico">${ic(x.k)}</span><span class="tx"><span class="r1"><span class="t1">${x.nome}</span><span class="mono">${P.fmt(x.tot)}</span></span>
-      <span class="t2"><span>${x.n === 1 ? '1 spesa' : x.n + ' spese'}</span><span class="sp"></span><span class="mono">${Math.round(x.tot / tot * 100)}%</span></span><span class="fetta"><i style="width:${Math.max(2, x.tot / cat[0].tot * 100)}%"></i></span></span></div>`).join('')}</div>` : ''}`;
   return `${fondo}<div class="sez"><h2>A che punto siamo</h2><span class="sp"></span>${info('saldi')}</div><div class="card lista">${righe}</div>
     <div class="sez"><h2>Chi dà a chi</h2>${c.arr > 1 ? `<span class="pill">arrot. ${P.fmt(c.arr)}</span>` : ''}<span class="sp"></span>${info('pareggio')}</div>
     ${pg.length ? '' : `<div class="card pari ${festa ? 'anima' : ''}">${MARK(festa)}<b>Siete pari</b></div>`}
     ${da || ok ? `<div class="card lista ${pg.length ? '' : 'mt'}">${da}${ok}</div>` : ''}
     ${chiuso && propone(c) ? pg.length ? '<p class="nota">Tocca un pagamento per segnarlo come fatto: lo conferma chi ha il link di modifica.</p>' : '' : ''}
-    ${!mod || !P.movimenti(c).length ? '' : chiuso ? `<button class="btn ghost mt" data-a="riapri">${ic('aperto')}Riapri i movimenti</button>` : `<button class="btn ghost mt" data-a="chiudiMovimenti">${ic('chiuso')}Chiudi i movimenti</button>`}
-    ${dove}`;
+    ${!mod || !P.movimenti(c).length ? '' : chiuso ? `<button class="btn ghost mt" data-a="riapri">${ic('aperto')}Riapri i movimenti</button>` : `<button class="btn ghost mt" data-a="chiudiMovimenti">${ic('chiuso')}Chiudi i movimenti</button>`}`;
+}
+
+// ---------- analisi: le spese per periodo, categoria e persona ----------
+const ana = (c) => U.ana[c.id] || (U.ana[c.id] = { cat: [], chi: [] }), datiAna = (c) => P.analisi(c, ana(c), oggi()); // resta finché l'app è aperta
+const inData = (s, o) => new Date(s + 'T12:00').toLocaleDateString('it-IT', o), GMA = { day: 'numeric', month: 'short', year: 'numeric' };
+const nomePeriodo = (per, da, a) => per === 'mese' ? inData(da, { month: 'long', year: 'numeric' }) : per === 'anno' ? da.slice(0, 4) : da === a ? inData(da, GMA) : `${inData(da, GMA)} - ${inData(a, GMA)}`;
+const nomeCol = (p, x) => p === 'mese' || p === 'anno' ? nomePeriodo(p, x.k) : nomePeriodo('', x.da, x.a);
+const cortoCol = (p, x) => p === 'mese' ? inData(x.k, { month: 'short' }) : p === 'anno' ? x.k.slice(0, 4) : p === 'giorno' ? +x.k.slice(8) : `${+x.da.slice(8)}/${+x.da.slice(5, 7)}`;
+const pct = (x, tot) => P.fmt(tot ? x / tot * 10000 : 0) + '%', spese = (n) => n === 1 ? '1 spesa' : n + ' spese';
+const tondo = (x) => { const k = 10 ** Math.floor(Math.log10(x)); return [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find(y => y * k >= x) * k; }; // la linea in cima al grafico: una cifra che si legge
+function grafico(c, a) {
+  if (!a.col.length) return '';
+  const max = tondo(Math.max(100, ...a.col.map(x => x.tot))), LARGO = { giorno: 20, settimana: 30, mese: 20, anno: 34 };
+  return `<div class="graf"><span class="gx mono" aria-hidden="true">${P.fmt(max)}</span><div class="cols ${a.sel ? 'scelta' : ''}" data-g="${a.passo + a.da + a.a}" style="--l:${LARGO[a.passo]}px" role="group" aria-label="Andamento, una barra per ${a.passo}">
+    ${a.col.map(x => `<button class="col ${a.sel === x.k ? 'on' : ''}" data-a="anaCol" data-v="${x.k}" data-t="${h(nomeCol(a.passo, x))}: ${h(V(c, x.tot))}" aria-pressed="${a.sel === x.k}" aria-label="${h(nomeCol(a.passo, x))}: ${h(V(c, x.tot))}"><span class="asta"><i style="height:${x.tot ? Math.max(1.5, x.tot / max * 100) : 0}%"></i></span><span class="ey">${cortoCol(a.passo, x)}</span></button>`).join('')}</div></div>`;
+}
+function vAna(c) {
+  const v = ana(c), a = datiAna(c), filtri = v.cat.length + v.chi.length, sel = a.col.find(x => x.k === a.sel), ric = filtri || a.sel ? [] : P.ricorrenti(c, oggi()), puo = !fermo(c);
+  const testa = `<div class="sez"><h2>Analisi</h2><span class="sp"></span>${filtri ? '<button class="azz" data-a="anaAzzera">Azzera</button>' : ''}<button class="info ${filtri ? 'dot' : ''}" data-a="filtri" aria-label="Filtri: categorie e persone${filtri ? ', attivi' : ''}">${ic('vedi')}</button>${info('analisi')}</div>`;
+  if (!P.movimenti(c).some(m => m.tipo !== 'versa')) return testa + `<div class="vuoto">${ic('grafico')}<p>Nessuna spesa da analizzare</p></div>`;
+  const k = a.conf, d = k && k.ora - k.era;
+  const righe = (L, campo, segno) => `<div class="card lista">${L.map(x => `<button class="riga" data-a="anaF" data-n="${campo}" data-v="${h(x.k)}" aria-pressed="${v[campo].includes(x.k)}">${segno(x)}<span class="tx"><span class="r1"><span class="t1">${h(x.nome)}</span><span class="mono">${P.fmt(x.tot)}</span></span>
+      <span class="t2"><span>${spese(x.n)}</span><span class="sp"></span><span class="mono">${pct(x.tot, a.tot)}</span></span><span class="fetta"><i style="width:${Math.max(2, x.tot / L[0].tot * 100)}%"></i></span></span></button>`).join('')}</div>`;
+  return `${testa}${seg('anaPer', a.per, [['mese', 'Mese'], ['anno', 'Anno'], ['tutto', 'Tutto'], ['date', 'Date']])}
+    ${a.per === 'date' ? `<div class="fila mt"><input class="in" type="date" data-ch="anaDa" value="${a.da}" aria-label="Dal"><input class="in" type="date" data-ch="anaA" value="${a.a}" aria-label="Al"></div>` : ''}
+    ${filtri ? `<div class="chips mt">${[...v.cat.map(x => ['cat', x, ic(x) + P.CAT[x][0]]), ...v.chi.map(x => ['chi', x, av(c, x) + h(P.nomeDi(c, x))])].map(([n, x, t]) => `<button class="chip" data-a="anaF" data-n="${n}" data-v="${h(x)}" aria-label="Togli il filtro ${h(n === 'cat' ? P.CAT[x][0] : P.nomeDi(c, x))}">${t}${ic('x')}</button>`).join('')}</div>` : ''}
+    <div class="card hero mt"><div class="passo">${['mese', 'anno'].includes(a.per) ? `<button class="ib" data-a="anaVai" data-v="-1" aria-label="Prima" ${a.indietro ? '' : 'disabled'}>${ic('indietro')}</button>` : ''}<span id="lett" role="status">${h(sel ? nomeCol(a.passo, sel) : nomePeriodo(a.per, a.da, a.a))}</span>${['mese', 'anno'].includes(a.per) ? `<button class="ib" data-a="anaVai" data-v="1" aria-label="Dopo" ${a.avanti ? '' : 'disabled'}>${ic('destra')}</button>` : ''}</div>
+      ${grande(c, a.tot)}<div class="sub"><span>${spese(a.n)}</span>${a.media ? `<span>media al mese <span class="mono">${P.fmt(a.media)}</span></span>` : ''}</div>
+      ${k ? `<p class="nota conf"><span class="mono">${segno(d)}</span> (<span class="mono">${(d > 0 ? '+' : '') + pct(d, k.era)}</span>) rispetto a ${k.corso ? 'gli stessi giorni di ' : ''}${nomePeriodo(a.per, k.da)}</p>` : ''}
+      ${grafico(c, a)}</div>
+    ${a.passi.length > 1 ? `<div class="chips mt">${a.passi.map(p => chip(a.passo === p, 'anaPasso', `data-v="${p}"`, 'Per ' + p)).join('')}</div>` : ''}
+    ${a.senza ? `<p class="nota">${a.senza === 1 ? '1 spesa non ha' : a.senza + ' spese non hanno'} una data valida: ${a.senza === 1 ? 'conta' : 'contano'} nel totale ma non nel grafico.</p>` : ''}
+    ${!a.n ? `<div class="vuoto"><p>Nessuna spesa ${filtri ? 'con questi filtri' : 'in questo periodo'}</p></div>` : `<div class="sez"><h2>Per categoria</h2></div>${righe(a.cat, 'cat', x => `<span class="ico">${ic(x.k)}</span>`)}
+    <div class="sez"><h2>Per persona</h2><span class="sp"></span>${info('misura')}</div>${seg('anaMis', v.mis === 'pagato' ? 'pagato' : 'parte', [['parte', 'Parte'], ['pagato', 'Pagato']])}<div class="mt"></div>${righe(a.chi, 'chi', x => av(c, x.k, 'm'))}
+    <button class="btn ghost mt" data-a="blocco">${ic('elenco')}Vedi ${a.n === 1 ? 'la spesa' : `le ${a.n} spese`}</button>`}
+    ${ric.length ? `<div class="sez"><h2>Ricorrenti</h2><span class="sp"></span>${info('ricorrenti')}</div><div class="card lista">${ric.map(r => { const x = `${icoMov(r.m)}<span class="tx"><span class="t1">${h(r.m.desc)}</span><span class="t2"><span class="tr va">${r.ogni === 1 ? 'ogni mese' : r.ogni === 12 ? 'ogni anno' : `ogni ${r.ogni} mesi`}, ultima ${P.dataIt(r.m.data)}</span></span></span>${r.manca ? '<span class="pill acc">Da segnare</span>' : ''}<span class="am"><span>${P.fmt(r.media)}</span><span class="cq">media</span></span>`; return puo ? `<button class="riga" data-a="ripeti" data-id="${r.m.id}" aria-label="Segna di nuovo ${h(r.m.desc)}">${x}</button>` : `<div class="riga">${x}</div>`; }).join('')}</div>` : ''}`;
 }
 
 // ---------- fogli dal basso ----------
@@ -1906,6 +2099,9 @@ const NOCAMBIO = 'Cambio non valido: per i decimali usa la virgola';
 // il cambio che questo telefono conosce: quello del conto o, per chi partecipa, quello già scritto in una sua proposta
 const cambioNoto = (c, v) => P.cambioDi(c, v) || (ro(c) && P.inAttesa(c).find(p => p.da === S.me[c.id] && p.cambio?.v === v)?.cambio.x) || 0;
 
+// le categorie in due gruppi: davanti quelle della casa, se il conto è di una casa
+const gruppiCat = (c) => { const casa = [...P.DELLA_CASA, 'casa'], L = [['Casa', casa], ['Viaggi, uscite e altro', Object.keys(P.CAT).filter(k => !casa.includes(k))]]; return c.icona === 'casa' || c.mov.some(m => !m.del && P.DELLA_CASA.includes(P.catDi(m))) ? L : L.reverse(); };
+
 const F = {
   info: (f) => ({ tit: INFO[f.n][0], body: spiega(INFO[f.n][1]) }),
   guida: () => ({ tit: 'Guida', body: GUIDA.map(([t, x]) => `<h3>${t}</h3>${spiega(x)}`).join('') + `<h3>Conti di prova</h3>${esempi}` }),
@@ -1949,7 +2145,7 @@ const F = {
       <div class="chips">${v ? '' : chip(f.per.length === pers.length, 'tutti', '', 'Tutti')}${(v ? [...cs, ...pers] : pers).map(p => (v && p.id === f.da) ? '' : chipP(c, p, f.per.includes(p.id), 'togP')).join('')}${pt && !f.npOn ? chip(false, 'npMov', '', ic('piu') + 'Persona') : ''}</div>${nuova}
       ${f.per.length > 1 ? `${lab('Divisione', info('quote'))}${seg('div', div, [['uguale', 'Uguale'], ['quote', 'Quote o %'], ['importi', 'Importi']])}<div class="parti">${parti}</div>` : ''}<div class="resto" role="status"></div>
       ${lab(v ? 'Nota' : 'Per cosa')}<div class="cosa">${v ? '' : `<button class="ico tocca" data-a="cats" aria-expanded="${!!f.cats}"></button>`}<input class="in" data-k="desc" data-enter="salvaMov" value="${h(f.desc)}" placeholder="${v ? 'Facoltativa' : 'Es. benzina'}" maxlength="60" aria-label="${v ? 'Nota' : 'Per cosa'}" enterkeyhint="done"></div>
-      ${!v && f.cats ? `<div class="cats">${chip(!f.cat, 'setCat', 'data-v=""', 'Automatica')}${Object.keys(P.CAT).map(k => `<button class="cat ${f.cat === k ? 'on' : ''}" data-a="setCat" data-v="${k}" aria-pressed="${f.cat === k}">${ic(k)}<span>${P.CAT[k][0]}</span></button>`).join('')}</div>` : ''}
+      ${!v && f.cats ? `<div class="cats">${chip(!f.cat, 'setCat', 'data-v=""', 'Automatica')}${gruppiCat(c).map(([t, L]) => `<p class="nota">${t}</p>${L.map(k => `<button class="cat ${f.cat === k ? 'on' : ''}" data-a="setCat" data-v="${k}" aria-pressed="${f.cat === k}">${ic(k)}<span>${P.CAT[k][0]}</span></button>`).join('')}`).join('')}</div>` : ''}
       ${lab('Data')}<input class="in" type="date" data-k="data" value="${h(f.data)}" aria-label="Data">
       ${v ? '' : `${lab('Scontrino', info('foto'))}${f.corre ? '<p class="nota mb">Preparo la foto</p>' : f.foto || f.fotoB ? `<div class="fila"><button class="btn ghost" data-a="vediFoto">${ic('allegato')}Vedi foto</button><button class="btn ghost" data-a="togliFoto">${ic('cestino')}Togli</button></div>` : `<button class="btn ghost" data-a="scegliFoto">${ic('foto')}Aggiungi foto</button>`}`}${orig}`,
       piede: `<button class="btn acc" data-a="salvaMov">${ic('ok')}${pt ? 'Proponi' : 'Salva'}</button>`
@@ -1959,6 +2155,22 @@ const F = {
   foto: (f) => ({ tit: 'Scontrino', body: f.err ? `<p class="spiega">${NOFOTO[f.err] || NOPE.rete}</p>` : f.src ? `<img class="scontrino" src="${f.src}" alt="Foto dello scontrino">` : '<p class="spiega" role="status">Scarico la foto</p>',
     piede: ['rete', 'troppe'].includes(f.err) ? `<button class="btn acc" data-a="riprovaFoto">${ic('ripristina')}Riprova</button>` : '' }),
 
+  // un giorno intero dell'elenco, oppure le spese dell'analisi: una finestra a parte, che si richiude
+  blocco: (f) => {
+    const c = C();
+    if (!f.id) { const a = datiAna(c), sel = a.col.find(x => x.k === a.sel); const tit = sel ? nomeCol(a.passo, sel) : nomePeriodo(a.per, a.da, a.a); return { tit: tit[0].toUpperCase() + tit.slice(1), extra: `<span class="mono">${P.fmt(a.tot)}</span>`,
+      body: a.n ? perGiorno(a.righe, r => r.m.data, r => { const m = c.mov.find(x => x.id === r.m.id); return `<button class="riga" data-a="mov" data-id="${m.id}">${icoMov(m)}${testoRiga(c, m)}<span class="am"><span>${P.fmt(r.x)}</span>${r.x === r.m.imp ? '' : `<span class="cq">di ${P.fmt(r.m.imp)}</span>`}</span></button>`; }) : '<div class="vuoto"><p>Nessuna spesa</p></div>' }; }
+    const [, per, k] = f.id.split('|'), g = P.vedi(c, { per }).find(g => g.k === k);
+    return { tit: nomeGiorno(k), extra: g?.tot ? `<span class="mono">${P.fmt(g.tot)}</span>` : '', body: g ? `<div class="card lista">${g.mov.map(m => `<button class="riga" data-a="mov" data-id="${m.id}">${icoMov(m)}${testoRiga(c, m)}${importo(c, m)}</button>`).join('')}</div>` : '<div class="vuoto"><p>Nessun movimento</p></div>' };
+  },
+  filtri: () => {
+    const c = C(), v = ana(c), a = datiAna(c), tutte = P.analisi(c, { per: 'tutto' }, oggi()).cat, n = [...(P.haCassa(c) && v.mis === 'pagato' ? [{ id: P.CASSA, nome: 'Cassa' }] : []), ...P.persone(c)];
+    return { tit: 'Filtri', info: 'analisi', extra: v.cat.length + v.chi.length ? '<button class="azz" data-a="anaAzzera">Azzera</button>' : '', body: `
+      ${lab('Categorie')}<div class="chips">${tutte.map(x => chip(v.cat.includes(x.k), 'anaF', `data-n="cat" data-v="${x.k}"`, ic(x.k) + x.nome)).join('')}</div>
+      ${lab('Persone')}<div class="chips">${n.map(p => chipP(c, p, v.chi.includes(p.id), 'anaF', `data-n="chi" data-v="${p.id}"`)).join('')}</div>
+      ${lab('Di ognuno conta', info('misura'))}${seg('anaMis', v.mis === 'pagato' ? 'pagato' : 'parte', [['parte', 'La sua parte'], ['pagato', 'Quanto ha pagato']])}`,
+      piede: `<button class="btn acc" data-a="chiudi" data-v="ok">${ic('ok')}Mostra ${spese(a.n)}</button>` };
+  },
   estratto: (f) => {
     const c = C(), s = P.saldi(c).find(x => x.id === f.id), L = P.estratto(c, f.id), k = f.id === P.CASSA && P.cassa(c);
     const lista = L.length ? perGiorno(L, r => r.m.data, r => `<div class="riga">${icoMov(r.m)}${testoRiga(c, r.m)}<span class="fine">${[r.pagato + r.versato, -r.parte - r.ricevuto].filter(Boolean).map(saldoTesto).join('')}</span></div>`) : `<div class="vuoto"><p>Nessun movimento</p></div>`;
@@ -1995,7 +2207,7 @@ const F = {
   conto: (f) => {
     const c = C(), mod = !ro(c), pers = P.persone(c), del = eliminati(c).length, cs = P.haCassa(c), cambi = Object.keys(c.cambi || {}).sort();
     const tu = `${lab('Tu sei', info('me'))}<div class="chips">${pers.map(p => chipP(c, p, S.me[c.id] === p.id, 'me')).join('')}</div>`;
-    const coda = `<div class="voci">${voce('registro', 'storia', 'Registro', `<span class="num">${c.log.length}</span>`)}${mod && del ? voce('eliminati', 'ripristina', 'Eliminati', `<span class="num">${del}</span>`) : ''}</div>
+    const coda = `<div class="voci">${voce('registro', 'storia', 'Registro', `<span class="num">${c.log.length}</span>`)}${mod && del ? voce('eliminati', 'ripristina', 'Eliminati', `<span class="num">${del}</span>`) : ''}${!mod || S.rete[c.id]?.st ? voce('copiaConto', 'duplica', 'Copia in un conto nuovo') : ''}</div>
       <button class="btn neg mt" data-a="elimConto" data-id="${c.id}">${ic('cestino')}Elimina conto</button>`;
     const agg = `<div class="pers"><span class="av m vuota">${ic('piu')}</span><input class="in" data-k="np" data-enter="addPConto" value="${h(f.np || '')}" placeholder="${mod ? 'Nuova persona' : 'Proponi una persona'}" maxlength="30" aria-label="${mod ? 'Nuova persona' : 'Proponi una persona'}" enterkeyhint="done"><button class="ib pieno" data-a="addPConto" aria-label="Aggiungi">${ic('ok')}</button></div>`;
     if (!mod) return { tit: c.nome, info: 'ro', body: tu + (fermo(c) ? '' : lab('Persone') + agg) + (cambi.length ? lab('Cambi', info('valuta')) + cambi.map(v => `<p class="nota">${h(P.testoCambio(c, v, c.cambi[v].x))}</p>`).join('') : '') + coda };
@@ -2063,11 +2275,12 @@ const F = {
       ${att && !i ? `<p class="nota">${h(P.ostacolo(c0, p))}: ${pag ? 'si può solo rifiutare. Se i soldi sono arrivati davvero, riapri i movimenti e aggiungi un versamento.' : 'la proposta si può solo rifiutare.'}</p>` : ''}
       ${att && p.cambio && c !== c0 ? `<p class="nota">Porta con sé il cambio ${h(P.testoCambio(c, p.cambio.v, p.cambio.x))}, che non è ancora nel conto.</p>` : ''}
       ${att && p.cambio && P.cambioDi(c0, p.cambio.v) && P.cambioDi(c0, p.cambio.v) !== p.cambio.x ? `<p class="nota">Vale il cambio del conto, ${h(P.testoCambio(c, p.cambio.v, P.cambioDi(c0, p.cambio.v)))}, non quello scritto da chi propone (${P.fmtCambio(p.cambio.x)}).</p>` : ''}
+      ${att && !pt && P.estranea(c0, p) ? `<div class="striscia">${ic('avviso')}<span>${P.estranea(c0, p) === 'altro' ? `Arriva da un telefono diverso da quello usato finora da ${h(P.nomeDi(c, p.da))}.` : `Le proposte di ${h(P.nomeDi(c, p.da))} arrivano da telefoni diversi.`} Se hai un dubbio, chiedi conferma.</span></div>` : ''}
       ${i ? effetto(i.dopo, i) : ''}
-      ${!att ? `<p class="spiega mt">${p.stato !== 'ok' ? pag ? 'Rifiutato' : 'Rifiutata' : pag ? 'Confermato' : 'Approvata'}${p.chi ? ' da ' + h(P.nomeDi(c, p.chi)) : ''}${p.nota ? ': ' + h(p.nota) : ''}</p>` : pt ? `<p class="nota">${mia && S.rete[c.id] && p.u > (S.rete[c.id].mie?.[p.id] ?? Infinity) ? 'Non ancora partita: parte da sola appena c\'è rete.' : 'In attesa di chi ha il link di modifica.'}</p>`
+      ${!att ? `<p class="spiega mt">${p.stato !== 'ok' ? pag ? 'Rifiutato' : 'Rifiutata' : pag ? 'Confermato' : 'Approvata'}${p.chi ? ' da ' + h(P.nomeDi(c, p.chi)) : ''}${p.nota ? ': ' + h(p.nota) : ''}</p>` : pt ? `<p class="nota">${mia && S.rete[c.id] && p.u > (S.rete[c.id].mie?.[p.id] ?? Infinity) ? 'Non ancora partita: parte da sola appena c\'è rete.' : mia && !sua(c, p) ? 'In attesa di chi ha il link di modifica. Si ritira solo dal telefono che l\'ha fatta.' : 'In attesa di chi ha il link di modifica.'}</p>`
         : `${lab('Nota')}<input class="in" data-k="nota" value="${h(f.nota || '')}" placeholder="Facoltativa" maxlength="120" aria-label="Nota" enterkeyhint="done">`}`,
       piede: att && !pt ? `<div class="fila"><button class="btn neg" data-a="rifiuta">${ic('x')}Rifiuta</button><button class="btn acc" data-a="approva" ${i ? '' : 'disabled'}>${ic('ok')}${pag ? 'Conferma' : 'Approva'}</button></div>`
-        : mia && p.stato !== 'ok' ? `<button class="btn ghost" data-a="togliProp">${ic('cestino')}${att ? 'Ritira' : 'Togli'}</button>` : '' };
+        : mia && p.stato !== 'ok' && sua(c, p) ? `<button class="btn ghost" data-a="togliProp">${ic('cestino')}${att ? 'Ritira' : 'Togli'}</button>` : '' };
   },
 
   // da dove viene un movimento con la spunta: chi l'ha proposto, chi l'ha approvato, quando
@@ -2277,6 +2490,8 @@ const preparaDati = (r, c, kp = r.kp) => cifra(r, { kp, c: { ...c, v: P.versione
 const GIRI = {}; // per conto, solo in memoria: corsa in atto, tentativi andati male, quando riprovare
 const giro = (id) => GIRI[id] || (GIRI[id] = { corsa: null, male: 0, poi: 0, ult: 0 });
 const FERMI = ['chiave', 'assente', 'vecchia', 'guasto', 'grande']; // finché durano non si insiste
+// il segno di un telefono: chi modifica riceve s, gli altri nel conto vedono solo la sua impronta. Così nessuno può cambiare o ritirare la proposta di un altro
+const segnoDi = async (s) => (await impronta(s)).slice(0, 32);
 const daMandare = (id) => { const r = S.rete[id], c = S.conti[id]; return !!r && !!c && (r.km ? P.forma(c) !== r.h : Object.keys(r.mie || {}).some(k => (c.prop || []).some(p => p.id === k && p.u > r.mie[k]))); };
 function sincro(id, forza) {
   const g = giro(id), r = S.rete[id]; if (!r || !S.conti[id] || (r.st && !forza)) return Promise.resolve(false);
@@ -2302,7 +2517,7 @@ async function allinea(id) {
   for (let i = 0; i < 8; i++) {
     let r = S.rete[id]; if (!r || !S.conti[id]) return;
     const { cod } = r, mod = !!r.km, ch = r.km || r.kp, stessa = () => { r = S.rete[id]; return !!r && !!S.conti[id] && r.cod === cod && (r.km || r.kp) === ch; };
-    let g, rem = null, kp = '', L = [], prese = [], dati = null;
+    let g, rem = null, kp = '', L = [], prese = [], dati = null, nuove = 0; const fuori = [];
     try { g = await chiedi(r, 'GET', `?ver=${r.ver || 0}${mod ? '&np=' + (r.np || 0) : ''}`); }
     catch (e) {
       if (e.message !== 'chiave' || !S.rete[id]) throw e;
@@ -2314,32 +2529,37 @@ async function allinea(id) {
       ({ c: rem, kp } = await leggiConto(r, g.dati)); if (rem.id !== id) throw guaio('guasto');
       for (const q of (g.prop || []).slice(0, 200)) { // il resto al giro dopo
         let x = null; try { x = await decifra(r, q.dati, cod + '/' + q.id); } catch { }
-        if (x && x.v > P.VD) continue; // fatta da una versione più nuova: resta lì per chi la sa leggere
-        const p = x && P.controllaProposta(x.p); if (p && p.id === q.id) L.push(p);
+        if (x && x.v > P.VD && ++nuove <= 50) continue; // fatta da una versione più nuova: resta lì per chi la sa leggere, ma non fino a riempire la cassetta
+        const p = x && !(x.v > P.VD) && P.controllaProposta(x.p); if (p && p.id === q.id) { delete p.fk; if (typeof x.s === 'string' && x.s) p.fk = await segnoDi(x.s); L.push(p); }
         prese.push([q.id, q.n]);
       }
     }
+    const segno = !mod && rem && r.seg ? await segnoDi(r.seg) : '';
     if (!stessa()) continue;
     let c = S.conti[id];
     if (!mod) {
       if (rem) {
-        const mie = r.mie || {}, n = P.partecipa(rem, c, Object.keys(mie));
+        const mie = r.mie || {}, n = P.partecipa(rem, c, Object.keys(mie)), rim = r.rim = r.rim || {};
         for (const k in mie) {
-          const q = (rem.prop || []).find(p => p.id === k); if (!q) mie[k] = 0; // consegnata ma non ancora nel conto: si rimanda, chi modifica la riconosce
+          const q = (rem.prop || []).find(p => p.id === k), l = (c.prop || []).find(p => p.id === k), data = !!l && l.u <= mie[k];
+          if (!q) { // consegnata ma non ancora nel conto: si rimanda, chi modifica la riconosce. Non all'infinito: può essere troppo vecchia, o aspettare posto
+            if (l?.del && data) delete mie[k]; else if (!data) mie[k] = 0; else if ((rim[k] = (rim[k] || 0) + 1) <= 5) mie[k] = 0;
+          } else if (l?.del && data && !q.del && q.stato === 'attesa' && (!q.fk || q.fk === segno)) mie[k] = 0; // ritirata qui, ma il ritiro si è perso per strada
           else if (q.del || q.stato === 'ok' || (q.stato === 'no' && !(n.prop || []).find(p => p.id === k)?.del)) delete mie[k];
         }
+        for (const k in rim) if (!(k in mie)) delete rim[k]; if (!Object.keys(rim).length) delete r.rim;
         r.ver = g.ver; riscrivi(c, n); salva();
       }
       const p = (c.prop || []).find(p => p.id in (r.mie || {}) && p.u > r.mie[p.id]); if (!p) return;
-      const u = p.u; await chiedi(r, 'PUT', '/p/' + p.id, { dati: await cifra(r, { v: P.VD, p }, cod + '/' + p.id) });
+      const u = p.u; await chiedi(r, 'PUT', '/p/' + p.id, { dati: await cifra(r, { v: P.versioneProp(p), p, s: r.seg }, cod + '/' + p.id) });
       if (stessa() && r.mie && p.id in r.mie) { r.mie[p.id] = u; salva(); }
       i--; continue;
     }
     // chi modifica: unisce, poi manda solo se qualcosa è diverso
-    let u = rem ? P.unisci(c, rem).c : copiaDi(c); if (L.length) u = P.cassetta(u, L, ora());
+    let u = rem ? P.unisci(c, rem).c : copiaDi(c); if (L.length) { u = P.cassetta(u, L, ora(), fuori); prese = prese.filter(x => !fuori.includes(x[0])); } // troppe in attesa insieme: quelle in più restano nel servizio
     u = P.controlla(u); if (!u) throw guaio('guasto');
-    riscrivi(c, u); if (kp) r.kp = kp; const np = g ? g.np : r.np;
-    if (g) { r.ver = g.ver; r.h = P.forma(rem); }
+    riscrivi(c, u); if (kp) r.kp = kp; const np = fuori.length ? -1 : g ? g.np : r.np; // -1: al prossimo giro si riguarda la cassetta
+    if (g) { r.ver = g.ver; r.h = P.forma(P.sfoltisci(rem)); } // togliere le proposte vecchie non basta per salvare: con un'app che le rimette non si finirebbe mai
     const h = P.forma(c); if (h === r.h && !prese.length) { r.np = np; if (g) salva(); return; }
     dati = await preparaDati(r, c); if (!stessa()) continue;
     try { g = await chiedi(r, 'PUT', '', { ver: r.ver || 0, dati, prese }); }
@@ -2454,6 +2674,7 @@ async function apriLink(m) {
   if (!mod) rete.kp = k;
   const entra = () => {
     const l = S.conti[id], porta = l && !mod ? Object.keys(S.rete[id]?.mie || {}) : []; if (!l || !mod) { S.conti[id] = porta.length ? P.partecipa(c, l, porta) : c; if (!l) letti(c); }
+    if (l && !mod && S.rete[id]) Object.assign(rete, copiaDi({ seg: S.rete[id].seg, sue: S.rete[id].sue }));
     if (porta.length) rete.mie = Object.fromEntries(porta.map(k => [k, 0])); // le proprie proposte in attesa passano al link nuovo
     if (S.me[id]) S.me[id] = P.canonica(S.conti[id], S.me[id]);
     S.rete[id] = rete; delete S.ro[id]; giro(id).male = giro(id).poi = 0; mostraConto(id); sincro(id); toast('Conto aperto'); chiediSpazio();
@@ -2629,7 +2850,7 @@ function importaTesto(testo) {
 const chiediSpazio = () => { try { navigator.storage?.persist?.()?.catch(() => { }); } catch { } };
 
 // ---------- cestino ----------
-const PEZZI = ['me', 'rete', 'ro', 'visti', 'nov', 'vista'];
+const PEZZI = ['me', 'rete', 'ro', 'visti', 'nov', 'vista', 'salvi'];
 function butta(id) {
   const x = { c: S.conti[id], t: ora() }; delete S.conti[id];
   PEZZI.forEach(k => { mettiSe(x, k, S[k][id]); delete S[k][id]; });
@@ -2674,7 +2895,8 @@ function proponi(c, L) {
   const t = tempo(c), chi = io(c)?.id; L.forEach(x => miaProp(c, P.proponi(c, x, chi, t).id));
   salva(); render(); toast(L.length === 1 ? 'Proposta in attesa' : `${L.length} proposte in attesa`);
 }
-const miaProp = (c, id) => { const r = S.rete[c.id]; if (r && !r.km) (r.mie = r.mie || {})[id] ??= 0; }; // da mandare al servizio
+const miaProp = (c, id) => { const r = S.rete[c.id]; if (!r || r.km) return; (r.mie = r.mie || {})[id] ??= 0; r.seg = r.seg || aCaso(16); r.sue = [...new Set([...(r.sue || []), id])].slice(-300); }; // da mandare al servizio; seg è il segno di questo telefono, sue le proposte nate qui
+const sua = (c, p) => !p.fk || !ro(c) || !!S.rete[c.id]?.sue?.includes(p.id); // una proposta la ritira solo il telefono che l'ha fatta
 function apriFoto(id) {
   const c = C(), f = { t: 'foto', id }; apri(f);
   prendiFoto(c, id).then(d => { f.src = mostra(d); }, e => { f.err = NOFOTO[e.message] ? e.message : 'rete'; }).then(() => { if (top() === f) renderFoglio(); });
@@ -2714,7 +2936,21 @@ const A = {
   apri: (el) => { S.ultimo = el.dataset.id; U.vista = 'conto'; U.tab = 'mov'; salva(); render(); sincro(S.ultimo, true); },
   tab: (el) => { U.tab = el.dataset.v; render(); },
   togChiusi: (el) => { U.chiusi = el.getAttribute('aria-expanded') !== 'true'; render(); },
-  togCat: () => { U.cat = !U.cat; render(); },
+  blocco: (el) => apri({ t: 'blocco', id: el.dataset.id }),
+  // analisi: ogni scelta vale subito
+  filtri: () => apri({ t: 'filtri' }),
+  anaPer: (el) => { const c = C(), v = ana(c), a = datiAna(c); if (el.dataset.v === 'date' && a.per !== 'date') { v.da = a.da; v.a = a.a; } v.per = el.dataset.v; v.rif = a.sel || (a.rif >= a.da && a.rif <= a.a ? a.rif : a.a > oggi() && a.da <= oggi() ? oggi() : a.a); v.passo = v.sel = ''; render(); }, // da un mese scelto nell'anno si passa a quel mese
+  anaVai: (el) => { const v = ana(C()), a = datiAna(C()); v.rif = P.piuM(a.rif, +el.dataset.v * (a.per === 'anno' ? 12 : 1)); v.sel = ''; render(); },
+  anaPasso: (el) => { const v = ana(C()); v.passo = el.dataset.v; v.sel = ''; render(); },
+  anaCol: (el) => { const v = ana(C()); v.sel = v.sel === el.dataset.v ? '' : el.dataset.v; render(); },
+  anaF: (el) => { const v = ana(C()), { n, v: x } = el.dataset; v[n] = v[n].includes(x) ? v[n].filter(y => y !== x) : [...v[n], x]; render(); },
+  anaMis: (el) => { const v = ana(C()); v.mis = el.dataset.v; if (v.mis !== 'pagato') v.chi = v.chi.filter(x => x !== P.CASSA); render(); },
+  anaAzzera: () => { Object.assign(ana(C()), { cat: [], chi: [] }); render(); },
+  ripeti: (el) => { // la stessa spesa, con la data di oggi
+    const c = C(), m = c.mov.find(x => x.id === el.dataset.id); if (fermo(c)) return chiusoAvviso(); if (!m || !pronto(c, () => A.ripeti(el))) return;
+    const ci = (id) => P.persone(c).some(p => p.id === id), era = m.div === 'importi' ? Object.keys(P.quoteDi(m)) : m.per, per = era.filter(ci), tutti = per.length === era.length, quote = {}; if (tutti && m.div === 'importi') for (const k in m.quote) quote[k] = P.fmt(m.quote[k]);
+    apri(nuovoMovDraft(c, { imp: P.fmt(m.imp), val: m.val || undefined, ...(ci(m.da) || (m.da === P.CASSA && P.haCassa(c)) ? { da: m.da } : {}), desc: m.desc, div: tutti ? m.div || 'uguale' : 'uguale', ...(per.length ? { per } : {}), quote, pesi: tutti ? { ...m.pesi } : {}, cat: m.cat }));
+  },
   estratto: (el) => apri({ t: 'estratto', id: el.dataset.id }),
   menuC: (el) => apri({ t: 'menuC', id: el.dataset.id }),
   contoMenu: () => apri({ t: 'conto', np: '' }),
@@ -2729,7 +2965,7 @@ const A = {
 
   nuovoConto: () => apri({ t: 'nuovo', nome: '', icona: 'conto', val: '€', altra: '', pers: [], np: '', cassa: false, quota: '', quote: {}, focus: '[data-k=nome]' }),
   modo: () => { const f = top(); f.cassa = !f.cassa; f.toccato = true; renderFoglio(); },
-  esempio: (el) => { const c = P.esempio(oggi(), ieri(), el.dataset.v === 'cassa'); creato(c, c.persone[0].id); salva(); render(); },
+  esempio: (el) => { const c = el.dataset.v === 'casa' ? P.esempioCasa(oggi()) : P.esempio(oggi(), ieri(), el.dataset.v === 'cassa'); creato(c, c.persone[0].id); salva(); render(); },
   valuta: (el) => { top().val = el.dataset.v; renderFoglio(); if (el.dataset.v === 'altra') $('[data-k=altra]')?.focus(); },
   addP: () => {
     const f = top(), n = (f.np || '').trim();
@@ -2970,7 +3206,7 @@ const A = {
   rinnova: (el) => { const tutti = el.dataset.v === 'm', id = C().id; apri({ t: 'conferma', tit: 'Rinnova i link', testo: (tutti ? 'I due link di adesso smettono di funzionare, anche per chi modifica.' : 'Il link "partecipa" di adesso smette di funzionare.') + ' Chi resta fuori tiene la copia che ha, ma non si aggiorna più.', ok: 'Rinnova', azione: async () => {
     toast('Un momento'); if (!await rinnovaLink(id, tutti)) return; if (C()?.id !== id) return; chiudiTutti(); render(); A.condividi(); toast(tutti ? 'Link rinnovati: manda quelli nuovi' : 'Link rinnovato: manda quello nuovo');
   } }); },
-  togliOnline: () => { const c = C(); apri({ t: 'conferma', tit: 'Togli dall\'online', testo: `"${c.nome}" si toglie dall'online per tutti e i link smettono di funzionare. Ogni telefono tiene la copia che ha. Chi ha il link di modifica può rimetterlo online, con gli stessi link.`, ok: 'Togli', neg: true, azione: () => togliOnline(c.id) }); },
+  togliOnline: () => { const c = C(); apri({ t: 'conferma', tit: 'Togli dall\'online', testo: `"${c.nome}" si toglie dall'online per tutti e i link smettono di funzionare. Ogni telefono tiene la copia che ha; le foto restano solo a chi le ha aperte. Chi ha il link di modifica può rimetterlo online, con gli stessi link.`, ok: 'Togli', neg: true, azione: () => togliOnline(c.id) }); },
   accetta: () => { const f = top(), r = prepara(f.inc); chiudi(); concludi(r, f.d); }, // si ricalcola: nel frattempo la copia può essere cambiata
 
   // vista dell'elenco
@@ -2999,6 +3235,7 @@ const A = {
 
   // proposte
   proposta: (el) => apri({ t: 'proposta', id: el.dataset.id, nota: '' }),
+  rifiutaTutte: () => { const n = P.daRifiutare(C()).length; apri({ t: 'conferma', tit: 'Rifiuta tutte', testo: `Rifiuti ${n === 1 ? '1 proposta' : n + ' proposte'} in attesa. I conti non cambiano. Se non sai chi le manda, spegni le proposte o rinnova il link "partecipa" dal conto.`, ok: 'Rifiuta', neg: true, azione: () => { const c = C(), n = P.daRifiutare(c).length; if (n) cambia(c, (c, t) => P.rifiutaTutte(c, io(c)?.id, t, 'Rifiutate tutte insieme'), `ha rifiutato ${n === 1 ? '1 proposta' : n + ' proposte'} in sospeso`); } }); },
   approva: () => decidiProp(true),
   rifiuta: () => decidiProp(false),
   togliProp: (el) => { // chi l'ha fatta ritira una proposta in attesa, o toglie dalla vista una rifiutata
@@ -3011,9 +3248,15 @@ const A = {
     letti(c); salva(); apri({ t: 'avvisi', nuovi }); render();
   },
   arr: (el) => { const v = +el.dataset.v; if (C().arr !== v) cambia(C(), (c, t) => { c.arr = v; c.uf.arr = t; }, 'ha impostato l\'arrotondamento a ' + P.fmt(v)); },
+  // chi non può più modificare il conto riparte da una copia sua, con un codice nuovo
+  copiaConto: () => { const c0 = C(); apri({ t: 'conferma', tit: 'Copia in un conto nuovo', testo: 'Nasce un conto a parte, solo tuo, dove puoi modificare tutto e dare link nuovi. L\'originale resta com\'è e i due conti non si aggiornano a vicenda. Foto e proposte in attesa non si copiano.', ok: 'Copia', azione: () => {
+    const c = copiaDi(c0), t = ora(); c.id = P.uid(); c.nome = c.nome.slice(0, 52) + ' (copia)'; c.creato = t; c.uf = { ...c.uf, nome: t }; for (const k of ['prop', 'noprop']) delete c[k]; for (const m of c.mov) { delete m.foto; delete m.fu; }
+    S.conti[c.id] = c; if (S.me[c0.id] && P.persone(c).some(p => p.id === S.me[c0.id])) S.me[c.id] = S.me[c0.id]; segnaVoce(c, tempo(c), `ha creato questo conto da una copia di "${c0.nome}"`); chiudiTutti(); mostraConto(c.id); chiediSpazio(); toast('Copia creata: ora puoi modificarla'); if (!io(c)) apri({ t: 'chiSei' });
+  } }); },
+  hoSalvato: () => { S.salvi[C().id] = ora(); salva(); render(); },
   elimConto: (el) => {
     const id = el.dataset.id, nome = S.conti[id].nome;
-    apri({ t: 'conferma', tit: 'Elimina conto', testo: `"${nome}" resta nel Cestino per 30 giorni.${!S.rete[id] ? '' : daMandare(id) ? ' Attenzione: le ultime modifiche non sono ancora partite e gli altri non le hanno. Aspetta la rete prima di eliminarlo.' : ' Si toglie solo da questo telefono: per gli altri non cambia nulla.'}`, ok: 'Elimina', neg: true, azione: () => {
+    apri({ t: 'conferma', tit: 'Elimina conto', testo: `"${nome}" resta nel Cestino per 30 giorni.${!S.rete[id] ? '' : daMandare(id) ? ' Attenzione: le ultime modifiche non sono ancora partite e gli altri non le hanno. Aspetta la rete prima di eliminarlo.' : ' Si toglie solo da questo telefono: per gli altri non cambia nulla.'}${soloQui(S.conti[id]) ? ' Solo da qui si può modificare: salva prima il link di modifica, altrimenti chi partecipa non avrà più nessuno che approva.' : ''}`, ok: 'Elimina', neg: true, azione: () => {
       butta(id); chiudiTutti(); salva(); render();
       toast('Conto eliminato', 'Annulla', () => { riprendi(id); salva(); render(); tuttiSubito(); });
     } });
@@ -3022,9 +3265,10 @@ const A = {
   perSempre: (el) => { const id = el.dataset.id; apri({ t: 'conferma', tit: 'Elimina per sempre', testo: `"${S.cestino[id].c.nome}" ${S.cestino[id].rete && S.cestino[id].rete.st !== 'assente' ? 'sparisce da questo telefono. Online resta per gli altri: lo ritrovi solo con un link.' : 'non si potrà più recuperare.'}`, ok: 'Elimina', neg: true, azione: () => { delete S.cestino[id]; salva(); render(); } }); },
 
   // condivisione
-  link: (el) => {
-    const c = C(), m = el.dataset.m, url = linkDi(S.rete[c.id], m);
-    condividi({ title: 'romana - ' + c.nome, text: `romana - ${c.nome}${m === 'p' ? ' (partecipa)' : ' (modifica)'}`, url }, url);
+  link: async (el) => {
+    const c = C(), m = el.dataset.m, url = linkDi(S.rete[c.id], m), nuovo = m === 'm' && !S.salvi[c.id];
+    const ok = await condividi({ title: 'romana - ' + c.nome, text: `romana - ${c.nome}${m === 'p' ? ' (partecipa)' : ' (modifica)'}`, url }, url);
+    if (ok && nuovo && S.conti[c.id]) { S.salvi[c.id] = ora(); salva(); render(false); } // da ora il link di modifica esiste anche fuori da qui
   },
   fileConto: () => { const c = C(); consegna(`romana ${nomeFile(c.nome)}.json`, pacchetto([c]), 'application/json'); }, // una copia a parte: senza i link
   testo: () => apri({ t: 'testo', txt: P.testo(C()) }),
@@ -3037,7 +3281,7 @@ const A = {
   togImp: (el) => { const k = el.dataset.v; S.imp[k] = !S.imp[k]; salva(); render(); },
   esporta: async () => {
     if (!Object.keys(S.conti).length) return toast('Nessun conto da esportare');
-    if (await consegna(`romana backup ${oggi()}.json`, pacchetto(Object.values(S.conti), { me: S.me, rete: Object.fromEntries(Object.entries(S.rete).filter(([id]) => S.conti[id]).map(([id, { cod, kc, km, kp }]) => [id, { cod, kc, km, kp }])) }), 'application/json')) { S.backup = ora(); S.promemoria = 0; salva(); render(); }
+    if (await consegna(`romana backup ${oggi()}.json`, pacchetto(Object.values(S.conti), { me: S.me, rete: Object.fromEntries(Object.entries(S.rete).filter(([id]) => S.conti[id]).map(([id, { cod, kc, km, kp }]) => [id, { cod, kc, km, kp }])) }), 'application/json')) { S.backup = ora(); S.promemoria = 0; for (const id in S.rete) if (S.rete[id].km && S.conti[id]) S.salvi[id] = ora(); salva(); render(); }
   },
   rinvia: () => { S.promemoria = ora() + 14 * GIORNO; salva(); render(); },
   importa: () => {
@@ -3073,6 +3317,8 @@ function aggiungiPersona(c, n, prima) {
 
 // modifiche che si salvano all'uscita dal campo
 const CH = {
+  anaDa: (el) => CH.anaData('da', el.value), anaA: (el) => CH.anaData('a', el.value),
+  anaData: (k, x) => { if (x < '1970' || x >= '2200') return; const v = ana(C()), a = datiAna(C()); Object.assign(v, { da: a.da, a: a.a, sel: '', passo: '' }); v[k] = x; if (v.da > v.a) v[k === 'da' ? 'a' : 'da'] = x; render(); },
   campo: (el, c, k, testo) => { const v = el.value.trim(); if (!v || v === c[k]) { el.value = c[k]; return; } cambia(c, (c, t) => { c[k] = v; c.uf[k] = t; }, testo + v); },
   nomeConto: (el) => CH.campo(el, C(), 'nome', 'ha rinominato il conto in '),
   rinomina: (el) => CH.campo(el, S.conti[el.dataset.id], 'nome', 'ha rinominato il conto in '),
@@ -3114,6 +3360,8 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && e.target.dataset?.enter) { e.preventDefault(); A[e.target.dataset.enter](e.target); }
   else if (e.key === 'Escape' && top()) { e.preventDefault(); A.chiudi(); }
 });
+// passando sopra una barra con il mouse si legge il suo valore
+document.addEventListener('pointerover', (e) => { const l = $('#lett'), x = l && e.pointerType === 'mouse' && e.target.closest?.('.col:not(.on)'); if (!l || e.pointerType !== 'mouse') return; if (x) { l.dataset.era ??= l.textContent; l.textContent = x.dataset.t; } else if (l.dataset.era !== undefined) { l.textContent = l.dataset.era; delete l.dataset.era; } });
 scuro.addEventListener?.('change', () => render());
 addEventListener('hashchange', daLink);
 addEventListener('storage', (e) => { if (e.key === K) { const s = localStorage.getItem(K); if (s) { if (s !== letto) fondi(s); } else leggi(); aggiornaSchermo(); } }); // stessa app aperta due volte
@@ -3157,10 +3405,11 @@ for (const id in S.cestino) if (ora() - S.cestino[id].t > 30 * GIORNO) delete S.
 // un conto che non si riesce a disegnare non deve bloccare gli altri: si riparte dall'elenco, e quello guasto va nel cestino
 try { render(); } catch {
   U.vista = 'conti'; S.ultimo = null;
-  const guasti = Object.keys(S.conti).filter(id => { try { rigaConto(S.conti[id]); vMov(S.conti[id]); vSaldi(S.conti[id]); return false; } catch { return true; } });
+  const guasti = Object.keys(S.conti).filter(id => { try { rigaConto(S.conti[id]); vMov(S.conti[id]); vSaldi(S.conti[id]); vAna(S.conti[id]); return false; } catch { return true; } });
   guasti.forEach(butta); salva(); render(); if (guasti.length) toast(guasti.length === 1 ? 'Un conto non si apre: l\'ho spostato nel cestino' : `${guasti.length} conti non si aprono: li ho spostati nel cestino`);
 }
 splash(); daLink();
+try { navigator.storage?.persisted?.().then(x => { U.fisso = x; if (!x && U.vista === 'conti' && !top()) render(false); }, () => { }); } catch { }
 pulisciFoto().catch(() => { });
 for (const id in S.rete) if (S.rete[id].st) sincro(id, true); // un conto fermo si riprova a ogni avvio
 battito();

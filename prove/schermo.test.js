@@ -53,11 +53,11 @@ function contiDoppi() { // due telefoni: stessa base, ognuno aggiunge "Marta"
     t(`${et}: parole accanto ai saldi`, s.par.includes('deve avere') && s.par.includes('deve dare'), s.par);
     t(`${et}: cifre dei saldi in inchiostro, non verde o rosso`, s.col === s.ink, s.col);
     t(`${et}: pagamenti in anteprima`, s.pg === 3, s.pg);
-    await tocca('[data-a=togCat]'); await p.waitForTimeout(250);
-    const cat = await p.evaluate(() => [...document.querySelectorAll('.fetta')].map(f => f.closest('.riga').querySelector('.t1').textContent + ' ' + f.closest('.riga').querySelector('.r1 .mono').textContent));
+    await largo('saldi'); await foto('04-saldi'); await tocca('[data-a=tab][data-v=ana]'); await tocca('[data-a=anaPer][data-v=tutto]'); await p.waitForTimeout(250);
+    const cat = await p.evaluate(() => [...document.querySelectorAll('[data-n=cat] .fetta')].map(f => f.closest('.riga').querySelector('.t1').textContent + ' ' + f.closest('.riga').querySelector('.r1 .mono').textContent));
     t(`${et}: categorie dalla più grande`, cat[0] === 'Ristorante 96,00' && cat.length === 5, cat);
-    await largo('saldi con categorie'); await foto('04-saldi');
-    await p.evaluate(() => scrollTo(0, 9999)); await p.waitForTimeout(100); await foto('05-categorie'); await p.evaluate(() => scrollTo(0, 0));
+    await largo('analisi con categorie');
+    await p.evaluate(() => scrollTo(0, 9999)); await p.waitForTimeout(100); await foto('05-categorie'); await p.evaluate(() => scrollTo(0, 0)); await tocca('[data-a=tab][data-v=saldi]');
 
     // 50: persona nuova a conto avviato
     await tocca('[data-a=contoMenu]'); await p.waitForTimeout(250);
@@ -73,7 +73,7 @@ function contiDoppi() { // due telefoni: stessa base, ognuno aggiunge "Marta"
     await tocca('[data-a=ingOk]'); await p.waitForTimeout(350);
     t(`${et}: avviso con Annulla`, (await p.evaluate(() => document.querySelector('.toast')?.textContent || '')).includes('Marta entra in 2 spese'));
     t(`${et}: si torna al foglio del conto`, await tit() === 'Conto');
-    await p.click('[data-a=registro]'); await p.waitForTimeout(300);
+    await p.click('.foglio [data-a=registro]'); await p.waitForTimeout(300);
     const reg = await p.evaluate(() => [...document.querySelectorAll('.log .lx')].map(x => x.textContent));
     t(`${et}: la scelta è nel Registro`, reg[0].startsWith('Ha fatto entrare Marta in 2 spese già segnate: ') && reg[1] === 'Ha aggiunto la persona Marta', reg.slice(0, 2));
     await largo('registro');
@@ -92,7 +92,7 @@ function contiDoppi() { // due telefoni: stessa base, ognuno aggiunge "Marta"
     await p.goBack(); await p.waitForTimeout(350); t(`${et}: Indietro lo chiude e l'app resta aperta`, await fogli() === 0 && await p.evaluate(() => !!document.querySelector('#app main')));
     // seconda persona: "Solo da ora"
     await tocca('[data-a=contoMenu]'); await p.waitForTimeout(250); await p.fill('[data-k=np]', 'Gino'); await tocca('[data-a=addPConto]'); await p.waitForTimeout(350);
-    await tocca('.piede [data-a=chiudi]'); await p.waitForTimeout(350); await p.click('[data-a=registro]'); await p.waitForTimeout(300);
+    await tocca('.piede [data-a=chiudi]'); await p.waitForTimeout(350); await p.click('.foglio [data-a=registro]'); await p.waitForTimeout(300);
     t(`${et}: "Solo da ora" resta nel Registro`, (await p.evaluate(() => document.querySelector('.log .lx').textContent)) === 'Ha lasciato Gino fuori dalle spese già segnate');
     await p.keyboard.press('Escape'); await p.waitForTimeout(250); await p.keyboard.press('Escape'); await p.waitForTimeout(350);
     t(`${et}: Esc chiude i fogli`, await fogli() === 0);
@@ -129,7 +129,7 @@ function contiDoppi() { // due telefoni: stessa base, ognuno aggiunge "Marta"
     const un = await p.evaluate(() => [...document.querySelectorAll('.riga.sal')].map(r => r.querySelector('.t1').textContent + ' ' + (r.querySelector('.sd .mono')?.textContent || '0')));
     t(`${et}: una sola Marta, con il saldo sommato`, un.filter(x => x.startsWith('Marta')).length === 1 && un.includes('Marta +40,00') && un.length === 3, un);
     await foto('08-unione');
-    await tocca('[data-a=contoMenu]'); await p.waitForTimeout(250); await p.click('[data-a=registro]'); await p.waitForTimeout(300);
+    await tocca('[data-a=contoMenu]'); await p.waitForTimeout(250); await p.click('.foglio [data-a=registro]'); await p.waitForTimeout(300);
     t(`${et}: l'unione è nel Registro`, (await p.evaluate(() => [...document.querySelectorAll('.log .lx')].map(x => x.textContent))).includes('Ha unito due persone con lo stesso nome: Marta'));
     await p.goBack(); await p.waitForTimeout(300); await p.goBack(); await p.waitForTimeout(350);
 
@@ -154,7 +154,7 @@ function contiDoppi() { // due telefoni: stessa base, ognuno aggiunge "Marta"
     await p.goBack(); await p.waitForTimeout(350);
     t(`${et}: icona cambiata dall'elenco`, (await ico()).includes('M10 2v15'));
     await tocca('[data-a=imp]'); await p.waitForTimeout(250); await p.click('[data-a=foglio][data-v=chi]'); await p.waitForTimeout(300);
-    t(`${et}: informazioni`, await p.evaluate(() => document.querySelector('.chi .wm').textContent === 'romana' && document.querySelector('.chi .mono').textContent === '0.8.1'));
+    t(`${et}: informazioni`, await p.evaluate(() => document.querySelector('.chi .wm').textContent === 'romana' && document.querySelector('.chi .mono').textContent === '0.9.0'));
     await foto('10-informazioni'); await p.goBack(); await p.waitForTimeout(300);
     await p.click('[data-a=foglio][data-v=guida]'); await p.waitForTimeout(300); await largo('guida');
     t(`${et}: la Guida non parla più di "pari" come app`, !(await p.evaluate(() => document.querySelector('.corpo').textContent)).includes('usi pari'));
@@ -200,13 +200,13 @@ function contiDoppi() { // due telefoni: stessa base, ognuno aggiunge "Marta"
     const A = await telefono();
     const corpo = (x) => x.p.evaluate(() => document.querySelector('.foglio:not(.via) .corpo')?.textContent.replace(/\s+/g, ' ').trim() || '');
     const eff = (x) => x.p.evaluate(() => [...document.querySelectorAll('.foglio:not(.via) .eff > div')].map(r => (r.querySelector('.nm .tr') || r.querySelector('.nm')).textContent.trim() + ' ' + r.querySelector('.mono').textContent.replace(/\s+/g, '')));
-    const reg = async (x, n = 1) => { await x.tocca('[data-a=contoMenu]', 300); await x.tocca('[data-a=registro]', 300); const r = await x.p.evaluate((n) => [...document.querySelectorAll('.log .lx')].slice(0, n).map(e => e.textContent.replace(/\s+/g, ' ')), n); await x.esc(); await x.esc(); return r; };
-    const manda = async (x, m) => { await x.tocca('[data-a=condividi]', 300); if (await x.p.$('[data-a=online]')) { await x.tocca('[data-a=online]'); await R.allinea(x.p, x.st, false); await x.p.waitForSelector('[data-a=link]'); } const u = await x.link(`[data-a=link][data-m=${m}]`); await x.esc(); return u; };
+    const reg = async (x, n = 1) => { await x.tocca('[data-a=contoMenu]', 300); await x.tocca('.foglio [data-a=registro]', 300); const r = await x.p.evaluate((n) => [...document.querySelectorAll('.log .lx')].slice(0, n).map(e => e.textContent.replace(/\s+/g, ' ')), n); await x.esc(); await x.esc(); return r; };
+    const manda = async (x, m) => { await x.tocca('[data-a=condividi]', 300); if (await x.p.$('[data-a=online]')) { await x.tocca('[data-a=online]'); await R.allinea(x.p, x.st, false); await x.p.waitForSelector('.foglio [data-a=link]'); } const u = await x.link(`.foglio [data-a=link][data-m=${m}]`); await x.esc(); return u; };
     const tutti = async (...L) => { for (const x of [...L, ...L]) await x.agg(); }; // ognuno manda e riceve
     const avv = (x) => x.p.evaluate(() => document.querySelector('[data-a=avvisi]')?.getAttribute('aria-label') || '');
 
     // ---- 5. Cassa: un solo interruttore, quota iniziale, nomi vietati, due esempi
-    t(`${et}: due esempi nella schermata vuota`, await A.p.evaluate(() => [...document.querySelectorAll('[data-a=esempio]')].map(b => b.textContent.trim()).join() === 'Alla romana,Con Cassa'));
+    t(`${et}: tre esempi nella schermata vuota`, await A.p.evaluate(() => [...document.querySelectorAll('[data-a=esempio]')].map(b => b.textContent.trim()).join() === 'Alla romana,Con Cassa,Appartamento'));
     await A.foto('20-vuoto'); await A.tocca('[data-a=esempio][data-v=cassa]', 300);
     t(`${et}: esempio con la Cassa`, (await A.pillole()).join() === 'In cassa56,00' && (await A.totale()).includes('208,00') && !(await A.movimenti()).some(x => x.endsWith('✓')), await A.pillole());
     await A.largo('esempio con Cassa'); await A.tocca('[data-a=conti]', 300);
@@ -382,7 +382,7 @@ function contiDoppi() { // due telefoni: stessa base, ognuno aggiunge "Marta"
     const leggi = async (p) => { // quello che si vede del conto: totale, saldi, pagamenti, registro
       await tocca(p, '[data-a=tab][data-v=mov]'); while (await p.$('[data-a=altri]')) await tocca(p, '[data-a=altri]', 60); await p.evaluate(() => document.querySelectorAll('.cq').forEach(x => x.remove())); const tot = await p.evaluate(() => document.querySelector('.big').textContent), mov = await p.evaluate(() => [...document.querySelectorAll('main .lista .riga')].map(r => r.textContent.replace(/\s+/g, ' ').trim()));
       await tocca(p, '[data-a=tab][data-v=saldi]'); const sal = await p.evaluate(() => [...document.querySelectorAll('main .lista .riga')].map(r => r.textContent.replace(/\s+/g, ' ').trim()));
-      await tocca(p, '[data-a=contoMenu]'); await tocca(p, '[data-a=registro]'); const reg = await p.evaluate(() => [...document.querySelectorAll('.log .lx')].map(x => x.textContent));
+      await tocca(p, '[data-a=contoMenu]'); await tocca(p, '.foglio [data-a=registro]'); const reg = await p.evaluate(() => [...document.querySelectorAll('.log .lx')].map(x => x.textContent));
       await p.keyboard.press('Escape'); await p.waitForTimeout(300); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
       return { tot, mov, sal, reg };
     };

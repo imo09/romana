@@ -1,10 +1,10 @@
 # romana - accordo su dati e servizio
 
-Disegno comune del punto 13 di `romana-progetto-0.6.md`: il formato dei dati (in uso dalla 0.6.0) e le richieste al servizio (in uso dalla 0.7.0). Chi cambia una di queste cose cambia prima questo documento.
+Disegno comune del punto 13 di `romana-progetto-0.6.md`: il formato dei dati (in uso dalla 0.6.0) e le richieste al servizio (in uso dalla 0.7.0), con le aggiunte fino alla 0.9.0. Chi cambia una di queste cose cambia prima questo documento.
 
 ## Dati
 
-1. **Versione**: 4 se il conto ha un cambio, un movimento in un'altra valuta, o un pagamento segnato da chi partecipa. Altrimenti resta 3, 2 o 1 come nella 0.5. Un'app che conosce solo la 3 rifiuta la 4 con "Aggiorna romana".
+1. **Versione**: 5 se un movimento o una proposta ha una categoria della casa scelta a mano (`cat` fra `affitto`, `condominio`, `bollette`, `luce`, `gas`, `acqua`, `internet`, `pulizie`, `riparazioni`, `arredo`, `tasse`, `abbonamenti`), perché le app prima della 0.9.0 la butterebbero. Se l'app la riconosce da sola dalla descrizione non si scrive, e la versione non cambia. 4 se il conto ha un cambio, un movimento in un'altra valuta, o un pagamento segnato da chi partecipa. Altrimenti resta 3, 2 o 1 come nella 0.5. Un'app che conosce solo la 3 rifiuta la 4 con "Aggiorna romana".
 2. **Importi**: sempre in centesimi interi, nella valuta in cui sono stati scritti. Chi scrive può arrivare a 1.000.000.000,00 nella valuta del conto; in lettura si accetta fino a 1.000.000.000.000,00, oltre si rifiuta.
 3. **Valuta del conto**: `valuta`, "€" oppure una sigla (`USD`, `GBP`, `CHF`, o quella scritta a mano, massimo 8 caratteri). Vale per saldi, pareggio, Cassa, arrotondamento.
 4. **Valuta del movimento**: `val`, presente solo se diversa da quella del conto. `imp` e `quote` sono allora in quella valuta.
@@ -18,7 +18,10 @@ Disegno comune del punto 13 di `romana-progetto-0.6.md`: il formato dei dati (in
     - **Controlli in lettura** (`controlla`): chi paga e chi divide sono fra le persone del conto; almeno una persona divide; a importi le parti fanno il totale; le date sono giorni veri; le ore sono intere; le sigle non contengono `< > & " '`.
     - **Foto** (dalla 0.8.0): `foto` nel movimento è il codice dell'immagine: `f` e i primi 20 byte, in esadecimale, dell'impronta SHA-256 di `id del conto/` seguito dal jpeg. `fu` è l'ora in cui la foto è cambiata: nell'unione foto e resto del movimento seguono ognuno la propria ora. In una proposta di modifica `null` vuol dire toglierla. Se `foto` manca, la foto resta com'è. La 0.7.0 conserva `foto` senza mostrarla e toglie `fu`; la versione dei dati non cambia.
     - **Cambio BCE** (dalla 0.8.0): è scritto in `cambi` come gli altri, senza segno di provenienza.
-12. **Proposte**: di una proposta si tengono solo i campi conosciuti, al massimo 12.000 caratteri; un conto ne conserva al massimo 1.000, comprese quelle decise. Una proposta ritirata resta come segno, senza contenuto.
+12. **Proposte**: di una proposta si tengono solo i campi conosciuti, al massimo 12.000 caratteri; una proposta ritirata resta come segno, senza contenuto.
+    - **Quante** (dalla 0.9.0): nel conto entrano al massimo 300 proposte in attesa e 150.000 caratteri; le altre restano nella cassetta del servizio e entrano quando si libera posto. Di quelle decise restano le 500 più recenti; a pari ora decide l'`id`, così ogni telefono tiene le stesse. Oltre 100.000 caratteri le rifiutate diventano un segno senza contenuto, come le ritirate. La sola potatura non fa partire un salvataggio. Prima della 0.9.0 il massimo era 1.000 in tutto.
+    - **Segno del telefono** (dalla 0.9.0): `fk` nella proposta è l'inizio (32 cifre esadecimali) dell'impronta SHA-256 di un segreto che resta sul telefono di chi l'ha mandata. Una proposta in attesa con `fk` si cambia o si ritira solo mandando lo stesso segreto. `fk` lo scrive chi modifica quando la riceve; quello scritto da chi propone si butta. Se una copia passata dalla 0.8.1 lo ha perso, l'unione lo rimette.
+    - **Rimandi** (dalla 0.9.0): una proposta consegnata che non compare nel conto si rimanda al massimo 5 volte. Un ritiro che non risulta si rimanda, se il segno è il proprio.
 
 ## Richieste al servizio
 
@@ -27,6 +30,8 @@ Disegno comune del punto 13 di `romana-progetto-0.6.md`: il formato dei dati (in
 15. **Contenuto**: `{ kp, c: conto }` in JSON compresso e cifrato con AES-GCM a 256 bit, un vettore iniziale nuovo a ogni salvataggio. Dato associato: `cod` per il conto, `cod/id` per una proposta, `cod/f/id` per una foto.
 16. **Versione sul servizio**: `ver` nasce dall'ora in millisecondi e cresce di uno a ogni salvataggio. Così un conto tolto e rimesso non può sembrare quello di prima a un telefono rimasto indietro.
 17. **Cassetta**: le proposte aspettano fuori dal conto finché passa un telefono che può modificare; lui le unisce e, salvando, dice quali ha preso (`prese`, coppie `[id, n]`). `np` cresce a ogni proposta arrivata.
+    - **Contenuto di una proposta**: `{ v, p, s }`. `v` è 5 se la proposta ha una categoria della casa scelta a mano, altrimenti 4. `s` (dalla 0.9.0) è il segreto del telefono: lo legge solo chi modifica, perché la cassetta è chiusa a chi partecipa. Un'app 0.8.1 ignora `s`. Di quelle con `v` più nuova se ne lasciano in cassetta al massimo 50.
+    - **Proposte rimaste fuori**: chi modifica non le mette in `prese` e tiene `np` a -1, così al giro dopo riguarda la cassetta.
 
 | Richiesta | Chiave | Manda | Riceve |
 |---|---|---|---|

@@ -56,6 +56,8 @@ const preparaDati = (r, c, kp = r.kp) => cifra(r, { kp, c: { ...c, v: P.versione
 const GIRI = {}; // per conto, solo in memoria: corsa in atto, tentativi andati male, quando riprovare
 const giro = (id) => GIRI[id] || (GIRI[id] = { corsa: null, male: 0, poi: 0, ult: 0 });
 const FERMI = ['chiave', 'assente', 'vecchia', 'guasto', 'grande']; // finché durano non si insiste
+// il segno di un telefono: chi modifica riceve s, gli altri nel conto vedono solo la sua impronta. Così nessuno può cambiare o ritirare la proposta di un altro
+const segnoDi = async (s) => (await impronta(s)).slice(0, 32);
 const daMandare = (id) => { const r = S.rete[id], c = S.conti[id]; return !!r && !!c && (r.km ? P.forma(c) !== r.h : Object.keys(r.mie || {}).some(k => (c.prop || []).some(p => p.id === k && p.u > r.mie[k]))); };
 function sincro(id, forza) {
   const g = giro(id), r = S.rete[id]; if (!r || !S.conti[id] || (r.st && !forza)) return Promise.resolve(false);
@@ -81,7 +83,7 @@ async function allinea(id) {
   for (let i = 0; i < 8; i++) {
     let r = S.rete[id]; if (!r || !S.conti[id]) return;
     const { cod } = r, mod = !!r.km, ch = r.km || r.kp, stessa = () => { r = S.rete[id]; return !!r && !!S.conti[id] && r.cod === cod && (r.km || r.kp) === ch; };
-    let g, rem = null, kp = '', L = [], prese = [], dati = null;
+    let g, rem = null, kp = '', L = [], prese = [], dati = null, nuove = 0; const fuori = [];
     try { g = await chiedi(r, 'GET', `?ver=${r.ver || 0}${mod ? '&np=' + (r.np || 0) : ''}`); }
     catch (e) {
       if (e.message !== 'chiave' || !S.rete[id]) throw e;
@@ -93,32 +95,37 @@ async function allinea(id) {
       ({ c: rem, kp } = await leggiConto(r, g.dati)); if (rem.id !== id) throw guaio('guasto');
       for (const q of (g.prop || []).slice(0, 200)) { // il resto al giro dopo
         let x = null; try { x = await decifra(r, q.dati, cod + '/' + q.id); } catch { }
-        if (x && x.v > P.VD) continue; // fatta da una versione più nuova: resta lì per chi la sa leggere
-        const p = x && P.controllaProposta(x.p); if (p && p.id === q.id) L.push(p);
+        if (x && x.v > P.VD && ++nuove <= 50) continue; // fatta da una versione più nuova: resta lì per chi la sa leggere, ma non fino a riempire la cassetta
+        const p = x && !(x.v > P.VD) && P.controllaProposta(x.p); if (p && p.id === q.id) { delete p.fk; if (typeof x.s === 'string' && x.s) p.fk = await segnoDi(x.s); L.push(p); }
         prese.push([q.id, q.n]);
       }
     }
+    const segno = !mod && rem && r.seg ? await segnoDi(r.seg) : '';
     if (!stessa()) continue;
     let c = S.conti[id];
     if (!mod) {
       if (rem) {
-        const mie = r.mie || {}, n = P.partecipa(rem, c, Object.keys(mie));
+        const mie = r.mie || {}, n = P.partecipa(rem, c, Object.keys(mie)), rim = r.rim = r.rim || {};
         for (const k in mie) {
-          const q = (rem.prop || []).find(p => p.id === k); if (!q) mie[k] = 0; // consegnata ma non ancora nel conto: si rimanda, chi modifica la riconosce
+          const q = (rem.prop || []).find(p => p.id === k), l = (c.prop || []).find(p => p.id === k), data = !!l && l.u <= mie[k];
+          if (!q) { // consegnata ma non ancora nel conto: si rimanda, chi modifica la riconosce. Non all'infinito: può essere troppo vecchia, o aspettare posto
+            if (l?.del && data) delete mie[k]; else if (!data) mie[k] = 0; else if ((rim[k] = (rim[k] || 0) + 1) <= 5) mie[k] = 0;
+          } else if (l?.del && data && !q.del && q.stato === 'attesa' && (!q.fk || q.fk === segno)) mie[k] = 0; // ritirata qui, ma il ritiro si è perso per strada
           else if (q.del || q.stato === 'ok' || (q.stato === 'no' && !(n.prop || []).find(p => p.id === k)?.del)) delete mie[k];
         }
+        for (const k in rim) if (!(k in mie)) delete rim[k]; if (!Object.keys(rim).length) delete r.rim;
         r.ver = g.ver; riscrivi(c, n); salva();
       }
       const p = (c.prop || []).find(p => p.id in (r.mie || {}) && p.u > r.mie[p.id]); if (!p) return;
-      const u = p.u; await chiedi(r, 'PUT', '/p/' + p.id, { dati: await cifra(r, { v: P.VD, p }, cod + '/' + p.id) });
+      const u = p.u; await chiedi(r, 'PUT', '/p/' + p.id, { dati: await cifra(r, { v: P.versioneProp(p), p, s: r.seg }, cod + '/' + p.id) });
       if (stessa() && r.mie && p.id in r.mie) { r.mie[p.id] = u; salva(); }
       i--; continue;
     }
     // chi modifica: unisce, poi manda solo se qualcosa è diverso
-    let u = rem ? P.unisci(c, rem).c : copiaDi(c); if (L.length) u = P.cassetta(u, L, ora());
+    let u = rem ? P.unisci(c, rem).c : copiaDi(c); if (L.length) { u = P.cassetta(u, L, ora(), fuori); prese = prese.filter(x => !fuori.includes(x[0])); } // troppe in attesa insieme: quelle in più restano nel servizio
     u = P.controlla(u); if (!u) throw guaio('guasto');
-    riscrivi(c, u); if (kp) r.kp = kp; const np = g ? g.np : r.np;
-    if (g) { r.ver = g.ver; r.h = P.forma(rem); }
+    riscrivi(c, u); if (kp) r.kp = kp; const np = fuori.length ? -1 : g ? g.np : r.np; // -1: al prossimo giro si riguarda la cassetta
+    if (g) { r.ver = g.ver; r.h = P.forma(P.sfoltisci(rem)); } // togliere le proposte vecchie non basta per salvare: con un'app che le rimette non si finirebbe mai
     const h = P.forma(c); if (h === r.h && !prese.length) { r.np = np; if (g) salva(); return; }
     dati = await preparaDati(r, c); if (!stessa()) continue;
     try { g = await chiedi(r, 'PUT', '', { ver: r.ver || 0, dati, prese }); }
@@ -233,6 +240,7 @@ async function apriLink(m) {
   if (!mod) rete.kp = k;
   const entra = () => {
     const l = S.conti[id], porta = l && !mod ? Object.keys(S.rete[id]?.mie || {}) : []; if (!l || !mod) { S.conti[id] = porta.length ? P.partecipa(c, l, porta) : c; if (!l) letti(c); }
+    if (l && !mod && S.rete[id]) Object.assign(rete, copiaDi({ seg: S.rete[id].seg, sue: S.rete[id].sue }));
     if (porta.length) rete.mie = Object.fromEntries(porta.map(k => [k, 0])); // le proprie proposte in attesa passano al link nuovo
     if (S.me[id]) S.me[id] = P.canonica(S.conti[id], S.me[id]);
     S.rete[id] = rete; delete S.ro[id]; giro(id).male = giro(id).poi = 0; mostraConto(id); sincro(id); toast('Conto aperto'); chiediSpazio();
