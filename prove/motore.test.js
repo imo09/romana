@@ -1,4 +1,4 @@
-// prove del motore di romana 0.5.0; il motore 0.2.0 serve da confronto
+// prove del motore di romana; il motore 0.2.0 serve da confronto
 const fs = require('fs'), vm = require('vm');
 function carica(file) {
   const html = fs.readFileSync(file, 'utf8'), a = html.indexOf('<script>') + 8, b = html.indexOf('</script>', a);
@@ -328,8 +328,8 @@ const gelati = () => ({ tipo: 'nuova', mov: mv('g1', 0, 'spesa', 'm1', 1200, ['a
   t('controllo: un conto senza proposte non ne acquista', !('prop' in P.controlla(clona(contoRuoli()))) && !('prop' in P.unisci(contoRuoli(), contoRuoli()).c));
 }
 { // versioni e casi di bordo
-  const c = contoRuoli(); c.v = 4;
-  t('versione: un conto più nuovo viene rifiutato', P.troppoNuovo(c) && P.controlla(clona(c)) === null && P.controllaProposte({ id: 'a', v: 4, prop: [] }) === null);
+  const c = contoRuoli(); c.v = P.VD + 1;
+  t('versione: un conto più nuovo viene rifiutato', P.troppoNuovo(c) && P.controlla(clona(c)) === null && P.controllaProposte({ id: 'a', v: P.VD + 1, prop: [] }) === null);
   t('versione: 1 senza funzioni nuove, 2 con la Cassa, 3 con proposte', P.versione(P.esempio('2026-12-22', '2026-12-21')) === 1 && (() => { const x = P.esempio('2026-12-22', '2026-12-21'); P.proponi(x, gelati(), x.persone[0].id, 5); return P.versione(x) === 3; })() && P.versione(contoCassa()) === 2);
   t('versione: la 0.3.2 e la 0.2 si aprono senza perdere nulla', (() => { const v0 = P0.esempio('2026-12-22', '2026-12-21'), k = P.controlla(clona(v0)); return k && eq(k.mov.map(m => m.imp), v0.mov.map(m => m.imp)) && eq(P.saldi(k), P0.saldi(v0)) && k.v === 1 && !P.haCassa(k); })());
   // la proposta usa la Cassa, che intanto è stata spenta: approvandola torna accesa
@@ -453,6 +453,120 @@ const nuovaSpesa = (id, t, da, imp, per, altro) => ({ tipo: 'nuova', mov: mv(id,
   t('controllo: autore e provenienza puliti', k.mov[0].aut === 'a1' && !('aut' in k.mov[1]) && eq(k.mov[1].pr, { c: 5, u: 0, da: 'm1' }));
   const a = contoRuoli(), p = P.proponi(a, gelati(), 'm1', 10), l0 = JSON.stringify(a).length; P.decidi(a, p.id, true, 'a1', '', 20);
   t('proposta approvata: il contenuto non viaggia due volte, e il controllo la accetta', !p.mov && p.rif === 'g1' && P.controlla(clona(a)).prop.length === 1);
+}
+// ================= 0.6.0 =================
+const somma = (c) => P.saldi(c).reduce((a, s) => a + s.saldo, 0), saldo = (c, id) => P.saldi(c).find(s => s.id === id).saldo;
+{ // ---- cambi: scrittura e lettura
+  t('cambio: virgola, punto e migliaia', P.parseCambio('1,085') === 1.085 && P.parseCambio('1.08') === 1.08 && P.parseCambio('0.920') === .92 && P.parseCambio('18.600,50') === 18600.5 && P.parseCambio('1.234.567') === 1234567 && P.parseCambio('163') === 163 && P.parseCambio(' 0,00005376 ') === .00005376);
+  t('cambio: "1.085" è ambiguo e non si indovina', isNaN(P.parseCambio('1.085')) && isNaN(P.parseCambio('18.600')));
+  t('cambio: valori impossibili', ['', '0', '0,000000001', '-1', 'abc', '1,2,3', '9999999999', 'Infinity', '1e3', null].every(x => isNaN(P.parseCambio(x))));
+  t('cambio: scritto con almeno due decimali e solo quelli che servono', P.fmtCambio(1.08) === '1,08' && P.fmtCambio(163) === '163,00' && P.fmtCambio(18600.5) === '18.600,50' && P.fmtCambio(.00005376) === '0,00005376' && P.fmtCambio(1.0853) === '1,0853');
+  let giro = true; for (let i = 0; i < 5000; i++) { const x = Math.round((rnd() < .5 ? rnd() * 2 : rnd() * 20000) * 1e4 + 1) / 1e4; if (P.parseCambio(P.fmtCambio(x)) !== x) giro = false; }
+  t('cambio: 5.000 valori scritti e riletti uguali', giro);
+  t('valute: scritture diverse, una sigla sola', P.sigla('eur') === '€' && P.sigla(' Euro ') === '€' && P.sigla('$') === 'USD' && P.sigla('usd') === 'USD' && P.sigla('£') === 'GBP' && P.sigla('franchi') === 'CHF' && P.sigla('dkk') === 'DKK' && P.sigla('dirham') === 'dirham' && P.sigla('__proto__') !== '__proto__');
+}
+const valuta = () => { const c = P.nuovoConto('Londra', '€', [{ id: 'a1', nome: 'Anna' }, { id: 'b1', nome: 'Luca' }, { id: 'm1', nome: 'Marta' }]); P.segnaCambio(c, 'GBP', .8, 10); P.segnaCambio(c, 'USD', 1.08, 10); return c; };
+{ // ---- importi convertiti
+  const c = valuta(); c.mov.push(mv('g1', 11, 'spesa', 'a1', 8000, ['a1', 'b1', 'm1'], { val: 'GBP', desc: 'Cena' }), mv('g2', 12, 'spesa', 'b1', 3000, ['a1', 'b1', 'm1'], { desc: 'Taxi' }));
+  t('valute: 80,00 GBP a 0,80 fanno 100,00 €', P.valore(c, c.mov[0]) === 10000 && P.totaleSpese(c) === 13000 && P.originale(c, c.mov[0]) === '80,00 GBP' && saldo(c, 'a1') === 10000 - P.quoteDi(P.nelConto(c, c.mov[0])).a1 - 1000 && somma(c) === 0);
+  P.segnaCambio(c, 'GBP', .5, 20); t('valute: cambiando il cambio si ricalcola tutto', P.totaleSpese(c) === 19000 && somma(c) === 0 && P.pagamenti(c).reduce((a, x) => a + x.imp, 0) > 0 && c.mov[0].imp === 8000);
+  t('valute: il movimento salvato non cambia mai', eq(c.mov[0], mv('g1', 11, 'spesa', 'a1', 8000, ['a1', 'b1', 'm1'], { val: 'GBP', desc: 'Cena' })));
+  t('valute: categorie, estratto e vista contano nella valuta del conto', P.perCategoria(c)[0].tot === 16000 && P.estratto(c, 'a1').find(r => r.m.id === 'g1').pagato === 16000 && P.vedi(c)[0].tot === 19000 && P.vedi(c, { per: 'niente', ord: 'giu' })[0].mov[0].id === 'g1' && P.vedi(c, { per: 'niente', ord: 'giu' })[0].mov[0].imp === 8000);
+  t('valute: un centesimo non sparisce mai', P.converti(1, 20000) === 1);
+}
+{ // ---- a caso: valute miste, tutte le divisioni, Cassa, cambi che cambiano
+  let zero = true, pari = true, parti = true, stesso = true, contr = true, perc = true;
+  const VAL = { USD: () => .5 + rnd(), GBP: () => .7 + rnd() / 5, IDR: () => 15000 + rnd() * 5000, BTC: () => .00001 + rnd() / 1e5 };
+  for (let i = 0; i < 600; i++) {
+    const c = contoCasuale(ri(2, 9), ri(1, 25)); if (rnd() < .4) c.persone.push({ id: P.CASSA, nome: 'Cassa', u: 1 });
+    for (const v in VAL) P.segnaCambio(c, v, Math.round(VAL[v]() * 1e8) / 1e8, 1);
+    for (const m of c.mov) {
+      if (rnd() < .6) m.val = Object.keys(VAL)[ri(0, 3)]; if (m.val === 'IDR') m.imp *= 20000; if (m.val === 'BTC') m.imp = ri(1, 50);
+      if (P.haCassa(c) && rnd() < .2) { if (m.tipo === 'versa') { m.per = [P.CASSA]; m.div = 'uguale'; } else m.da = P.CASSA; }
+      if (m.per.length > 1 && rnd() < .3) { m.div = 'importi'; delete m.pesi; let r = m.imp; m.quote = {}; m.per.forEach((k, j) => { const x = j === m.per.length - 1 ? r : ri(0, Math.floor(r / 2)); m.quote[k] = x; r -= x; }); }
+    }
+    for (let g = 0; g < 2; g++) {
+      if (somma(c) !== 0) zero = false;
+      for (const m of c.mov) { const k = P.nelConto(c, m), q = Object.values(P.quoteDi(k)); if (q.reduce((a, b) => a + b, 0) !== k.imp || q.some(x => x < 0 || !Number.isInteger(x))) parti = false; }
+      const d = clona(c); d.stato = 'chiuso'; d.uf.stato = 900; let n = 0; while (P.pagamenti(d).length && n < 30) P.spunta(d, P.pagamenti(d)[0], 1000 + n++, '2026-12-24'); if (P.saldi(d).some(s => s.saldo)) pari = false;
+      const e = clona(c); e.mov.reverse(); if (!eq(saldoNomi(e), saldoNomi(c))) stesso = false;
+      const k = P.controlla(clona(c)); if (!k || !eq(saldoNomi(k), saldoNomi(c))) contr = false;
+      P.segnaCambio(c, 'USD', 2.5, 5); P.segnaCambio(c, 'IDR', 9999.99999999, 5);
+    }
+    const per = c.persone.filter(p => p.id !== P.CASSA).map(p => p.id), pesi = Object.fromEntries(per.map(k => [k, ri(1, 9999)])), pc = P.percentuali({ id: 'x' + i, per, pesi });
+    if (Object.values(pc).reduce((a, b) => a + b, 0) !== 10000) perc = false;
+  }
+  t('valute miste, 1.200 conti a caso: i saldi sommano a zero al centesimo', zero); t('valute miste: le parti di ogni movimento tornano con il suo importo', parti);
+  t('valute miste: spuntando i pagamenti si va tutti a zero', pari); t('valute miste: stesso risultato con i movimenti in altro ordine', stesso); t('valute miste: il controllo li accetta e non cambia i saldi', contr);
+  t('percentuali: la somma fa sempre 100,00', perc);
+}
+{ // ---- percentuali e quote
+  const m = { id: 'x', imp: 10000, div: 'quote', per: ['a', 'b', 'c'], pesi: { a: 50, b: 30, c: 20 } };
+  t('percentuali: 50, 30, 20', eq(P.percentuali(m), { a: 5000, b: 3000, c: 2000 }) && eq(P.quoteDi(m), { a: 5000, b: 3000, c: 2000 }));
+  const u = { ...m, pesi: { a: 1, b: 1, c: 1 } }; t('percentuali: il centesimo che avanza va alla stessa persona che lo prende nelle quote', eq(P.percentuali(u), P.quoteDi(u)) && Object.values(P.percentuali(u)).sort().join() === '3333,3333,3334');
+  const g = P.quoteDi({ id: 'g', imp: 9e14, div: 'quote', per: ['a', 'b', 'c'], pesi: { a: 9999, b: 9998, c: 7 } }); t('quote: la somma torna anche con numeri molto grandi', g.a + g.b + g.c === 9e14);
+}
+{ // ---- unione, novità, controllo
+  const a = valuta(), b = clona(a); a.mov.push(mv('g1', 11, 'spesa', 'a1', 8000, ['a1', 'b1', 'm1'], { val: 'GBP' })); b.cambi.GBP = { x: .9, u: 30 }; P.segnaCambio(b, 'CHF', .94, 31); b.mov.push(mv('g2', 32, 'spesa', 'b1', 9400, ['a1', 'b1'], { val: 'CHF' }));
+  const x = P.unisci(a, b).c, y = P.unisci(b, a).c;
+  t('unione: per ogni valuta vale il cambio più recente, da tutte e due le parti', x.cambi.GBP.x === .9 && x.cambi.CHF.x === .94 && y.cambi.GBP.x === .9 && eq(saldoNomi(x), saldoNomi(y)) && somma(x) === 0);
+  const p = clona(a), q = clona(a); p.cambi.USD = { x: 1.1, u: 50 }; q.cambi.USD = { x: 1.2, u: 50 }; t('unione: stessa ora, stesso cambio sui due telefoni', P.unisci(p, q).c.cambi.USD.x === 1.2 && P.unisci(q, p).c.cambi.USD.x === 1.2);
+  t('novità: il cambio nuovo e quello cambiato', eq(P.novita(a, x).voci, ['Cambio: 1 € = 0,80 → 0,90 GBP', 'Cambio: 1 € = 0,94 CHF']), JSON.stringify(P.novita(a, x).voci));
+  t('confronto: un cambio diverso si vede sui saldi', (() => { const d = clona(a); d.cambi.GBP.x = .5; const k = P.confronto(a, d); return eq(k.tot, [10000, 16000]) && k.saldi.length === 3; })());
+  t('versione: 4 con altre valute, 1 senza', P.versione(a) === 4 && P.versione(P.nuovoConto('X', '€', ['A', 'B'])) === 1);
+  const s = clona(a); delete s.cambi.GBP; t('controllo: un importo senza il suo cambio non passa', P.controlla(s) === null);
+  for (const [n, z] of [['zero', 0], ['negativo', -1], ['testo', '1.08'], ['nullo', null], ['troppo grande', 1e12], ['troppo piccolo', 1e-12]]) { const s = clona(a); s.cambi.GBP.x = z; t(`controllo: cambio ${n} rifiutato`, P.controlla(s) === null); }
+  const v = clona(a); v.mov[0].val = '<img>'; t('controllo: una valuta senza cambio, anche se è un testo strano, non passa', P.controlla(v) === null);
+  const w = clona(a); w.cambi = JSON.parse('{"__proto__":{"x":2,"u":1},"toString":{"x":2},"GBP":{"x":0.8,"u":10,"z":"<b>"}}'); const k = P.controlla(w); t('controllo: dei cambi restano solo sigla, valore e ora', eq(k.cambi.GBP, { x: .8, u: 10 }) && Object.getPrototypeOf(k.cambi) === Object.getPrototypeOf(P.controlla(clona(a)).cambi) && !({}).x);
+  const e = clona(a); e.mov[0].val = '€'; t('controllo: la stessa valuta del conto non è un\'altra valuta', !P.controlla(e).mov[0].val);
+  const h = clona(a); h.mov[0].imp = 1e15; t('controllo: un importo convertito fuori misura non passa', P.controlla(h) === null);
+  t('valuta del conto: ferma quando c\'è un cambio', P.valutaFissa(a) && !P.valutaFissa(P.nuovoConto('X', '€', ['A', 'B'])));
+  t('differenze: importo e valuta', P.differenze(a, a.mov[0], { ...a.mov[0], imp: 9000 }) === 'importo 80,00 → 90,00 GBP' && P.differenze(a, a.mov[0], { ...a.mov[0], val: undefined }) === 'importo 80,00 GBP → 80,00 €');
+}
+{ // ---- proposte in un'altra valuta
+  const c = P.nuovoConto('Zurigo', '€', [{ id: 'a1', nome: 'Anna' }, { id: 'm1', nome: 'Marta' }]);
+  const p = P.proponi(c, { tipo: 'nuova', mov: mv('f1', 0, 'spesa', 'm1', 4700, ['a1', 'm1'], { val: 'CHF' }), cambio: { v: 'CHF', x: .94 } }, 'm1', 100), k = P.impatto(c, p);
+  t('proposta in un\'altra valuta: l\'effetto usa il cambio che porta', k.tot[1] === 5000 && k.saldi.find(s => s.id === 'a1').a === -2500 && !c.cambi);
+  const l = P.controllaProposte(clona(P.breve(c.id, P.inAttesa(c)))); t('proposta in un\'altra valuta: viaggia nel link breve con il cambio', l.v === 4 && eq(l.prop[0].cambio, { v: 'CHF', x: .94 }) && l.prop[0].mov.val === 'CHF');
+  const d = clona(c); P.segnaCambio(d, 'CHF', 1, 50); P.decidi(d, p.id, true, 'a1', '', 200); t('proposta: se il conto ha già un cambio vale quello', d.cambi.CHF.x === 1 && P.totaleSpese(d) === 4700);
+  P.decidi(c, p.id, true, 'a1', '', 200); t('proposta approvata: il cambio entra nel conto', eq(c.cambi, { CHF: { x: .94, u: 200 } }) && P.totaleSpese(c) === 5000 && !c.prop[0].cambio && somma(c) === 0 && !!P.controlla(clona(c)));
+  const s = P.proponi(c, { tipo: 'nuova', mov: mv('f2', 0, 'spesa', 'm1', 100, ['a1', 'm1'], { val: 'DKK' }) }, 'm1', 300); t('proposta senza cambio: si può solo rifiutare', P.impatto(c, s) === null && !P.decidi(c, s.id, true, 'a1', '', 301) && P.decidi(c, s.id, false, 'a1', '', 302));
+  const r = P.proponi(c, { tipo: 'modifica', rif: 'f1', mov: { tipo: 'spesa', imp: 5000, val: null, da: 'm1', desc: '', data: '2026-12-22', div: 'uguale', per: ['a1', 'm1'], quote: null, pesi: null, cat: null } }, 'm1', 400);
+  const z = P.controllaProposte(clona(P.breve(c.id, [r]))); t('proposta di modifica: si torna alla valuta del conto, anche passando dal link', z.prop[0].mov.val === null && P.movProposto(c, z.prop[0]).val === null);
+  P.decidi(c, r.id, true, 'a1', '', 500); t('proposta di modifica approvata: la valuta sparisce dal movimento', !('val' in c.mov.find(m => m.id === 'f1')) && P.totaleSpese(c) === 5000 && eq(clona(c.mov[0]).val, undefined));
+  t('controllo: una proposta con una valuta malformata resta fuori', P.controllaProposte({ id: 'x1', prop: [{ id: 'p1', tipo: 'nuova', stato: 'attesa', mov: mv('f3', 0, 'spesa', 'm1', 100, ['a1'], { val: ' chf<' }) }] }).prop.length === 0);
+}
+{ // ---- "ho pagato"
+  const crea = () => { const c = P.nuovoConto('Cena', '€', [{ id: 'a1', nome: 'Anna' }, { id: 'l1', nome: 'Luca' }, { id: 'm1', nome: 'Marta' }]); c.mov.push(mv('s1', 5, 'spesa', 'l1', 7500, ['a1', 'l1', 'm1'])); c.stato = 'chiuso'; c.uf.stato = 100; return c; };
+  const c = crea(), pg = P.pagamenti(c), x = pg.find(p => p.da === 'm1'), p = P.proponi(c, P.pagato(c, x, 110, '2026-12-24'), 'm1', 110);
+  t('ho pagato: resta in attesa, i saldi non cambiano', P.segnato(c, x) === p && saldo(c, 'm1') === -2500 && P.pagamenti(c).length === 2);
+  P.sistema(c); t('ho pagato: a conto chiuso non viene rifiutato', p.stato === 'attesa');
+  const altra = P.proponi(c, { tipo: 'elimina', rif: 's1' }, 'm1', 111); P.sistema(c); t('a conto chiuso le altre proposte restano rifiutate', altra.stato === 'no' && altra.nota === 'Conto chiuso' && p.stato === 'attesa');
+  const l = P.controllaProposte(clona(P.breve(c.id, [p]))); t('ho pagato: passa dal link breve', l.v === 4 && l.prop.length === 1 && l.prop[0].mov.pg === true);
+  const anna = crea(), an = P.unisci(anna, l, true); t('ho pagato: arriva a chi ha il link di modifica', an.pr.nuove === 1 && P.inAttesa(an.c)[0].tipo === 'pagato');
+  t('ho pagato: con le proposte spente resta fuori', P.unisci({ ...crea(), noprop: true }, l, true).pr.fuori === 1);
+  const k = P.impatto(an.c, P.inAttesa(an.c)[0]); t('ho pagato: effetto prima di confermare', eq(k.saldi.map(s => [s.id, s.da, s.a]), [['l1', 5000, 2500], ['m1', -2500, 0]]));
+  const conf = clona(an.c); P.decidi(conf, p.id, true, 'a1', '', 200); t('ho pagato: confermato, è una spunta come le altre', P.fatti(conf).length === 1 && P.pagamenti(conf).length === 1 && saldo(conf, 'm1') === 0 && somma(conf) === 0 && conf.mov[1].pr.da === 'm1' && conf.mov[1].aut === 'm1');
+  const dir = crea(); P.spunta(dir, x, 150, '2026-12-24'); const due = P.unisci(dir, conf).c, inv = P.unisci(conf, dir).c; t('ho pagato: confermato da uno e spuntato da un altro, conta una volta', due.mov.filter(m => m.pg && !m.del).length === 1 && saldo(due, 'm1') === 0 && eq(saldoNomi(due), saldoNomi(inv)));
+  const tardi = P.unisci(dir, l, true); t('ho pagato: arriva a pagamento già spuntato, risulta confermato', tardi.pr.ok === 1 && tardi.c.prop[0].stato === 'ok' && !tardi.c.prop[0].mov && tardi.c.mov.filter(m => m.pg).length === 1);
+  const doppio = crea(); const q1 = P.proponi(doppio, P.pagato(doppio, x, 110, '2026-12-24'), 'm1', 110), q2 = P.proponi(doppio, P.pagato(doppio, x, 112, '2026-12-24'), 'l1', 112); P.decidi(doppio, q1.id, true, 'a1', '', 200); t('ho pagato: segnato da chi paga e da chi riceve, si conferma insieme', q1.stato === 'ok' && q2.stato === 'ok' && doppio.mov.filter(m => m.pg).length === 1);
+  const no = crea(), n1 = P.proponi(no, P.pagato(no, x, 110, '2026-12-24'), 'm1', 110); P.decidi(no, n1.id, false, 'a1', 'Non ancora arrivati', 200); t('ho pagato: rifiutato, si può segnare di nuovo', n1.stato === 'no' && !P.segnato(no, x) && P.pagamenti(no).length === 2 && P.proponi(no, P.pagato(no, x, 210, '2026-12-24'), 'm1', 210).mov.id === n1.mov.id);
+  const tolta = clona(conf); tolta.mov[1].del = true; tolta.mov[1].u = 300; const r1 = P.proponi(tolta, P.pagato(tolta, x, 310, '2026-12-25'), 'm1', 310); P.decidi(tolta, r1.id, true, 'a1', '', 320); t('ho pagato: una spunta tolta torna, non si raddoppia', tolta.mov.filter(m => m.pg).length === 1 && !tolta.mov[1].del && saldo(tolta, 'm1') === 0);
+  const ria = clona(an.c); ria.stato = 'aperto'; ria.uf.stato = 400; t('ho pagato: chiudendo di nuovo non si rifiuta', P.daRifiutare(ria).length === 0 && P.rifiutaTutte(ria, 'a1', 500) === 0 && P.inAttesa(ria).length === 1 && P.decidi(ria, p.id, true, 'a1', '', 600) && saldo(ria, 'm1') === 0);
+  const base = P.breve('x1', [clona(P.inAttesa(an.c)[0])]), storti = [{ tipo: 'spesa' }, { pg: false }, { per: ['l1', 'a1'] }, { per: ['m1'] }, { id: 's1' }, { val: 'USD' }, { imp: 0 }];
+  t('controllo: come "ho pagato" passa solo un pagamento del pareggio', storti.every(z => { const b = clona(base); Object.assign(b.prop[0].mov, z); return P.controllaProposte(b).prop.length === 0; }) && P.controllaProposte(clona(base)).prop.length === 1);
+}
+{ // ---- testo veloce e uscite in altre valute
+  const pers = [{ id: 'a1', nome: 'Anna' }, { id: 'b1', nome: 'Luca' }, { id: 'f1', nome: 'Franco' }], v = (s, conto = '€', note = ['DKK']) => P.testoVeloce(s, pers, false, { conto, note });
+  const att = (s, imp, val, desc, ...r) => { const x = v(s, ...r)[0]; t(`veloce: ${s}`, !x.err && x.imp === imp && x.val === val && x.desc === desc, JSON.stringify(x)); };
+  att('Anna 50 usd cena', 5000, 'USD', 'Cena'); att('Anna 50 dollari cena', 5000, 'USD', 'Cena'); att('Anna $50 cena', 5000, 'USD', 'Cena'); att('Anna 12,50£ birra', 1250, 'GBP', 'Birra'); att('Luca CHF 30 museo', 3000, 'CHF', 'Museo'); att('Franco 30 franchi museo', 3000, 'CHF', 'Museo'); att('Anna 100 dkk pane', 10000, 'DKK', 'Pane');
+  att('Anna 50 euro cena', 5000, undefined, 'Cena'); att('Anna 50€ cena', 5000, undefined, 'Cena'); att('Anna 50 euro cena', 5000, '€', 'Cena', 'USD'); att('Anna 50 cena', 5000, undefined, 'Cena', 'USD'); att('Anna 50 usd cena', 5000, undefined, 'Cena', 'USD'); att('Anna 15 dollari e 80 pizza', 1580, 'USD', 'Pizza');
+  t('veloce: un versamento in un\'altra valuta', eq(((x) => [x.tipo, x.imp, x.val, x.per])(v('Anna a Luca 20 sterline')[0]), ['versa', 2000, 'GBP', ['b1']]));
+  t('veloce: una persona che si chiama come una valuta resta una persona', P.testoVeloce('Anna 30 per Sterlina e Anna', [...pers, { id: 's1', nome: 'Sterlina' }], false, { conto: '€', note: [] })[0].val === undefined);
+  const c = valuta(); c.mov.push(mv('g1', 11, 'spesa', 'a1', 8000, ['a1', 'b1', 'm1'], { val: 'GBP', desc: 'Cena' })); const T = P.testo(c), X = P.csv(c);
+  t('testo: importo del conto e originale, con i cambi usati', T.includes('Cena - Anna: 100,00 € (80,00 GBP)') && T.includes('Cambi\n1 € = 0,80 GBP') && !T.includes('USD'));
+  t('Excel: colonne della valuta originale e cambi', X.includes('Importo;Originale;Valuta;Anna') && X.includes('Anna;100,00;80,00;GBP;') && X.includes('Cambi\r\nValuta;Per 1 €\r\nGBP;0,80'));
+  const e = P.nuovoConto('E', '€', ['A', 'B']); t('Excel: senza altre valute nessuna colonna in più', !P.csv(e).includes('Originale') && !P.csv(e).includes('Cambi') && !P.testo(e).includes('Cambi'));
 }
 console.log(`motore: ${ok} controlli passati, ${ko} falliti`);
 process.exit(ko ? 1 : 0);

@@ -389,7 +389,7 @@ function contiDoppi() { // due telefoni: stessa base, ognuno aggiunge "Marta"
     await A.tocca('[data-a=tab][data-v=saldi]', 300); await A.tocca('[data-a=estratto][data-id=cassa]', 300); t(`${et}: il foglio della Cassa`, (await A.p.evaluate(() => document.querySelector('.somma').textContent.replace(/\s+/g, ' ').trim())) === 'Versato+200,00Speso-96,00In cassa104,00 €'); await A.largo('foglio Cassa'); await A.esc();
 
     // versioni
-    await B.apriLink('x#e=j' + b64u(JSON.stringify({ id: 'futuro1', v: 4, persone: [], mov: [] })));
+    await B.apriLink('x#e=j' + b64u(JSON.stringify({ id: 'futuro1', v: 5, persone: [], mov: [] })));
     t(`${et}: conto di una versione più nuova: "Aggiorna romana"`, (await B.toast()) === 'Aggiorna romana per aprire questo conto' && await B.p.evaluate(() => !JSON.parse(localStorage.getItem('pari.v1')).conti.futuro1));
     await B.apriLink('x#p=j' + b64u(JSON.stringify({ id: 'nonho1', prop: [{ id: 'p1', tipo: 'elimina', rif: 'm1' }] }))); t(`${et}: proposte senza il conto`, (await B.toast()) === 'Sono solo proposte: apri prima il conto');
     for (const [n, x] of [['Anna', A], ['Marta', B], ['Luca', L], ['Pia', M]]) { t(`${et}: nessun errore (${n})`, x.err.length === 0, x.err); await x.cx.close(); }
