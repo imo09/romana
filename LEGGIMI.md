@@ -2,8 +2,8 @@
 
 ## Cosa c'è
 
-1. **Radice**: l'app pubblicata, versione 0.7.0 (`index.html`, `sw.js`, `manifest.webmanifest`, icone, `LICENZE.txt`, `CNAME`). `index.html` si genera: non si modifica a mano. `_config.yml` tiene fuori dal sito tutte le cartelle qui sotto.
-2. **sorgente/**: i pezzi di `index.html` (pagina, caratteri, stile, motore, icone, interfaccia, sincronizzazione). `node sorgente/unisci.js` li unisce; con `--controlla` dice se `index.html` è aggiornato. La versione sta in `interfaccia.js` (`VER`) e in `sw.js` (`CACHE`): devono coincidere.
+1. **Radice**: l'app pubblicata, versione 0.8.0 (`index.html`, `sw.js`, `manifest.webmanifest`, icone, `LICENZE.txt`, `CNAME`). `index.html` si genera: non si modifica a mano. `_config.yml` tiene fuori dal sito tutte le cartelle qui sotto.
+2. **sorgente/**: i pezzi di `index.html` (pagina, caratteri, stile, motore, icone, codice QR, interfaccia, sincronizzazione, foto). `node sorgente/unisci.js` li unisce; con `--controlla` dice se `index.html` è aggiornato. La versione sta in `interfaccia.js` (`VER`) e in `sw.js` (`CACHE`): devono coincidere.
 3. **server/**: il servizio dei conti online (`servizio.js` su Cloudflare Workers, `schema.sql` per l'archivio D1, `wrangler.jsonc` con le impostazioni). `finto.mjs` lo fa girare in locale per le prove.
 4. **prove/**: le prove da rifare a ogni versione. **prove/riferimento/**: `pari-0.2.0.html` per il motore, `romana-0.3.2.html` e `romana-0.5.1.html` per la compatibilità.
 5. **marchio/romana marchio 1.0/**: disegni, icone e misure del marchio in uso.
@@ -18,7 +18,7 @@ Servono Node 22 e Playwright con Chrome; gli script lo caricano con `require('pl
 1. **Motore**: `node prove/motore.test.js "$PWD/index.html" "$PWD/prove/riferimento/pari-0.2.0.html"`
 2. **Servizio**: `node prove/servizio.test.mjs`, contro il programma vero con un archivio in memoria.
 3. **Online**: `node prove/online.test.js index.html [cartella foto]`, più telefoni e lo stesso servizio in memoria: arrivi, conflitti, senza rete, risposte perse, chiavi rinnovate, conto tolto e rimesso, due schede, contenuti ostili.
-4. **Schermo** (4 misure, chiaro e scuro): `node prove/schermo.test.js "$PWD/index.html" [cartella foto]` e `node prove/schermo06.test.js index.html [cartella foto]`. `LARGHEZZA=390`, `TEMA=scuro` e, solo per il primo, `BLOCCO=03`, `05` o `casi` davanti al comando ne lanciano una parte.
+4. **Schermo** (4 misure, chiaro e scuro): `node prove/schermo.test.js "$PWD/index.html" [cartella foto]`; nello stesso modo `prove/schermo06.test.js` e `prove/schermo08.test.js` per ciò che è entrato con la 0.6.0 e la 0.8.0. `LARGHEZZA=390`, `TEMA=scuro` e, solo per il primo, `BLOCCO=03`, `05` o `casi` davanti al comando ne lanciano una parte.
 5. **Contrasti**: `node prove/contrasti.test.js "$PWD/index.html"`, con `scuro` o `chiaro` in coda per un tema solo.
 6. **Avvio** (6 fotogrammi dell'animazione): `node prove/avvio.js "$PWD/index.html" "$PWD/foto"`
 7. **Icone PNG** dal marchio: `python3 prove/icone.py .` (serve `rsvg-convert`).
@@ -32,11 +32,12 @@ Servono Node 22 e Playwright con Chrome; gli script lo caricano con `require('pl
 5. **Riduci movimento**.
 6. **Blocco 0.6**: conto in un'altra valuta, spesa con cambio nuovo e già noto, correzione del cambio, percentuali, testo veloce con altre valute, proposta con il suo cambio, "ho pagato" inviato, rifiutato, confermato, proposte spente.
 7. **Con la 0.5.1**: dati salvati e link di modifica si riaprono con gli stessi saldi; un conto con altre valute lì chiede di aggiornare.
-8. **Dati guasti**: link ostili e un conto rovinato non bloccano gli altri.
+8. **Blocco 0.8**: foto scelta, ridotta, salita, scaricata, proposta, tolta, cambiata, senza rete; codice QR uguale al link; cambio BCE proposto, scritto a mano, ripreso, senza rete.
+9. **Dati guasti**: link ostili e un conto rovinato non bloccano gli altri.
 
 Nelle prove la condivisione è sostituita da una variabile (`window.__sh`), così gli script leggono i link che l'app manderebbe.
 
-## Esito atteso sulla 0.7.0
+## Esito atteso sulla 0.8.0
 
 1. Motore 264, servizio 66, online 104, schermo 1.948: 0 falliti.
 2. Contrasti: 150 schermate guardate, 0 punti sotto soglia, in chiaro e in scuro.

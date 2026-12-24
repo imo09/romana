@@ -24,9 +24,10 @@ async function cifraByte(r, d, dove, z = 0) { // z: il contenuto è compresso
   const c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: legato(dove) }, await chiaveAes(r.kc, 'encrypt'), chiaro)), tutto = new Uint8Array(12 + c.length);
   tutto.set(iv); tutto.set(c, 12); return b64u(tutto);
 }
-async function decifraByte(r, s, dove) {
+async function decifraByte(r, s, dove, max) { // max: byte già pronti, come una foto. Compressa non è mai
   try {
     const u = unb64u(s), d = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.subarray(0, 12), additionalData: legato(dove) }, await chiaveAes(r.kc, 'decrypt'), u.subarray(12)));
+    if (max && (d[0] || d.length > max)) throw 0;
     return d[0] ? await passa(d.subarray(1), new DecompressionStream('deflate-raw')) : d.subarray(1);
   } catch { throw guaio('guasto'); }
 }
@@ -35,7 +36,7 @@ const guaio = (nome, altro) => Object.assign(new Error(nome), altro);
 async function chiedi(r, metodo, strada = '', x, chiave = r.km || r.kp) {
   let q, y;
   try {
-    q = await fetch(`${SERV}/c${strada === null ? '' : '/' + r.cod + strada}`, { method: metodo, cache: 'no-store', referrerPolicy: 'no-referrer', credentials: 'omit', signal: AbortSignal.timeout?.(20000),
+    q = await fetch(`${SERV}/c${strada === null ? '' : '/' + r.cod + strada}`, { method: metodo, cache: 'no-store', referrerPolicy: 'no-referrer', credentials: 'omit', signal: AbortSignal.timeout?.(strada?.startsWith('/f/') ? 90000 : 20000),
       headers: { ...(strada !== null && { Authorization: 'Bearer ' + chiave }), ...(x && { 'Content-Type': 'application/json' }) }, body: x && JSON.stringify(x) });
     if (q.status === 204) return null;
     y = await q.json();
@@ -67,7 +68,7 @@ function sincro(id, forza) {
       g.male = g.poi = 0; const x = S.rete[id]; if (x) delete x.st; g.t = ora(); giroFoto(id);
     } catch (e) {
       const n = e.message === 'richiesta' || e.message === 'ruolo' ? 'guasto' : e.message, x = S.rete[id];
-      if (FERMI.includes(n)) { if (x) { x.st = n; if (n === 'assente' && era !== 'assente,false') { for (const k in x.mie) x.mie[k] = 0; await fotoDaRifare(id); } } } // tolto dall'online con le proposte che aspettavano: se torna, si rimandano
+      if (FERMI.includes(n)) { if (x) { x.st = n; if (n === 'assente') for (const k in x.mie) x.mie[k] = 0; } } // tolto dall'online con le proposte che aspettavano: se torna, si rimandano
        else { g.male++; g.poi = ora() + Math.max(e.fra * 1000 || 0, Math.min(3e5, 5000 * 2 ** g.male)); }
     }
     g.corsa = null; const x = S.rete[id]; if (x && [x.st, !!g.male].join() !== era) { salva(); aggiornaSchermo(); }
@@ -134,7 +135,7 @@ function riscrivi(c, n) {
   const gia = new Set(c.log.map(l => l.id)), nov = n.log.filter(l => !gia.has(l.id)).map(l => l.id);
   if (nov.length) S.nov[c.id] = [...(S.nov[c.id] || []), ...nov].slice(-60);
   for (const k in c) delete c[k]; Object.assign(c, n); if (S.me[c.id]) S.me[c.id] = P.canonica(c, S.me[c.id]);
-  FOTO[c.id] = true; salva(); aggiornaSchermo();
+  salva(); aggiornaSchermo();
 }
 // quando: aprendo, tornando sull'app, dopo ogni modifica, e a intervalli mentre lo schermo è acceso
 let tB, tS, tocco = ora();
@@ -162,7 +163,7 @@ async function mettiOnline(c) { // la prima volta, oppure di nuovo con gli stess
     const n = P.controlla(copiaDi(c)); if (!n) { toast('Questo conto ha dati che non tornano: non può andare online'); return false; }
     salva(); const y = await chiedi(r, 'POST', null, { cod: r.cod, dati: await preparaDati(r, n), hm: await impronta(r.km), hp: await impronta(r.kp) });
     if (!S.conti[id]) return false;
-    if (y.ver) await fotoDaRifare(id); FOTO[id] = true; // conto appena nato: le foto risalgono
+    giroF(id).da = true; // conto appena nato: le foto devono salire
     delete S.tent[id]; delete r.st; S.rete[id] = { ...r, ver: y.ver, np: 0, h: y.ver ? P.forma(n) : '' }; giro(id).male = 0; salva(); sincro(id); return true;
   } catch (e) { toast(e.message === 'esiste' ? 'Il link è stato rinnovato: può rimetterlo online chi ha quello nuovo' : perche(e)); return false; }
 }

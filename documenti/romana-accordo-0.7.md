@@ -16,6 +16,8 @@ Disegno comune del punto 13 di `romana-progetto-0.6.md`: il formato dei dati (in
 10. **Pagamento segnato da chi partecipa**: proposta di tipo `pagato`, con `mov` completo: `tipo: 'versa'`, `pg: true`, un solo destinatario, `id` uguale a quello che avrebbe la spunta fatta da chi modifica (`pg-da-a-importo-chiusura`). Alla conferma l'`id` si ricalcola sulla chiusura attuale, e si conferma solo se il pagamento è ancora fra quelli da fare. Così la conferma e la spunta diretta sono lo stesso movimento e non si sommano.
 11. **Percentuali**: nessun campo nuovo, si calcolano da `pesi`. `pesi` sono interi da 1 a 9999.
     - **Controlli in lettura** (`controlla`): chi paga e chi divide sono fra le persone del conto; almeno una persona divide; a importi le parti fanno il totale; le date sono giorni veri; le ore sono intere; le sigle non contengono `< > & " '`.
+    - **Foto** (dalla 0.8.0): `foto` nel movimento è il codice dell'immagine: `f` e i primi 20 byte, in esadecimale, dell'impronta SHA-256 di `id del conto/` seguito dal jpeg. `fu` è l'ora in cui la foto è cambiata: nell'unione foto e resto del movimento seguono ognuno la propria ora. In una proposta di modifica `null` vuol dire toglierla. Se `foto` manca, la foto resta com'è. La 0.7.0 conserva `foto` senza mostrarla e toglie `fu`; la versione dei dati non cambia.
+    - **Cambio BCE** (dalla 0.8.0): è scritto in `cambi` come gli altri, senza segno di provenienza.
 12. **Proposte**: di una proposta si tengono solo i campi conosciuti, al massimo 12.000 caratteri; un conto ne conserva al massimo 1.000, comprese quelle decise. Una proposta ritirata resta come segno, senza contenuto.
 
 ## Richieste al servizio
@@ -33,6 +35,7 @@ Disegno comune del punto 13 di `romana-progetto-0.6.md`: il formato dei dati (in
 | `PUT /c/:cod` | `km` | `ver` di partenza, `dati`, `prese`, e per rinnovare i link `hm` e `hp` | `ver` nuovo, oppure 409 `versione` |
 | `PUT /c/:cod/p/:id` | `km` o `kp` | `dati` della proposta | 204, oppure 429 `piena` con 200 proposte in attesa |
 | `DELETE /c/:cod` | `km` | niente | 204; resta solo l'impronta di chi può rimetterlo |
+| `GET /c/:cod/f` | `km` o `kp` | niente | `f`: codici delle foto presenti |
 | `GET, PUT, DELETE /c/:cod/f/:id` | `km` o `kp`; per togliere solo `km` | `dati` della foto | `dati` oppure 204; 507 `pieno` |
 | `GET /cambi` | nessuna | niente | `data`, `base: 'EUR'`, `x: { USD: 1.08, ... }` |
 
@@ -49,5 +52,5 @@ Disegno comune del punto 13 di `romana-progetto-0.6.md`: il formato dei dati (in
 | 429 | `troppe`, `piena` | aspetta il tempo indicato in `Retry-After` |
 | 5xx | `servizio` | come senza rete: "Non ancora aggiornato" |
 
-20. **Limiti**: 500.000 caratteri cifrati per conto, 20.000 per proposta, 420.000 per foto; 200 proposte in attesa e 100 foto per conto; 1.000 foto e 500 conti nuovi al giorno in tutto; 300 richieste al minuto per indirizzo di rete, 10 per i conti nuovi.
+20. **Limiti**: 500.000 caratteri cifrati per conto, 20.000 per proposta, 420.000 per foto; 200 proposte in attesa e 100 foto per conto; 1.000 foto e 500 conti nuovi al giorno in tutto; 300 richieste e 30 foto mandate al minuto per indirizzo di rete, 10 per i conti nuovi.
 21. **Conti fermi**: dopo 730 giorni senza aperture si cancellano dal servizio. `visto` si aggiorna al massimo una volta al giorno.

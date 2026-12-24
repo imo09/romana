@@ -22,7 +22,7 @@ Prima metà della fase B: il conto sta online, cifrato, e si aggiorna da solo su
 ## Servizio
 
 12. **Archivio**: D1 `romana`, giurisdizione Unione europea, creato con lo schema di `server/schema.sql` [fatto].
-13. **Programma**: `server/servizio.js`, indirizzo `https://romana.nautargo.workers.dev`. Da caricare: Cloudflare lo rifiuta finché l'email del conto non è verificata [aperto].
+13. **Programma**: `server/servizio.js`, indirizzo `https://romana.nautargo.workers.dev`. Caricato il 24/12/2026 e provato con più telefoni simulati sull'app pubblicata [fatto].
 14. **Aggiornarlo**: `cd server && npx wrangler deploy`. Se cambia `schema.sql`, prima `npx wrangler d1 execute romana --remote --file schema.sql`.
 15. **Senza servizio**: l'app funziona sul telefono; "Metti online" risponde che serve la rete e non perde nulla.
 

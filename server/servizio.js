@@ -81,6 +81,7 @@ async function togli(db, cod, c, ora) {
   return rispondi(204);
 }
 // foto degli scontrini: chi partecipa può aggiungerne, nessuno può sostituirne una, solo chi modifica le toglie
+async function elencoFoto(db, cod) { return rispondi(200, { f: (await db.prepare('SELECT id FROM foto WHERE cod = ?').bind(cod).all()).results.map(x => x.id) }); }
 async function foto(db, cod, c, id, req) {
   if (!ID.test(id)) throw new Errore(400, 'richiesta');
   if (req.method === 'GET') { const x = await db.prepare('SELECT dati FROM foto WHERE cod = ? AND id = ?').bind(cod, id).first(); if (!x) throw new Errore(404, 'foto'); return rispondi(200, x); }
@@ -124,6 +125,8 @@ async function smista(req, env, dopo) {
   if (p.length === 2 && m === 'PUT') return salva(db, cod, c, await corpo(req), ora);
   if (p.length === 2 && m === 'DELETE') return togli(db, cod, c, ora);
   if (p.length === 4 && p[2] === 'p' && m === 'PUT') return proponi(db, cod, p[3], await corpo(req));
+  if (p.length === 3 && p[2] === 'f' && m === 'GET') return elencoFoto(db, cod);
+  if (p.length === 4 && p[2] === 'f' && m === 'PUT') await limita(env.FRENO_FOTO, ip);
   if (p.length === 4 && p[2] === 'f' && ['GET', 'PUT', 'DELETE'].includes(m)) return foto(db, cod, c, p[3], req);
   throw new Errore(404, 'strada');
 }
