@@ -1,0 +1,2 @@
+# GitHub Pages pubblica la radice del ramo main: qui si dice cosa resta fuori dal sito
+exclude: [documenti, marchio, prove, server, sorgente, LEGGIMI.md, README.md]

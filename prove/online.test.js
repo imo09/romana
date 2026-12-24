@@ -1,4 +1,4 @@
-// conto online, con più telefoni: node prove/online.test.js app/index.html [cartella foto]
+// conto online, con più telefoni: node prove/online.test.js index.html [cartella foto]
 const { chromium } = require('playwright'), path = require('path'), R = require('./rete.js');
 const FILE = 'file://' + path.resolve(process.argv[2]), FOTO = process.argv[3];
 const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);

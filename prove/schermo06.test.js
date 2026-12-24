@@ -1,5 +1,5 @@
 // prove in Chromium di quello che entra con la 0.6.0: altre valute, percentuali, "ho pagato"
-// uso: node prove/schermo06.test.js app/index.html [cartella foto]; LARGHEZZA e TEMA come in schermo.test.js
+// uso: node prove/schermo06.test.js index.html [cartella foto]; LARGHEZZA e TEMA come in schermo.test.js
 const { chromium } = require('playwright'), path = require('path'), R = require('./rete.js');
 const FILE = 'file://' + path.resolve(process.argv[2]), FOTO = process.argv[3], V051 = 'file://' + path.join(__dirname, 'riferimento', 'romana-0.5.1.html');
 const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -128,7 +128,7 @@ const TEMI = [false, true].filter(s => !process.env.TEMA || process.env.TEMA ===
   if (MISURE.some(([w]) => w === 390) && TEMI.includes(false)) { // ---- un conto guasto non blocca gli altri
     const A = await telefono('guasto', [390, 844], false), { p } = A; await A.tocca('[data-a=esempio]:not([data-v])', 250); const buono = await A.dati(), manda = async (x) => A.apriLink(await R.metti(sv, (r) => ({ kp: r.kp, c: x })));
     const mov = { ...buono.mov[0], id: 'zz1' }, b = (id, x, y = {}) => ({ ...buono, id, prop: [], mov: [{ ...mov, ...x }], ...y });
-    for (const [nome, x] of [['importo enorme', b('g1', { imp: 1e17 + 16 })], ['chi divide non esiste', b('g2', { per: ['nessuno'] })]]) { await manda(x); t(`link ostile: ${nome}`, (await A.toast()) === 'Link non valido' && (await A.dati()).id === buono.id, await A.toast()); }
+    for (const [nome, x] of [['importo enorme', b('g1', { imp: 1e17 + 16 })], ['chi divide non esiste', b('g2', { per: ['nessuno'] })]]) { await manda(x); t(`link ostile: ${nome}`, (await A.uno('.foglio .corpo')).startsWith('Il link è incompleto o rovinato') && (await A.dati()).id === buono.id, await A.toast()); await A.esc(); }
     await manda(b('g3', { data: ['2026-12-01'], div: 'quote', pesi: Object.fromEntries(mov.per.map(k => [k, 1e308])) })); t('link ostile: date e quote impossibili si leggono pulite', (await A.toast()) === 'Conto aperto'); await A.esc();
     await manda(b('g4', {}, { valuta: '<style>', nome: 'Strano' })); await A.esc(); await A.tocca('[data-a=conti]', 250); t('link ostile: una sigla con codice non rompe l\'elenco', await p.evaluate(() => document.querySelectorAll('[data-a=apri]').length === 3 && !document.querySelector('#app style') && !!document.querySelector('[data-a=nuovoConto]')));
     await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('pari.v1')); S.conti.g4.mov.push(null); S.ultimo = 'g4'; localStorage.setItem('pari.v1', JSON.stringify(S)); }); await p.reload(); await p.waitForTimeout(300);
