@@ -12,6 +12,9 @@ const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 let seme = 12345; const rnd = () => (seme = (seme * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff, ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const clona = (x) => JSON.parse(JSON.stringify(x));
 const norma = (c) => { const x = clona(c); x.persone.sort((a, b) => a.id < b.id ? -1 : 1); x.mov.sort((a, b) => a.id < b.id ? -1 : 1); x.log.sort((a, b) => a.t - b.t || (a.id < b.id ? -1 : 1)); return x; };
+// quello che passa dalla cassetta del servizio: ogni proposta controllata da sola, poi accolta da chi modifica
+const cass = (L) => ({ prop: L.map(p => P.controllaProposta(clona(p))).filter(p => p && p.stato === 'attesa' && !p.del) });
+const arriva = (c, l) => { const d = P.cassetta(clona(c), clona(l.prop), 1e13), era = (id) => (c.prop || []).find(p => p.id === id), n = (st) => (d.prop || []).filter(p => p.stato === st && l.prop.some(x => x.id === p.id) && !eq(era(p.id), p)).length; return { c: d, pr: { nuove: n('attesa'), ok: n('ok'), no: n('no') } }; };
 const saldoNomi = (c) => Object.fromEntries(P.saldi(c).map(s => [s.nome, s.saldo]).sort());
 
 // ---- importi e divisioni
@@ -304,32 +307,31 @@ const gelati = () => ({ tipo: 'nuova', mov: mv('g1', 0, 'spesa', 'm1', 1200, ['a
 { // viaggio: Marta propone, manda il link breve, Anna approva e rimanda il conto
   const anna = contoRuoli(), marta = clona(anna);
   const p = P.proponi(marta, gelati(), 'm1', 100);
-  const link = P.controllaProposte(clona({ id: marta.id, prop: P.inAttesa(marta) }));
-  t('link breve: solo le proposte, non il conto', link && link.id === anna.id && link.prop.length === 1 && !('mov' in link) && !('persone' in link));
-  const arr = P.unisci(anna, link);
-  t('link breve: la proposta arriva a chi approva, il resto non cambia', arr.pr.nuove === 1 && P.inAttesa(arr.c).length === 1 && eq(arr.c.mov, anna.mov) && eq(arr.c.persone, anna.persone) && arr.nuovi === 0 && arr.c.v === 3);
-  t('link breve: aprirlo due volte non raddoppia', P.unisci(arr.c, link).pr.nuove === 0 && P.inAttesa(P.unisci(arr.c, link).c).length === 1);
+  const link = cass(P.inAttesa(marta));
+  const arr = arriva(anna, link);
+  t('cassetta: la proposta arriva a chi approva, il resto non cambia', arr.pr.nuove === 1 && P.inAttesa(arr.c).length === 1 && eq(arr.c.mov, anna.mov) && eq(arr.c.persone, anna.persone) && P.versione(arr.c) === 3);
+  t('cassetta: aprirlo due volte non raddoppia', arriva(arr.c, link).pr.nuove === 0 && P.inAttesa(arriva(arr.c, link).c).length === 1);
   const A = arr.c; P.decidi(A, p.id, true, 'a1', '', 200); A.log.push({ id: 'l9', t: 200, a: 'Anna', x: 'ha approvato la proposta di Marta: aggiunto Gelati 12,00 € (Marta)' });
   const torna = P.unisci(marta, A), verso2 = P.unisci(A, marta);
   t('ritorno: la proposta di Marta risulta approvata ed è un movimento', torna.pr.ok === 1 && torna.pr.no === 0 && torna.nuovi === 1 && P.inAttesa(torna.c).length === 0 && P.movimenti(torna.c).some(m => m.id === 'g1' && m.pr.chi === 'a1'));
   t('ritorno: stesso risultato nei due versi', eq(norma(torna.c), norma(verso2.c)) && eq(torna.c.prop, verso2.c.prop));
   // rifiuto che torna
-  const anna2 = P.unisci(contoRuoli(), link).c; P.decidi(anna2, p.id, false, 'a1', 'Già segnati', 300);
+  const anna2 = arriva(contoRuoli(), link).c; P.decidi(anna2, p.id, false, 'a1', 'Già segnati', 300);
   const no = P.unisci(marta, anna2);
   t('ritorno: la proposta rifiutata torna con la nota', no.pr.no === 1 && no.c.prop[0].stato === 'no' && no.c.prop[0].nota === 'Già segnati' && P.movimenti(no.c).length === 2);
   // due approvatori approvano la stessa proposta su due telefoni
-  const A1 = P.unisci(contoRuoli(), link).c, A2 = clona(A1); P.decidi(A1, p.id, true, 'a1', '', 400); P.decidi(A2, p.id, true, 'b1', '', 410);
+  const A1 = arriva(contoRuoli(), link).c, A2 = clona(A1); P.decidi(A1, p.id, true, 'a1', '', 400); P.decidi(A2, p.id, true, 'b1', '', 410);
   const due = P.unisci(A1, A2), eud = P.unisci(A2, A1);
   t('due approvazioni della stessa proposta: un solo movimento', P.movimenti(due.c).filter(m => m.id === 'g1').length === 1 && P.movimenti(due.c).length === 3 && eq(norma(due.c), norma(eud.c)) && due.c.mov.find(m => m.id === 'g1').pr.chi === 'b1');
   // dati sporchi
-  t('link breve: quello che non è una proposta viene scartato', P.controllaProposte({ id: 'x1', prop: [{ id: 'p1', tipo: 'nuova', mov: { id: 'm', da: 'a', imp: -5 } }, { id: 'p2', tipo: 'boh', rif: 's1' }, { id: 'p3', tipo: 'elimina', rif: '<s>' }, { id: 'p4', tipo: 'elimina', rif: 's1', stato: 'ok' }, { id: 'p5', tipo: 'elimina', rif: 's1', da: 'm1', nota: 'x'.repeat(500) }] }).prop.map(x => x.id).join() === 'p5');
-  t('link breve: non valido', P.controllaProposte({ id: '<x>', prop: [] }) === null && P.controllaProposte({ id: 'a' }) === null && P.controllaProposte(null) === null);
+  t('cassetta: quello che non è una proposta viene scartato', cass([{ id: 'p1', tipo: 'nuova', mov: { id: 'm', da: 'a', imp: -5 } }, { id: 'p2', tipo: 'boh', rif: 's1' }, { id: 'p3', tipo: 'elimina', rif: '<s>' }, { id: 'p4', tipo: 'elimina', rif: 's1', stato: 'ok' }, { id: 'p5', tipo: 'elimina', rif: 's1', da: 'm1', nota: 'x'.repeat(500) }]).prop.map(x => x.id).join() === 'p5');
+  t('cassetta: non è una proposta', [null, 5, {}, [], { id: '<x>', tipo: 'elimina', rif: 's1' }].every(x => P.controllaProposta(x) === null));
   t('controllo: le proposte passano pulite', (() => { const k = P.controlla(clona(marta)); return k.prop.length === 1 && k.prop[0].mov.desc === 'Gelati' && k.prop[0].stato === 'attesa' && P.versione(k) === 3; })());
   t('controllo: un conto senza proposte non ne acquista', !('prop' in P.controlla(clona(contoRuoli()))) && !('prop' in P.unisci(contoRuoli(), contoRuoli()).c));
 }
 { // versioni e casi di bordo
   const c = contoRuoli(); c.v = P.VD + 1;
-  t('versione: un conto più nuovo viene rifiutato', P.troppoNuovo(c) && P.controlla(clona(c)) === null && P.controllaProposte({ id: 'a', v: P.VD + 1, prop: [] }) === null);
+  t('versione: un conto più nuovo viene rifiutato', P.troppoNuovo(c) && P.controlla(clona(c)) === null);
   t('versione: 1 senza funzioni nuove, 2 con la Cassa, 3 con proposte', P.versione(P.esempio('2026-12-22', '2026-12-21')) === 1 && (() => { const x = P.esempio('2026-12-22', '2026-12-21'); P.proponi(x, gelati(), x.persone[0].id, 5); return P.versione(x) === 3; })() && P.versione(contoCassa()) === 2);
   t('versione: la 0.3.2 e la 0.2 si aprono senza perdere nulla', (() => { const v0 = P0.esempio('2026-12-22', '2026-12-21'), k = P.controlla(clona(v0)); return k && eq(k.mov.map(m => m.imp), v0.mov.map(m => m.imp)) && eq(P.saldi(k), P0.saldi(v0)) && k.v === 1 && !P.haCassa(k); })());
   // la proposta usa la Cassa, che intanto è stata spenta: approvandola torna accesa
@@ -387,8 +389,8 @@ const nuovaSpesa = (id, t, da, imp, per, altro) => ({ tipo: 'nuova', mov: mv(id,
   // una persona tolta nel frattempo torna
   const h = contoRuoli(); h.persone.push({ id: 'gg', nome: 'Gino', u: 5, del: true }); const w = P.proponi(h, { tipo: 'persona', per: g }, 'm1', 100); P.decidi(h, w.id, true, 'a1', '', 200);
   t('persona proposta che era stata tolta: torna attiva', P.persone(h).some(x => x.id === 'gg'));
-  const lk = P.controllaProposte(clona({ id: c.id, v: 3, prop: [{ id: 'x1', tipo: 'persona', per: g, da: 'm1' }, { id: 'x2', tipo: 'persona', per: { id: 'cc', nome: 'Fondo comune' } }, { id: 'x3', tipo: 'persona', per: { id: P.CASSA, nome: 'Pia' } }, { ...nuovaSpesa('g5', 0, 'gg', 5, ['gg']), id: 'x4', pers: [g, { id: '<b>', nome: 'No' }] }] }));
-  t('link breve: le persone viaggiano, i nomi vietati e gli id non validi no', eq(lk.prop.map(x => x.id), ['x1', 'x4']) && eq(lk.prop[1].pers, [g]), JSON.stringify(lk));
+  const lk = cass([{ id: 'x1', tipo: 'persona', per: g, da: 'm1' }, { id: 'x2', tipo: 'persona', per: { id: 'cc', nome: 'Fondo comune' } }, { id: 'x3', tipo: 'persona', per: { id: P.CASSA, nome: 'Pia' } }, { ...nuovaSpesa('g5', 0, 'gg', 5, ['gg']), id: 'x4', pers: [g, { id: '<b>', nome: 'No' }] }]);
+  t('cassetta: le persone viaggiano, i nomi vietati e gli id non validi no', eq(lk.prop.map(x => x.id), ['x1', 'x4']) && eq(lk.prop[1].pers, [g]), JSON.stringify(lk));
 }
 { // ---- nomi vietati
   t('nomi vietati', ['Cassa', ' fondo ', 'COMUNE', 'cassa  comune', 'Fondo Comune', 'tutti'].every(P.vietato) && !['Tutta', 'Cassandra', 'Fondoro', 'Anna', ''].some(P.vietato));
@@ -403,18 +405,10 @@ const nuovaSpesa = (id, t, da, imp, per, altro) => ({ tipo: 'nuova', mov: mv(id,
 }
 { // ---- proposte spente
   const c = contoRuoli(); P.proponi(c, gelati(), 'm1', 90); c.noprop = true; c.uf.noprop = 100;
-  const altra = { id: 'pz', c: 120, u: 120, stato: 'attesa', da: 'm1', tipo: 'elimina', rif: 's1' }, link = P.controllaProposte({ id: c.id, prop: [altra] });
-  const u = P.unisci(c, link, true);
-  t('proposte spente: quelle nuove restano fuori, quella già arrivata resta da decidere', u.pr.fuori === 1 && u.pr.nuove === 0 && P.inAttesa(u.c).length === 1 && P.inAttesa(u.c)[0].mov.desc === 'Gelati');
-  const conto = clona(c); conto.prop.push(altra); t('proposte spente: fuori anche se viaggiano nel link "partecipa"', P.unisci(c, conto, true).pr.fuori === 1 && P.unisci(c, conto).pr.nuove === 1);
-  const marta = contoRuoli(); marta.id = c.id; P.proponi(marta, { tipo: 'elimina', rif: 's2' }, 'm1', 95);
-  const um = P.unisci(marta, c, true); t('proposte spente: chi partecipa lo riceve e tiene le sue', um.c.noprop === true && um.c.prop.length === 2 - (um.pr.fuori) && um.c.prop.some(p => p.rif === 's2'));
+  const altra = { id: 'pz', c: 120, u: 120, stato: 'attesa', da: 'm1', tipo: 'elimina', rif: 's1' }, link = cass([altra]);
+  const u = arriva(c, link);
+  t('proposte spente: quelle nuove tornano rifiutate, quella già arrivata resta da decidere', u.pr.no === 1 && u.pr.nuove === 0 && P.inAttesa(u.c).length === 1 && P.inAttesa(u.c)[0].mov.desc === 'Gelati' && u.c.prop.find(p => p.id === 'pz').nota === 'Proposte spente');
   const r = clona(c); delete r.noprop; r.uf.noprop = 200; t('proposte riaccese: vince la scelta più recente', !P.unisci(c, r).c.noprop && P.unisci(r, c).c.uf.noprop === 200 && !P.unisci(r, c).c.noprop && P.versione(c) === 3);
-}
-{ // ---- link rinnovati
-  const c = contoRuoli(), v = c.id; P.proponi(c, gelati(), 'm1', 90); c.log.push({ id: 'l1', t: 5, a: 'Anna', x: 'ha creato il conto' }); const pre = clona(c); P.rinnova(c); const v2 = c.id; P.rinnova(c);
-  t('rinnovo: identificativo nuovo, ricorda i vecchi, il resto passa', c.id !== v && eq(c.ex, [v, v2]) && eq(c.mov, pre.mov) && eq(c.prop, pre.prop) && eq(c.log, pre.log) && P.versione(c) === 3);
-  const k = P.controlla(clona(c)); t('rinnovo: i vecchi identificativi passano il controllo, quelli non validi no', eq(k.ex, [v, v2]) && P.controlla({ ...clona(c), ex: ['<x>', c.id, 3] }).ex === undefined);
 }
 { // ---- confronto e novità all'arrivo
   const a = contoRuoli(), b = clona(a);
@@ -527,14 +521,14 @@ const valuta = () => { const c = P.nuovoConto('Londra', '€', [{ id: 'a1', nome
   const c = P.nuovoConto('Zurigo', '€', [{ id: 'a1', nome: 'Anna' }, { id: 'm1', nome: 'Marta' }]);
   const p = P.proponi(c, { tipo: 'nuova', mov: mv('f1', 0, 'spesa', 'm1', 4700, ['a1', 'm1'], { val: 'CHF' }), cambio: { v: 'CHF', x: .94 } }, 'm1', 100), k = P.impatto(c, p);
   t('proposta in un\'altra valuta: l\'effetto usa il cambio che porta', k.tot[1] === 5000 && k.saldi.find(s => s.id === 'a1').a === -2500 && !c.cambi);
-  const l = P.controllaProposte(clona(P.breve(c.id, P.inAttesa(c)))); t('proposta in un\'altra valuta: viaggia nel link breve con il cambio', l.v === 4 && eq(l.prop[0].cambio, { v: 'CHF', x: .94 }) && l.prop[0].mov.val === 'CHF');
+  const l = cass(P.inAttesa(c)); t('proposta in un\'altra valuta: viaggia con il cambio', eq(l.prop[0].cambio, { v: 'CHF', x: .94 }) && l.prop[0].mov.val === 'CHF');
   const d = clona(c); P.segnaCambio(d, 'CHF', 1, 50); P.decidi(d, p.id, true, 'a1', '', 200); t('proposta: se il conto ha già un cambio vale quello', d.cambi.CHF.x === 1 && P.totaleSpese(d) === 4700);
   P.decidi(c, p.id, true, 'a1', '', 200); t('proposta approvata: il cambio entra nel conto', eq(c.cambi, { CHF: { x: .94, u: 200 } }) && P.totaleSpese(c) === 5000 && !c.prop[0].cambio && somma(c) === 0 && !!P.controlla(clona(c)));
   const s = P.proponi(c, { tipo: 'nuova', mov: mv('f2', 0, 'spesa', 'm1', 100, ['a1', 'm1'], { val: 'DKK' }) }, 'm1', 300); t('proposta senza cambio: si può solo rifiutare', P.impatto(c, s) === null && !P.decidi(c, s.id, true, 'a1', '', 301) && P.decidi(c, s.id, false, 'a1', '', 302));
   const r = P.proponi(c, { tipo: 'modifica', rif: 'f1', mov: { tipo: 'spesa', imp: 5000, val: null, da: 'm1', desc: '', data: '2026-12-22', div: 'uguale', per: ['a1', 'm1'], quote: null, pesi: null, cat: null } }, 'm1', 400);
-  const z = P.controllaProposte(clona(P.breve(c.id, [r]))); t('proposta di modifica: si torna alla valuta del conto, anche passando dal link', z.prop[0].mov.val === null && P.movProposto(c, z.prop[0]).val === null);
+  const z = cass([r]); t('proposta di modifica: si torna alla valuta del conto, anche passando dal link', z.prop[0].mov.val === null && P.movProposto(c, z.prop[0]).val === null);
   P.decidi(c, r.id, true, 'a1', '', 500); t('proposta di modifica approvata: la valuta sparisce dal movimento', !('val' in c.mov.find(m => m.id === 'f1')) && P.totaleSpese(c) === 5000 && eq(clona(c.mov[0]).val, undefined));
-  t('controllo: una proposta con una valuta malformata resta fuori', P.controllaProposte({ id: 'x1', prop: [{ id: 'p1', tipo: 'nuova', stato: 'attesa', mov: mv('f3', 0, 'spesa', 'm1', 100, ['a1'], { val: ' chf<' }) }] }).prop.length === 0);
+  t('controllo: una proposta con una valuta malformata resta fuori', cass([{ id: 'p1', tipo: 'nuova', stato: 'attesa', mov: mv('f3', 0, 'spesa', 'm1', 100, ['a1'], { val: ' chf<' }) }]).prop.length === 0);
 }
 { // ---- "ho pagato"
   const crea = () => { const c = P.nuovoConto('Cena', '€', [{ id: 'a1', nome: 'Anna' }, { id: 'l1', nome: 'Luca' }, { id: 'm1', nome: 'Marta' }]); c.mov.push(mv('s1', 5, 'spesa', 'l1', 7500, ['a1', 'l1', 'm1'])); c.stato = 'chiuso'; c.uf.stato = 100; return c; };
@@ -542,19 +536,19 @@ const valuta = () => { const c = P.nuovoConto('Londra', '€', [{ id: 'a1', nome
   t('ho pagato: resta in attesa, i saldi non cambiano', P.segnato(c, x) === p && saldo(c, 'm1') === -2500 && P.pagamenti(c).length === 2);
   P.sistema(c); t('ho pagato: a conto chiuso non viene rifiutato', p.stato === 'attesa');
   const altra = P.proponi(c, { tipo: 'elimina', rif: 's1' }, 'm1', 111); P.sistema(c); t('a conto chiuso le altre proposte restano rifiutate', altra.stato === 'no' && altra.nota === 'Conto chiuso' && p.stato === 'attesa');
-  const l = P.controllaProposte(clona(P.breve(c.id, [p]))); t('ho pagato: passa dal link breve', l.v === 4 && l.prop.length === 1 && l.prop[0].mov.pg === true);
-  const anna = crea(), an = P.unisci(anna, l, true); t('ho pagato: arriva a chi ha il link di modifica', an.pr.nuove === 1 && P.inAttesa(an.c)[0].tipo === 'pagato');
-  t('ho pagato: con le proposte spente resta fuori', P.unisci({ ...crea(), noprop: true }, l, true).pr.fuori === 1);
+  const l = cass([p]); t('ho pagato: passa dal link breve', l.prop.length === 1 && l.prop[0].mov.pg === true);
+  const anna = crea(), an = arriva(anna, l); t('ho pagato: arriva a chi ha il link di modifica', an.pr.nuove === 1 && P.inAttesa(an.c)[0].tipo === 'pagato');
+  t('ho pagato: con le proposte spente torna rifiutato', arriva({ ...crea(), noprop: true }, l).pr.no === 1);
   const k = P.impatto(an.c, P.inAttesa(an.c)[0]); t('ho pagato: effetto prima di confermare', eq(k.saldi.map(s => [s.id, s.da, s.a]), [['l1', 5000, 2500], ['m1', -2500, 0]]));
   const conf = clona(an.c); P.decidi(conf, p.id, true, 'a1', '', 200); t('ho pagato: confermato, è una spunta come le altre', P.fatti(conf).length === 1 && P.pagamenti(conf).length === 1 && saldo(conf, 'm1') === 0 && somma(conf) === 0 && conf.mov[1].pr.da === 'm1' && conf.mov[1].aut === 'm1');
   const dir = crea(); P.spunta(dir, x, 150, '2026-12-24'); const due = P.unisci(dir, conf).c, inv = P.unisci(conf, dir).c; t('ho pagato: confermato da uno e spuntato da un altro, conta una volta', due.mov.filter(m => m.pg && !m.del).length === 1 && saldo(due, 'm1') === 0 && eq(saldoNomi(due), saldoNomi(inv)));
-  const tardi = P.unisci(dir, l, true); t('ho pagato: arriva a pagamento già spuntato, risulta confermato', tardi.pr.ok === 1 && tardi.c.prop[0].stato === 'ok' && !tardi.c.prop[0].mov && tardi.c.mov.filter(m => m.pg).length === 1);
+  const tardi = arriva(dir, l); t('ho pagato: arriva a pagamento già spuntato, risulta confermato', tardi.pr.ok === 1 && tardi.c.prop[0].stato === 'ok' && !tardi.c.prop[0].mov && tardi.c.mov.filter(m => m.pg).length === 1);
   const doppio = crea(); const q1 = P.proponi(doppio, P.pagato(doppio, x, 110, '2026-12-24'), 'm1', 110), q2 = P.proponi(doppio, P.pagato(doppio, x, 112, '2026-12-24'), 'l1', 112); P.decidi(doppio, q1.id, true, 'a1', '', 200); t('ho pagato: segnato da chi paga e da chi riceve, si conferma insieme', q1.stato === 'ok' && q2.stato === 'ok' && doppio.mov.filter(m => m.pg).length === 1);
   const no = crea(), n1 = P.proponi(no, P.pagato(no, x, 110, '2026-12-24'), 'm1', 110); P.decidi(no, n1.id, false, 'a1', 'Non ancora arrivati', 200); t('ho pagato: rifiutato, si può segnare di nuovo', n1.stato === 'no' && !P.segnato(no, x) && P.pagamenti(no).length === 2 && P.proponi(no, P.pagato(no, x, 210, '2026-12-24'), 'm1', 210).mov.id === n1.mov.id);
   const tolta = clona(conf); tolta.mov[1].del = true; tolta.mov[1].u = 300; const r1 = P.proponi(tolta, P.pagato(tolta, x, 310, '2026-12-25'), 'm1', 310); P.decidi(tolta, r1.id, true, 'a1', '', 320); t('ho pagato: una spunta tolta torna, non si raddoppia', tolta.mov.filter(m => m.pg).length === 1 && !tolta.mov[1].del && saldo(tolta, 'm1') === 0);
   const ria = clona(an.c); ria.stato = 'aperto'; ria.uf.stato = 400; t('ho pagato: chiudendo di nuovo non si rifiuta', P.daRifiutare(ria).length === 0 && P.rifiutaTutte(ria, 'a1', 500) === 0 && P.inAttesa(ria).length === 1 && P.decidi(ria, p.id, true, 'a1', '', 600) && saldo(ria, 'm1') === 0);
-  const base = P.breve('x1', [clona(P.inAttesa(an.c)[0])]), storti = [{ tipo: 'spesa' }, { pg: false }, { per: ['l1', 'a1'] }, { per: ['m1'] }, { id: 's1' }, { val: 'USD' }, { imp: 0 }];
-  t('controllo: come "ho pagato" passa solo un pagamento del pareggio', storti.every(z => { const b = clona(base); Object.assign(b.prop[0].mov, z); return P.controllaProposte(b).prop.length === 0; }) && P.controllaProposte(clona(base)).prop.length === 1);
+  const base = { prop: [clona(P.inAttesa(an.c)[0])] }, storti = [{ tipo: 'spesa' }, { pg: false }, { per: ['l1', 'a1'] }, { per: ['m1'] }, { id: 's1' }, { val: 'USD' }, { imp: 0 }];
+  t('controllo: come "ho pagato" passa solo un pagamento del pareggio', storti.every(z => { const b = clona(base); Object.assign(b.prop[0].mov, z); return cass(b.prop).prop.length === 0; }) && cass(base.prop).prop.length === 1);
 }
 { // ---- testo veloce e uscite in altre valute
   const pers = [{ id: 'a1', nome: 'Anna' }, { id: 'b1', nome: 'Luca' }, { id: 'f1', nome: 'Franco' }], v = (s, conto = '€', note = ['DKK']) => P.testoVeloce(s, pers, false, { conto, note });
@@ -580,19 +574,52 @@ const valuta = () => { const c = P.nuovoConto('Londra', '€', [{ id: 'a1', nome
   t('ostile: chi non è nel conto non può dividere né pagare', !P.controlla(conto([mv({ per: ['a', 'z1'] })])) && !P.controlla(conto([mv({ da: 'z1' })])));
   t('ostile: la sigla della valuta non porta codice', !/[<>&"']/.test(P.controlla(conto([mv()], { valuta: '<style>' })).valuta) && P.sigla('<!--') === '!--' && !P.controlla(conto([mv({ val: '<b>' })], { cambi: { '<b>': { x: 1, u: 1 } } })));
   const ch = P.controlla(conto([mv()], { stato: 'chiuso', uf: { stato: 1.5, nome: 1e300, arr: -4 } })); P.spunta(ch, P.pagamenti(ch)[0], 20, '2026-12-02'); t('ostile: ore intere, e dopo una spunta il conto si rilegge', ch.uf.stato === 1 && ch.uf.nome === 1e14 && ch.uf.arr === 0 && !!P.controlla(clona(ch)));
-  const pr = (mov, x = {}) => P.controllaProposte({ id: 'k1', v: 4, prop: [{ id: 'p1', c: 20, u: 20, stato: 'attesa', tipo: 'nuova', da: 'b', mov: mv({ id: 'm9', ...mov }), ...x }] }).prop;
+  const pr = (mov, x = {}) => cass([{ id: 'p1', c: 20, u: 20, stato: 'attesa', tipo: 'nuova', da: 'b', mov: mv({ id: 'm9', ...mov }), ...x }]).prop;
   t('ostile: proposte con importi o parti impossibili scartate', !pr({ imp: 1e17 + 16 }).length && !pr({ per: [] }).length && pr({ tipo: 'versa', pesi: { b: 1e308 } })[0].mov.pesi.b === undefined);
   const ap = P.controlla(conto([mv()])); ap.prop = pr({ per: ['a', 'z9'] }); t('proposta con una persona sconosciuta: si può solo rifiutare', P.impatto(ap, ap.prop[0]) === null && P.ostacolo(ap, ap.prop[0]).startsWith('Nomina') && !P.decidi(ap, 'p1', true, 'a', '', 30) && ap.mov.length === 1);
-  const sc = P.controlla(conto([mv()])); sc.prop = pr({}); const cam = P.unisci(sc, { id: 'k1', v: 4, prop: pr({ imp: 99900 }, { u: 25 }) }, true); t('una proposta cambiata dopo si segnala come nuova', cam.pr.nuove === 1 && cam.c.prop[0].mov.imp === 99900 && P.unisci(cam.c, { id: 'k1', prop: cam.c.prop }, true).pr.nuove === 0);
+  const sc = P.controlla(conto([mv()])); sc.prop = pr({}); const cam = arriva(sc, { prop: pr({ imp: 99900 }, { u: 25 }) }); t('una proposta cambiata dopo si segnala come nuova', cam.pr.nuove === 1 && cam.c.prop[0].mov.imp === 99900 && arriva(cam.c, { prop: cam.c.prop }).pr.nuove === 0);
   // conto riaperto e richiuso con un "ho pagato" ancora in viaggio
-  const giro = () => { const c = P.controlla(conto([mv({ imp: 5000 })], { stato: 'chiuso', uf: { stato: 100 } })); return [c, P.controllaProposte(P.breve('k1', [P.proponi(clona(c), P.pagato(c, P.pagamenti(c)[0], 110, '2026-12-02'), 'b', 110)]))]; };
-  const [g1, l1] = giro(); g1.uf.stato = 200; P.spunta(g1, P.pagamenti(g1)[0], 210, '2026-12-03'); const g2 = P.unisci(g1, l1, true).c, q2 = P.inAttesa(g2)[0]; t('ho pagato: se è già stato spuntato in un\'altra chiusura non conta due volte', !!q2 && P.impatto(g2, q2) === null && !P.decidi(g2, q2.id, true, 'a', '', 300) && P.saldi(g2).every(r => r.saldo === 0));
-  const [h1, l2] = giro(); h1.uf.stato = 200; const h2 = P.unisci(h1, l2, true).c, w = P.inAttesa(h2)[0]; P.decidi(h2, w.id, true, 'a', '', 300); t('ho pagato: confermato dopo aver richiuso, compare fra le spunte', P.fatti(h2).length === 1 && P.saldi(h2).every(r => r.saldo === 0) && w.rif === P.fatti(h2)[0].id);
+  const giro = () => { const c = P.controlla(conto([mv({ imp: 5000 })], { stato: 'chiuso', uf: { stato: 100 } })); return [c, cass([P.proponi(clona(c), P.pagato(c, P.pagamenti(c)[0], 110, '2026-12-02'), 'b', 110)])]; };
+  const [g1, l1] = giro(); g1.uf.stato = 200; P.spunta(g1, P.pagamenti(g1)[0], 210, '2026-12-03'); const g2 = arriva(g1, l1).c, q2 = P.inAttesa(g2)[0]; t('ho pagato: se è già stato spuntato in un\'altra chiusura non conta due volte', !!q2 && P.impatto(g2, q2) === null && !P.decidi(g2, q2.id, true, 'a', '', 300) && P.saldi(g2).every(r => r.saldo === 0));
+  const [h1, l2] = giro(); h1.uf.stato = 200; const h2 = arriva(h1, l2).c, w = P.inAttesa(h2)[0]; P.decidi(h2, w.id, true, 'a', '', 300); t('ho pagato: confermato dopo aver richiuso, compare fra le spunte', P.fatti(h2).length === 1 && P.saldi(h2).every(r => r.saldo === 0) && w.rif === P.fatti(h2)[0].id);
   const altroTel = clona(h1); P.spunta(altroTel, P.pagamenti(altroTel)[0], 305, '2026-12-03'); t('ho pagato: confermato e spuntato su due telefoni dopo aver richiuso, conta una volta', P.saldi(P.unisci(altroTel, h2).c).every(r => r.saldo === 0));
-  const [i1, l3] = giro(); i1.uf.stato = 200; i1.mov.push(mv({ id: 'm2', imp: 1000, u: 150 })); const i2 = P.unisci(i1, l3, true).c; t('ho pagato: con un piano diverso si può solo rifiutare', P.ostacolo(i2, P.inAttesa(i2)[0]).startsWith('Questo pagamento'));
+  const [i1, l3] = giro(); i1.uf.stato = 200; i1.mov.push(mv({ id: 'm2', imp: 1000, u: 150 })); const i2 = arriva(i1, l3).c; t('ho pagato: con un piano diverso si può solo rifiutare', P.ostacolo(i2, P.inAttesa(i2)[0]).startsWith('Questo pagamento'));
   // valuta del conto e cambi vanno insieme
   const base = P.controlla(conto([mv()])), usd = { ...clona(base), valuta: 'USD', uf: { valuta: 500 } }, gbp = clona(base); P.segnaCambio(gbp, 'GBP', .8, 300);
   t('unione: chi ha dei cambi tiene la sua valuta, in ogni ordine', [[usd, gbp], [gbp, usd]].every(([a, b]) => { const c = P.unisci(a, b).c; return c.valuta === '€' && c.cambi.GBP.x === .8; }));
 }
+// ---- due o tre telefoni: qualunque sia l'ordine, arrivano allo stesso conto e poi non hanno più nulla da mandarsi
+{
+  const pulito = (c) => P.controlla(clona(c)); let pari = true, fermi = true, giri = true, idem = true, dett = '';
+  for (let i = 0; i < 400; i++) {
+    const base = P.nuovoConto('C' + i, '€', ['Anna', 'Luca', 'Marta', 'Pia'].map((nome, k) => ({ id: 'p' + k, nome }))); base.creato = 1; for (const k in base.uf) base.uf[k] = 1; base.persone.forEach(p => { p.u = 1; });
+    const id = () => 'm' + ri(1, 6), t1 = () => ri(2, 9), q = () => 'p' + ri(0, 3); // poche ore e pochi nomi: gli scontri a pari ora capitano spesso
+    const tocca = (c) => { for (let n = ri(1, 7); n--;) { const u = t1(), k = ri(0, 11), x = c.mov.find(m => m.id === id()); c.log.push({ id: 'l' + ri(1, 30), t: u, a: 'Anna', x: 'ha fatto ' + ri(1, 3) });
+      if (k < 4) { const y = { id: id(), c: 2, u, tipo: rnd() < .8 ? 'spesa' : 'versa', imp: ri(1, 9000), da: 'p0', desc: 'd' + ri(1, 3), data: '2026-12-0' + ri(1, 9), div: 'uguale', per: ['p1', q()], quote: null }; const j = c.mov.findIndex(m => m.id === y.id); if (j < 0) c.mov.push(y); else c.mov[j] = y; }
+      else if (k === 4 && x) { x.del = !x.del; x.u = u; } else if (k === 5) { const p = c.persone[ri(0, 3)]; p.nome = ['Anna', 'Luca', 'Rosa'][ri(0, 2)]; p.u = u; } else if (k === 6) { const p = c.persone[ri(0, 3)]; p.del = true; p.u = u; }
+      else if (k === 7) { c.nome = 'N' + ri(1, 3); c.uf.nome = u; } else if (k === 8) { c.stato = rnd() < .5 ? 'chiuso' : 'aperto'; c.uf.stato = u; } else if (k === 9) P.segnaCambio(c, 'USD', ri(1, 3), u); else if (k === 10) { c.tiene = q(); c.uf.tiene = u; }
+      else { const p = (c.prop || []).find(z => z.stato === 'attesa'); if (p && rnd() < .6) P.decidi(c, p.id, rnd() < .5, 'p0', '', u); else P.proponi(c, { id: 'q' + ri(1, 4), tipo: 'nuova', mov: { id: 'x' + ri(1, 3), tipo: 'spesa', imp: ri(1, 900), da: 'p1', per: ['p0', 'p1'], div: 'uguale', desc: '', data: '', quote: null } }, 'p1', u); c.prop = [...new Map(c.prop.map(z => [z.id, z])).values()]; } } return pulito(c); };
+    const A = tocca(clona(base)), B = tocca(clona(base)), C = tocca(clona(base)), u = (a, b) => pulito(P.unisci(a, b).c);
+    const ab = u(A, B), ba = u(B, A); if (P.forma(ab) !== P.forma(ba)) { pari = false; dett = dett || i; }
+    if (P.forma(pulito(ab)) !== P.forma(ab)) idem = false;
+    if (P.forma(u(ab, ba)) !== P.forma(ab) || P.forma(u(ab, A)) !== P.forma(u(A, ab))) fermi = false;
+    // il giro vero: il servizio tiene una versione, ogni telefono unisce e manda; dopo pochi giri nessuno ha più nulla da mandare
+    let s = A; const T = [A, B, C]; let mosse = 0; for (let g = 0; g < 8; g++) for (let k = 0; k < 3; k++) { T[k] = u(T[k], s); if (P.forma(T[k]) !== P.forma(s)) { s = T[k]; mosse++; if (g > 4) giri = false; } } if (new Set(T.map(P.forma)).size !== 1 || P.saldi(s).reduce((a, x) => a + x.saldo, 0)) giri = false;
+  }
+  t('unione: stesso risultato nei due versi, anche a pari ora', pari, dett); t('controllo: ripeterlo non cambia nulla', idem); t('unione: ripeterla non cambia nulla', fermi); t('tre telefoni e un servizio: si fermano tutti sullo stesso conto', giri);
+  const c = P.nuovoConto('Z', '€', ['A', 'B']); c.mov.push({ id: 'm1', c: 9e12, u: 9e12, tipo: 'spesa', imp: 1, da: c.persone[0].id, per: [c.persone[1].id], div: 'uguale', quote: null }); t('ora più recente: conta anche i movimenti dal futuro', P.ultimaOra(c) === 9e12);
+  t('forma: cambia con i dati, non con l\'ordine né con la versione', P.forma(c) === P.forma({ ...clona(c), v: 9, persone: [...c.persone].reverse() }) && P.forma(c) !== P.forma({ ...clona(c), nome: 'Y' }));
+}
+{ // ---- cassetta e copia di chi partecipa
+  const sp = (id, u, x = {}) => ({ id, c: u, u, tipo: 'elimina', stato: 'attesa', rif: 's1', da: 'm1', nota: '', ...x }), c = contoRuoli(); c.prop = [sp('a', 10), sp('b', 10, { stato: 'no', nota: 'No', chi: 'a1' }), sp('d', 10, { stato: 'ok', chi: 'a1' })];
+  const v = (L, x = c) => Object.fromEntries((P.cassetta(clona(x), clona(L), 1000).prop || []).map(p => [p.id, p]));
+  t('cassetta: chi partecipa ritira la sua, anche rifiutata, ma non un\'approvata', v([sp('a', 20, { del: true })]).a.del && v([sp('b', 5, { del: true, stato: 'no' })]).b.del && !v([sp('d', 20, { del: true })]).d.del);
+  t('cassetta: non decide e non riapre', v([sp('a', 20, { stato: 'ok' })]).a.stato === 'attesa' && v([sp('b', 20)]).b.stato === 'no' && !v([sp('z', 20, { stato: 'ok' })]).z && !v([sp('z', 20, { del: true })]).z);
+  t('cassetta: l\'ora non è nel futuro, chi decide non lo sceglie chi propone', (() => { const z = v([sp('z', 5000, { chi: 'a1', nota: 'Approvata' })]).z; return z.u === 1000 && !z.chi && z.nota === ''; })());
+  t('cassetta: più vecchia di quella che c\'è, non entra', v([sp('a', 5, { rif: 's2' })]).a.rif === 's1' && v([sp('a', 15, { rif: 's2' })]).a.rif === 's2');
+  const mio = contoRuoli(); mio.nome = 'Cambiato qui'; mio.prop = [sp('a', 20, { rif: 's2' }), sp('b', 30, { del: true }), sp('d', 30), sp('n', 40), sp('altrui', 50)]; const w = P.partecipa(c, mio, ['a', 'b', 'd', 'n']), y = Object.fromEntries(w.prop.map(p => [p.id, p]));
+  t('chi partecipa: vale il conto online, più le sue proposte', w.nome === c.nome && y.a.rif === 's2' && y.b.del && y.d.stato === 'ok' && y.n.stato === 'attesa' && !y.altrui);
+}
+
 console.log(`motore: ${ok} controlli passati, ${ko} falliti`);
 process.exit(ko ? 1 : 0);

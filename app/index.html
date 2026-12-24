@@ -865,6 +865,8 @@ const P = (() => {
     if (Object.keys(cambi).length) k.cambi = cambi; else delete k.cambi;
     delete k.ex; // i link rinnovati della 0.5 e della 0.6: ora li gestisce il servizio
     if (prop.length) k.prop = prop; else delete k.prop;
+    // un id conta una volta sola, e la stessa su ogni telefono
+    for (const n of ['persone', 'mov', 'prop', 'log']) if (k[n] && new Set(k[n].map(y => y.id)).size < k[n].length) { const m = new Map(); for (const y of k[n]) { const z = m.get(y.id); if (!z || vince(y, z)) m.set(y.id, y); } k[n] = [...m.values()]; }
     return k;
   }
   // una proposta arrivata dalla cassetta: torna pulita, o null
