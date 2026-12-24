@@ -14,7 +14,7 @@
 
 Servono Node 22 e Playwright con Chrome; gli script lo caricano con `require('playwright')`.
 
-0. **Tutte insieme** (circa 7 minuti): `node prove/tutto.js`. Divide le prove in parti indipendenti e ne lancia 6 alla volta; un numero in coda cambia quante.
+0. **Tutte insieme** (circa 8 minuti): `node prove/tutto.js`. Divide le prove in parti indipendenti e ne lancia 6 alla volta; un numero in coda cambia quante.
 1. **Motore**: `node prove/motore.test.js "$PWD/index.html" "$PWD/prove/riferimento/pari-0.2.0.html"`
 2. **Servizio**: `node prove/servizio.test.mjs`, contro il programma vero con un archivio in memoria.
 3. **Online**: `node prove/online.test.js index.html [cartella foto]`, più telefoni e lo stesso servizio in memoria: arrivi, conflitti, senza rete, risposte perse, chiavi rinnovate, conto tolto e rimesso, due schede, contenuti ostili.
@@ -43,7 +43,7 @@ Senza `VERO=1` le prove non raggiungono mai il servizio vero: ogni telefono part
 
 Nelle prove la condivisione è sostituita da una variabile (`window.__sh`), così gli script leggono i link che l'app manderebbe.
 
-## Esito atteso sulla 0.9.0
+## Esito atteso sulla 0.10.0
 
-1. Motore 310, servizio 68, telefoni 35, online 104, permessi 33, schermo 2.884: 0 falliti.
-2. Contrasti: 170 schermate guardate, 0 punti sotto soglia, in chiaro e in scuro.
+1. Motore 353, servizio 68, telefoni 49, online 104, permessi 33, schermo 3.635: 0 falliti.
+2. Contrasti: 190 schermate guardate, 0 punti sotto soglia, in chiaro e in scuro.
