@@ -25,6 +25,12 @@ Seconda metà della fase B: foto degli scontrini, cambio della Banca centrale eu
 
 11. **Condividi, Codice QR**: parte da "Partecipa"; chi modifica può mostrare anche quello di "Modifica". Il disegno nasce sul telefono, non passa da nessun servizio [fatto].
 
+## Permessi (0.8.1)
+
+16. **Dove stanno**: i permessi sono del browser, non della scheda. Dove c'è già il link di modifica, aprire "Partecipa" non li toglie; ora l'app lo spiega con un foglio [fatto].
+17. **Chi ha solo "Partecipa"**: il servizio rifiuta ogni scrittura sul conto, anche da un'app manomessa. L'app, in più, blocca ogni modifica prima di farla [fatto].
+18. **Prova dedicata**: `prove/permessi.test.js`, 24 controlli [fatto].
+
 ## Limiti noti
 
 12. **File e backup non contengono le foto** [da sapere].
