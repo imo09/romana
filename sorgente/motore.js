@@ -420,20 +420,32 @@ const P = (() => {
     const m = JSON.parse(JSON.stringify(r.m)), ci = (id) => c.persone.some(p => p.id === id && !p.del);
     if (!ci(m.da) || !cambioDi(c, m.val)) return null;
     if (m.div === 'importi' ? !Object.keys(quoteDi(m)).every(ci) : !(m.per = m.per.filter(ci)).length) return null;
-    const t = Math.max(msDi(d), r.u || 0); // l'ora viene dai dati: due telefoni che la inseriscono insieme scrivono la stessa cosa
-    return { ...m, id: idRic(r, d), c: t, u: t, data: d, rc: r.id, ...(r.aut && { aut: r.aut }), ...(r.cp && m.tipo !== 'versa' && { cp: { da: piuM(iniM(d), r.cp.s).slice(0, 7), n: r.cp.n } }) };
+    // le ore vengono dai dati: due telefoni che la inseriscono insieme scrivono la stessa cosa. u è l'ora della regola: se le regole sono due versioni, vale il movimento della più recente
+    return { ...m, id: idRic(r, d), c: Math.max(msDi(d), r.u || 0), u: r.u || 0, data: d, rc: r.id, ...(r.aut && { aut: r.aut }), ...(r.cp && m.tipo !== 'versa' && { cp: { da: piuM(iniM(d), r.cp.s).slice(0, 7), n: r.cp.n } }) };
   }
   // mette nel conto quello che tocca fino a oggi, e lo scrive nel Registro. Ogni volta ha il suo id: non entra due volte, e una eliminata non torna.
-  // Non si recupera più di due anni. Torna i movimenti nuovi
+  // Non si recupera più di due anni, e oltre 100 regole le altre non entrano: un conto guasto non deve bloccare il telefono. Torna i movimenti nuovi
+  const MAXRIC = 100;
   function inserisci(c, oggi) {
-    const nuovi = []; if (c.stato === 'chiuso') return nuovi;
-    for (const r of regole(c)) if (!r.ferma) for (const d of volte(r, piuM(oggi, -24), oggi)) {
-      if (c.mov.some(m => m.id === idRic(r, d))) continue;
+    const nuovi = []; if (c.stato === 'chiuso' || !(c.ric || []).length) return nuovi;
+    const ci = new Set(c.mov.map(m => m.id));
+    for (const r of regole(c).sort(perId).slice(0, MAXRIC)) if (!r.ferma) for (const d of volte(r, piuM(oggi, -24), oggi)) {
+      if (ci.has(idRic(r, d))) continue;
       const m = daRegola(c, r, d); if (!m) break;
-      const v = { m: istanza(c, m) }; c.mov.push(m); nuovi.push(m); c.log.push({ id: m.id, t: m.c, a: 'romana', x: frase('auto', v), k: 'auto', v });
+      const v = { m: istanza(c, m) }; ci.add(m.id); c.mov.push(m); nuovi.push(m); c.log.push({ id: m.id, t: m.c, a: 'romana', x: frase('auto', v), k: 'auto', v });
     }
     if (nuovi.length) c.log.sort((a, b) => a.t - b.t || perId(a, b));
     return nuovi;
+  }
+  // unendo due copie: quello che una copia rimasta indietro ha inserito dopo che la regola era cambiata, e nessuno ha toccato, segue la regola nuova o esce.
+  // Il giorno di margine è per i fusi orari
+  function riallinea(c) {
+    for (const r of c.ric || []) { const k = `rc-${r.id}-`;
+      c.mov.forEach((m, i) => {
+        if (m.del || !m.id.startsWith(k) || !((m.u || 0) < (r.u || 0)) || !datata(m.data) || m.id !== idRic(r, m.data) || m.c !== msDi(m.data) || m.c <= r.u + 864e5) return;
+        const n = !r.del && !r.ferma && volte(r, m.data, m.data).length ? daRegola(c, r, m.data) : null;
+        c.mov[i] = n ? { ...n, ...(m.foto && { foto: m.foto }), ...(m.fu && { fu: m.fu }) } : { ...m, del: true, u: r.u };
+      }); }
   }
   // una regola nata da un movimento: la prossima volta è la prima dopo di lui, da oggi in poi
   function regolaDa(m, ogni, oggi, t) {
@@ -499,7 +511,7 @@ const P = (() => {
     const lm = new Map(c.log.map(l => [l.id, l]));
     (inc.log || []).forEach(l => { const y = lm.get(l.id); if (!y || canonico(l) > canonico(y)) lm.set(l.id, l); });
     c.log = [...lm.values()].sort((a, b) => a.t - b.t || perId(a, b));
-    const { uniti } = sistema(c);
+    const { uniti } = sistema(c); riallinea(c);
     for (const p of c.prop || []) if (!p.del) {
       const y = (loc.prop || []).find(x => x.id === p.id);
       if (p.stato === 'attesa' ? !y || y.stato !== 'attesa' || JSON.stringify([y.mov, y.per, y.rif]) !== JSON.stringify([p.mov, p.per, p.rif]) : (y ? y.stato === 'attesa' : (inc.prop || []).some(x => x.id === p.id && x.stato === 'attesa'))) pr[p.stato === 'attesa' ? 'nuove' : p.stato]++;
@@ -655,7 +667,7 @@ const P = (() => {
     return k;
   }
   // una proposta arrivata dalla cassetta: torna pulita, o null
-  const controllaProposta = (p) => { const k = controlla({ id: 'x', mov: [], persone: [], prop: [p] }), y = k && k.prop ? k.prop[0] : null; return y && JSON.stringify(y).length <= 12000 ? y : null; }; // più grande di così non è una spesa
+  const controllaProposta = (p) => { const k = controlla({ id: 'x', mov: [], persone: [], prop: [p] }), y = k && k.prop ? k.prop[0] : null; return y && JSON.stringify(y).length <= 12000 && !(y.tipo === 'nuova' && y.mov && y.mov.id.startsWith('rc-')) ? y : null; }; // più grande di così non è una spesa. Gli id rc- sono delle ricorrenti: occupandone uno, quella vera non entrerebbe
 
   // ---------- proposte con approvazione ----------
   // una proposta resta in attesa e non entra nei saldi; chi approva la applica ai movimenti, oppure la rifiuta
@@ -1113,7 +1125,7 @@ ${note || '[scrivi o incolla qui le tue note]'}`;
     return c;
   }
 
-  return { differenzeV, testoDif, testoCosa, istanza, testoIst, testoOgni, frase, testoVoce, FRASI, FISSI, fisso, OGNI, RIPETE, cpOk, testoCp, regole, prossima, daRegola, regolaDa, inserisci, idRic, sfoltisci, analisi, ricorrenti, piuM, DELLA_CASA, versioneProp, estranea, esempioCasa, VALUTE, troppo, ostacolo, sigla, cambioDi, segnaCambio, nelConto, valore, originale, parseCambio, cambioBCE, fmtCambio, testoCambio, inverso, valutaFissa, cambiUsati, percentuali, converti, pagato, segnato, daRifiutare, CASSA, VD, VISTA, haCassa, cassa, passabili, accendi, spegni, vietato, vedi, proposte, inAttesa, movProposto, conPersone, proponi, decidi, rifiutaTutte, impatto, confronto, novita, versione, troppoNuovo, controllaProposta, canonico, forma, ultimaOra, cassetta, partecipa, CAT, categoria, catDi, chiaveNome, canonica, sistema, entrabili, entra, esci, perTesto, perData, differenze, tipoVoce, parlato, controlla, fatti, pagamenti, spunta, estratto, esempio, uid, parseImporto, fmt, fmtV, persone, movimenti, nomeDi, usata, quoteDi, saldi, totaleSpese, pareggio, unisci,
+  return { differenzeV, testoDif, testoCosa, istanza, testoIst, testoOgni, frase, testoVoce, FRASI, FISSI, fisso, OGNI, RIPETE, cpOk, testoCp, regole, prossima, daRegola, regolaDa, inserisci, MAXRIC, idRic, sfoltisci, analisi, ricorrenti, piuM, DELLA_CASA, versioneProp, estranea, esempioCasa, VALUTE, troppo, ostacolo, sigla, cambioDi, segnaCambio, nelConto, valore, originale, parseCambio, cambioBCE, fmtCambio, testoCambio, inverso, valutaFissa, cambiUsati, percentuali, converti, pagato, segnato, daRifiutare, CASSA, VD, VISTA, haCassa, cassa, passabili, accendi, spegni, vietato, vedi, proposte, inAttesa, movProposto, conPersone, proponi, decidi, rifiutaTutte, impatto, confronto, novita, versione, troppoNuovo, controllaProposta, canonico, forma, ultimaOra, cassetta, partecipa, CAT, categoria, catDi, chiaveNome, canonica, sistema, entrabili, entra, esci, perTesto, perData, differenze, tipoVoce, parlato, controlla, fatti, pagamenti, spunta, estratto, esempio, uid, parseImporto, fmt, fmtV, persone, movimenti, nomeDi, usata, quoteDi, saldi, totaleSpese, pareggio, unisci,
     testoVeloce, prompt, testo, csv, nuovoConto, dataIt };
 })();
 if (typeof module !== 'undefined') module.exports = P;

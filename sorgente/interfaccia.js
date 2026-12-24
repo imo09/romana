@@ -5,6 +5,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const h = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ora = () => Date.now(), GIORNO = 864e5;
 const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const giornoVoce = (l) => l.k === 'auto' && !(l.t % 864e5) ? new Date(l.t).toISOString().slice(0, 10) : iso(new Date(l.t)); // una ricorrente ha solo la data, uguale in ogni fuso
 const oggi = () => iso(new Date()), ieri = () => { const d = new Date(); d.setDate(d.getDate() - 1); return iso(d); };
 const nomeGiorno = (s) => {
   if (s === oggi()) return 'Oggi'; if (s === ieri()) return 'Ieri';
@@ -472,8 +473,8 @@ const legenda = (c, d, S, T, coda) => `<div class="legenda">${S.map(x => `<span>
 function torta(c, v, a, d, L) {
   const S = L.slice(0, SERIE), T = tinte(v, d, S), r0 = L.slice(S.length), F1 = [...S.map(x => ({ nome: x.nome, tot: x.tot, s: T[x.k], k: x.k })), ...(r0.length ? [{ nome: r0.length === 1 ? r0[0].nome : `Altre ${r0.length}`, tot: r0.reduce((q, x) => q + x.tot, 0), s: 9 }] : [])], tot = F1.reduce((q, x) => q + x.tot, 0);
   const R = 50, r = 29, pt = (q, k) => { const g = q * 2 * Math.PI - Math.PI / 2; return `${(Math.cos(g) * k).toFixed(3)} ${(Math.sin(g) * k).toFixed(3)}`; }; let q = 0;
-  const fette = F1.map(x => { const a0 = q, a1 = q += x.tot / tot, g = a1 - a0 > .5 ? 1 : 0, az = x.k ? `data-a="anaDett" data-n="${d}" data-v="${h(x.k)}"` : 'data-a="anaTutte"';
-    return F1.length === 1 ? `<circle class="s${x.s}" r="${(R + r) / 2}" fill="none" style="fill:none;stroke:var(--s${x.s});stroke-width:${R - r}" ${az}/>` : `<path class="s${x.s}" ${az} d="M${pt(a0, R)}A${R} ${R} 0 ${g} 1 ${pt(a1, R)}L${pt(a1, r)}A${r} ${r} 0 ${g} 0 ${pt(a0, r)}Z"/>`; }).join('');
+  const sola = F1.find(x => x.tot / tot > .9999), fette = (sola ? [sola] : F1).map(x => { const a0 = q, a1 = q += x.tot / tot, g = a1 - a0 > .5 ? 1 : 0, az = x.k ? `data-a="anaDett" data-n="${d}" data-v="${h(x.k)}"` : 'data-a="anaTutte"';
+    return sola ? `<circle class="s${x.s}" r="${(R + r) / 2}" fill="none" style="fill:none;stroke:var(--s${x.s});stroke-width:${R - r}" ${az}/>` : `<path class="s${x.s}" ${az} d="M${pt(a0, R)}A${R} ${R} 0 ${g} 1 ${pt(a1, R)}L${pt(a1, r)}A${r} ${r} 0 ${g} 0 ${pt(a0, r)}Z"/>`; }).join('');
   return `<div class="torta"><svg viewBox="-51 -51 102 102" role="img" aria-label="${h(F1.map(x => `${x.nome} ${pct(x.tot, tot)}`).join(', '))}">${fette}</svg><div class="legenda col1">${F1.map(x => `<span><i class="s${x.s}"></i><span class="tr">${h(x.nome)}</span><span class="mono">${pct(x.tot, tot)}</span></span>`).join('')}</div></div>`;
 }
 function vAna(c) {
@@ -768,7 +769,7 @@ const F = {
 
   registro: () => {
     const c = C();
-    return { tit: 'Registro', info: 'registro', body: c.log.length ? perGiorno([...c.log].reverse(), l => iso(new Date(l.t)), l => {
+    return { tit: 'Registro', info: 'registro', body: c.log.length ? perGiorno([...c.log].reverse(), giornoVoce, l => {
       const x = P.testoVoce(l) || '-', p = c.persone.find(x => x.id === P.canonica(c, l.p)) || c.persone.find(x => x.nome === l.a);
       return `<div class="riga log"><span class="ico">${ic(IC[P.tipoVoce(l)])}</span><span class="tx"><span class="lx">${frecce(x[0].toUpperCase() + x.slice(1))}</span><span class="t2">${p ? av(c, p.id) : ''}<span class="tr">${h(l.a)}</span>${l.k === 'auto' ? '' : `<span class="mono">${oraDi(l.t)}</span>`}</span></span></div>`;
     }) : '<div class="vuoto"><p>Vuoto</p></div>' };
@@ -870,7 +871,7 @@ const F = {
       <span class="ico ${p.stato === 'no' ? 'err' : p.stato === 'ok' ? '' : 'v'}">${ic(p.stato === 'ok' ? 'ok' : p.stato === 'no' ? 'x' : 'attesa')}</span>
       <span class="tx"><span class="t1 va">${p.stato !== 'attesa' ? chi(p) + (p.stato !== 'ok' ? ' ha rifiutato' : p.tipo === 'pagato' ? ' ha confermato' : ' ha approvato') : p.tipo === 'pagato' && p.mov.da === p.da ? `${h(P.nomeDi(c, p.da))} ha segnato ${P.fmt(p.mov.imp)} a ${h(P.nomeDi(c, p.mov.per[0]))}` : h(P.nomeDi(c, p.da)) + ' ' + COSA[p.tipo]}</span>
       <span class="t2"><span class="tr va">${frecce(cosaProp(c, p).replace(/^pagamento /, ''))}${p.nota ? ' - ' + h(p.nota) : ''}</span></span></span>${nuovo(x)}</button>`
-      : `<div class="riga log"><span class="ico">${ic(IC[P.tipoVoce(x.l)])}</span><span class="tx"><span class="lx">${h(x.l.a)} ${frecce(P.testoVoce(x.l))}</span><span class="t2"><span>${x.l.k === 'auto' ? nomeGiorno(iso(new Date(x.t))) : quando(x.t)}</span></span></span>${nuovo(x)}</div>`; }).join('')}</div>` : '<div class="vuoto"><p>Nessun avviso</p></div>' };
+      : `<div class="riga log"><span class="ico">${ic(IC[P.tipoVoce(x.l)])}</span><span class="tx"><span class="lx">${h(x.l.a)} ${frecce(P.testoVoce(x.l))}</span><span class="t2"><span>${x.l.k === 'auto' ? nomeGiorno(giornoVoce(x.l)) : quando(x.t)}</span></span></span>${nuovo(x)}</div>`; }).join('')}</div>` : '<div class="vuoto"><p>Nessun avviso</p></div>' };
   },
 
   testo: (f) => ({ tit: 'Testo', body: `<div class="testo">${h(f.txt)}</div>`, piede: `<div class="fila"><button class="btn ghost" data-a="copiaTesto">${ic('copia')}Copia</button><button class="btn acc" data-a="condTesto">${ic('condividi')}Condividi</button></div>` }),
@@ -1259,8 +1260,10 @@ const A = {
     const x1 = c.mov.find(x => x.id === (m ? m.id : f.nid));
     if (rip) { cambia(c, (c, t) => { const r = P.regolaDa(x1, rip, oggi(), t); if (io(c)) r.aut = io(c).id; (c.ric = c.ric || []).push(r); x1.rc = r.id; x1.u = t; }, ['ric', { m: P.istanza(c, x1), o: rip }]); const d = P.prossima(c, P.regole(c).find(r => r.id === x1.rc), oggi()); toast(`Si ripete da sola: la prossima il ${P.dataIt(d)}`); soleQui(); }
     else if (rr && !c.mov.some(y => y.rc === rr.id && !y.del && y.data > x1.data)) { // corretta l'ultima di una serie: può valere anche per le prossime
-      const di = P.differenzeV(c, { ...rr.m, data: x1.data, cp: rr.cp && { da: P.piuM(x1.data.slice(0, 8) + '01', rr.cp.s).slice(0, 7), n: rr.cp.n } }, { ...x1, foto: '' });
-      if (di.length) toast('Salvato solo qui', 'Anche le prossime', () => cambia(c, (c, t) => { const n = P.regolaDa(x1, rr.ogni, oggi(), t); rr.m = n.m; if (n.cp) rr.cp = n.cp; else delete rr.cp; rr.u = t; }, ['ricMod', { d: rr.m.desc || '', dif: di }]));
+      const difR = (r, x) => P.differenzeV(c, { ...r.m, data: x.data, cp: r.cp && { da: P.piuM(x.data.slice(0, 8) + '01', r.cp.s).slice(0, 7), n: r.cp.n } }, { ...x, foto: '' });
+      if (difR(rr, x1).length) toast('Salvato solo qui', 'Anche le prossime', () => { // al tocco si riprendono dal conto: nel frattempo può essere arrivato qualcosa
+        const r = P.regole(c).find(z => z.id === rr.id), x = c.mov.find(z => z.id === x1.id && !z.del); if (!r || !x) return toast('Nel frattempo è stata tolta'); if (c.stato === 'chiuso') return chiusoAvviso(); const di = difR(r, x); if (!di.length) return;
+        cambia(c, (c, t) => { P.inserisci(c, oggi()); const n = P.regolaDa(x, r.ogni, oggi(), t); r.m = n.m; if (n.cp) r.cp = n.cp; else delete r.cp; r.u = t; }, ['ricMod', { d: r.m.desc || '', dif: di }]); });
     }
   },
   elimMov: () => {
@@ -1278,14 +1281,14 @@ const A = {
     const f = top(), c = C(), r = P.regole(c).find(x => x.id === f.id); if (!r) { chiudi(); return toast('Nel frattempo è stata tolta'); } if (c.stato === 'chiuso') return chiusoAvviso();
     const imp = P.parseImporto(f.imp), d = f.data || '', dif = [], cp = f.cp && r.m.tipo !== 'versa' ? { n: f.cp.n, s: f.cpS } : undefined;
     if (!imp || imp <= 0) { $('[data-k=imp]')?.focus(); return toast('Importo non valido'); } if (P.troppo(imp, P.cambioDi(c, r.m.val))) return toast('Importo troppo alto');
-    if (d !== f.era && (d < oggi() || d >= '2200')) return toast('La prossima data è da oggi in poi'); if (d !== f.era && c.mov.some(m => m.id === P.idRic(r, d))) return toast('In quel mese c\'è già: scegline un altro');
+    if (d !== f.era && (d < oggi() || d >= '2200')) return toast('La prossima data è da oggi in poi'); const gia = d !== f.era && c.mov.find(m => m.id === P.idRic(r, d)); if (gia) return toast(gia.del ? 'Quella di quel mese è stata eliminata: scegline un altro' : 'In quel mese c\'è già: scegline un altro');
     if (imp !== r.m.imp) dif.push({ k: 'imp', a: r.m.imp, b: imp, val: r.m.val || c.valuta }); if (f.ogni !== r.ogni) dif.push({ k: 'ogni', a: r.ogni, b: f.ogni }); if (d !== f.era) dif.push({ k: 'dal', a: f.era, b: d });
     if ((r.cp?.n || 0) !== (cp?.n || 0)) dif.push({ k: 'cpn', a: r.cp?.n || 0, b: cp?.n || 0 }); else if (cp && cp.s !== r.cp.s) dif.push({ k: 'cps' });
     chiudi(); if (!dif.length) return;
-    cambia(c, (c, t) => { r.m.imp = imp; if (f.ogni !== r.ogni || d !== f.era) { r.dal = d; if (d !== f.era) r.g = +d.slice(8); r.ogni = f.ogni; } if (cp) r.cp = cp; else delete r.cp; r.u = t; }, ['ricMod', { d: r.m.desc || '', dif }]); toast('Vale dalle prossime'); soleQui();
+    cambia(c, (c, t) => { P.inserisci(c, oggi()); r.m.imp = imp; if (f.ogni !== r.ogni || d !== f.era) { r.dal = d; if (d !== f.era) r.g = +d.slice(8); r.ogni = f.ogni; } if (cp) r.cp = cp; else delete r.cp; r.u = t; }, ['ricMod', { d: r.m.desc || '', dif }]); toast('Vale dalle prossime'); soleQui();
   },
-  fermaRegola: () => { const f = top(), c = C(), r = P.regole(c).find(x => x.id === f.id); if (!r) return chiudi(); if (c.stato === 'chiuso') return chiusoAvviso(); const su = !!r.ferma, d = P.prossima(c, r, oggi()); chiudi(); cambia(c, (c, t) => { if (su) { delete r.ferma; r.dal = d || r.dal; } else r.ferma = true; r.u = t; }, [su ? 'ricVa' : 'ricFerma', { d: r.m.desc || '' }]); toast(su ? `Ripresa: la prossima il ${P.dataIt(d)}` : 'Sospesa: non entra più da sola'); soleQui(); }, // quelle saltate non si recuperano
-  togliRegola: () => { const f = top(), c = C(), r = P.regole(c).find(x => x.id === f.id); if (!r) return chiudi(); if (c.stato === 'chiuso') return chiusoAvviso(); chiudi(); cambia(c, (c, t) => { r.del = true; r.u = t; }, ['ricVia', { d: r.m.desc || '' }]); toast('Non si ripete più', 'Annulla', () => cambia(c, (c, t) => { delete r.del; r.u = t; }, ['ricVa', { d: r.m.desc || '' }])); },
+  fermaRegola: () => { const f = top(), c = C(), r = P.regole(c).find(x => x.id === f.id); if (!r) return chiudi(); if (c.stato === 'chiuso') return chiusoAvviso(); const su = !!r.ferma, d = P.prossima(c, r, oggi()); chiudi(); cambia(c, (c, t) => { P.inserisci(c, oggi()); if (su) { delete r.ferma; r.dal = d || r.dal; } else r.ferma = true; r.u = t; }, [su ? 'ricVa' : 'ricFerma', { d: r.m.desc || '' }]); toast(su ? `Ripresa: la prossima il ${P.dataIt(d)}` : 'Sospesa: non entra più da sola'); soleQui(); }, // quelle saltate non si recuperano
+  togliRegola: () => { const f = top(), c = C(), r = P.regole(c).find(x => x.id === f.id); if (!r) return chiudi(); if (c.stato === 'chiuso') return chiusoAvviso(); chiudi(); cambia(c, (c, t) => { P.inserisci(c, oggi()); r.del = true; r.u = t; }, ['ricVia', { d: r.m.desc || '' }]); toast('Non si ripete più', 'Annulla', () => { const x = (c.ric || []).find(z => z.id === r.id); if (x?.del) cambia(c, (c, t) => { delete x.del; x.u = t; }, ['ricVa', { d: x.m.desc || '' }]); }); }, // prima di cambiare una regola entra quello che era già scaduto
   origine: (el) => apri({ t: 'origine', id: el.dataset.id }),
   ripristinaMov: (el) => { if (C().stato === 'chiuso') return chiusoAvviso(); ripristina(C(), el.dataset.id); toast('Ripristinato'); },
 
@@ -1541,7 +1544,7 @@ document.addEventListener('input', (e) => {
   if (k) f[k] = el.value; if (k === 'x') f.xMio = true; if (q) f.quote[q] = el.value;
   if ((k || q) && ['mov', 'nuovo', 'veloce'].includes(f.t)) f.toccato = true;
   if (el.dataset.p) { const n = parseInt(el.value, 10); f.pesi[el.dataset.p] = n > 0 ? Math.min(9999, n) : 1; f.toccato = true; }
-  if (k === 'data' && f.cp) { cpSegui(f); if (f.data) $('#cpx').textContent = maiu(P.testoCp(f.cp)); }
+  if (k === 'data' && f.cp) { cpSegui(f); if (P.cpOk(f.cp)) $('#cpx').textContent = maiu(P.testoCp(f.cp)); }
   if (f.t === 'veloce') aggiornaPrev(); if (f.t === 'mov') aggiornaMov(); if (f.t === 'cambio') aggiornaCambio();
   if (k === 'quota' || (q && f.quota !== undefined)) aggiornaCassa();
   if (k === 'cerca') { metti({ ...vista(C()), cerca: el.value }); $('#app').innerHTML = vConto(C()); $('.piede .btn').innerHTML = mostraN(C()); }

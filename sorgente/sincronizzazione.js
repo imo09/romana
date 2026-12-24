@@ -152,7 +152,7 @@ function soleQui() {
 // l'avviso resta nella campanella; se l'app è aperta lo si dice anche subito
 function avvisaSole(c, nov) {
   const L = c.log.filter(l => l.k === 'auto' && nov.includes(l.id)); if (!L.length) return;
-  const qui = U.vista === 'conto' && S.ultimo === c.id, m = L[0].v?.m || {}; toast(`${qui ? '' : c.nome + ': '}${L.length === 1 ? `aggiunta ${m.d || (m.a ? 'un versamento' : 'una spesa')}, ${P.fmtV(m.i || 0, m.val)}` : L.length + ' ricorrenti aggiunte'}`.replace(/^./, x => x.toUpperCase()), 'Vedi', () => { if (!S.conti[c.id]) return; if (!(U.vista === 'conto' && S.ultimo === c.id)) mostraConto(c.id); if (top()?.t !== 'avvisi') A.avvisi(); });
+  const qui = U.vista === 'conto' && S.ultimo === c.id, una = P.testoVoce(L[0]).replace(/^ha aggiunto da sola/, 'aggiunta'); toast(`${qui ? '' : c.nome + ': '}${L.length === 1 ? una : L.length + ' ricorrenti aggiunte'}`.replace(/^./, x => x.toUpperCase()), 'Vedi', () => { if (!S.conti[c.id]) return; if (!(U.vista === 'conto' && S.ultimo === c.id)) mostraConto(c.id); if (top()?.t !== 'avvisi') A.avvisi(); });
 }
 // quando: aprendo, tornando sull'app, dopo ogni modifica, e a intervalli mentre lo schermo è acceso
 let tB, tS, tocco = ora();

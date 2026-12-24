@@ -53,7 +53,7 @@ function contiDoppi() { // due telefoni: stessa base, ognuno aggiunge "Marta"
     t(`${et}: parole accanto ai saldi`, s.par.includes('deve avere') && s.par.includes('deve dare'), s.par);
     t(`${et}: cifre dei saldi in inchiostro, non verde o rosso`, s.col === s.ink, s.col);
     t(`${et}: pagamenti in anteprima`, s.pg === 3, s.pg);
-    await largo('saldi'); await foto('04-saldi'); await tocca('[data-a=tab][data-v=ana]'); await tocca('[data-a=anaPer][data-v=tutto]'); await p.waitForTimeout(250);
+    await largo('saldi'); await foto('04-saldi'); await tocca('[data-a=tab][data-v=ana]'); await tocca('[data-a=anaPer][data-v=tutto]'); await tocca('[data-a=anaDist][data-v=cat]'); await p.waitForTimeout(250);
     const cat = await p.evaluate(() => [...document.querySelectorAll('[data-n=cat] .fetta')].map(f => f.closest('.riga').querySelector('.t1').textContent + ' ' + f.closest('.riga').querySelector('.r1 .mono').textContent));
     t(`${et}: categorie dalla più grande`, cat[0] === 'Ristorante 96,00' && cat.length === 5, cat);
     await largo('analisi con categorie');
