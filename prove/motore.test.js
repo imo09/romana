@@ -711,5 +711,62 @@ const valuta = () => { const c = P.nuovoConto('Londra', '€', [{ id: 'a1', nome
   P.sistema(pieno); P.sistema(mesc); const chi = (x) => x.prop.map(p => p.id).sort().join(); t('le decise si sfoltiscono: stesse su ogni telefono, restano le più recenti e quelle in attesa', pieno.prop.length <= 501 && chi(pieno) === chi(mesc) && pieno.prop.some(p => p.id === 'd1399') && pieno.prop.some(p => p.id === 'viva') && !pieno.prop.some(p => p.id === 'd0'), pieno.prop.length);
 }
 
+// ---- 0.10.0: mesi coperti, ricorrenti che entrano da sole, Registro a codici
+{
+  const vecchia9 = new Function(require('fs').readFileSync(require('path').join(__dirname, 'riferimento/motore-0.9.0.js'), 'utf8') + '\nreturn P;')();
+  const O = '2026-12-24', sm = (L, k = 'tot') => L.reduce((s, x) => s + x[k], 0), copia = (x) => JSON.parse(JSON.stringify(x));
+  let male = 0, coerenti = 0, seme = 7; const caso = (n) => (seme = (seme * 16807) % 2147483647) % n;
+  for (let i = 0; i < 250; i++) {
+    const c = contoCasuale(4, 25), ids = c.persone.map(p => p.id); c.mov.forEach((m) => { m.data = P.piuM('2026-12-05', -caso(30)); if (caso(2)) m.cp = { da: P.piuM(m.data, caso(6) - 4).slice(0, 7), n: [1, 2, 3, 6, 12][caso(5)] }; });
+    for (const v of [{ per: 'tutto' }, { per: 'anno', rif: '2026-03-01' }, { per: 'mese', rif: '2026-11-20' }, { per: 'date', da: '2026-02-14', a: '2026-09-10', chi: [ids[0]] }, { per: 'tutto', chi: ids.slice(0, 2), mis: 'pagato' }, { per: 'anno', rif: '2026-03-01', comp: 'data' }]) {
+      const a = P.analisi(c, v, O); coerenti++;
+      if (sm(a.cat) !== a.tot || sm(a.chi) !== a.tot || sm(a.righe, 'x') !== a.tot || (a.col.length && sm(a.col) !== a.tot) || a.righe.length !== a.n || new Set(a.righe.map(r => r.m.id)).size !== a.n) male++;
+      for (const L of [a.cat, a.chi]) { if (L.some(x => a.col.length && x.col.reduce((s, y) => s + y, 0) !== x.tot)) male++; if (a.col.some((k, j) => L.reduce((s, x) => s + x.col[j], 0) !== k.tot)) male++; } // le linee sommate rifanno le colonne
+    }
+    const T = P.analisi(c, { per: 'tutto' }, O); if (T.tot !== P.totaleSpese(c) || P.analisi(c, { per: 'tutto', comp: 'data' }, O).tot !== T.tot) male++;
+  }
+  t(`mesi coperti: ogni divisione fa il totale, al centesimo (${coerenti} casi)`, !male, male);
+  const c = P.nuovoConto('Casa', '€', ['Anna', 'Luca', 'Sara']), [a, l, s] = c.persone.map(p => p.id); let n = 0;
+  const sp = (desc, imp, data, x = {}) => { const m = { id: 'x' + n, c: ++n, u: n, tipo: 'spesa', imp, da: a, per: [a, l, s], div: 'uguale', quote: null, desc, data, ...x }; c.mov.push(m); return m; };
+  const boll = sp('Bolletta luce', 10001, '2026-11-30', { cp: { da: '2026-10', n: 2 } }), A = (v) => P.analisi(c, { per: 'anno', rif: O, ...v }, O).col.map(x => x.tot);
+  t('mesi coperti: una bimestrale si divide su due mesi', A()[9] === 5000 && A()[10] === 5001 && A({ comp: 'data' })[10] === 10001, A());
+  t('mesi coperti: i saldi non cambiano', JSON.stringify(P.saldi(c)) === JSON.stringify(P.saldi({ ...c, mov: c.mov.map(({ cp, ...m }) => m) })));
+  t('mesi coperti: si leggono', P.testoCp({ da: '2026-10', n: 2 }) === 'ott - nov 2026' && P.testoCp({ da: '2026-12', n: 2 }) === 'dic 2026 - gen 2027' && P.testoCp({ da: '2026-10', n: 1 }) === 'ott 2026');
+  t('mesi coperti: quelli sbagliati si buttano', [{ da: '2026-13', n: 2 }, { da: '2026-1', n: 2 }, { da: '2026-10', n: 0 }, { da: '2026-10', n: 99 }, { da: '2026-10', n: 1.5 }, 'x', { da: '9999-01', n: 2 }].every(cp => !P.controlla({ ...c, mov: [{ ...boll, cp }] }).mov[0].cp) && P.controlla(c).mov[0].cp.n === 2);
+  { const pc = copia(c), p = P.proponi(pc, { tipo: 'modifica', rif: boll.id, mov: { ...boll, cp: { da: '2026-09', n: 3 } } }, l, 50); const k = P.controlla(pc); t('mesi coperti: passano in una proposta, che chiede la versione 6', k.prop[0].mov.cp.n === 3 && P.versione(k) === 6 && P.versioneProp(k.prop[0]) === 6 && P.versione(c) < 6, [k.prop, P.versione(k)]);
+    P.decidi(k, p.id, true, a, '', 60); t('mesi coperti: approvata, vale', k.mov[0].cp.da === '2026-09'); const q = P.proponi(k, { tipo: 'modifica', rif: boll.id, mov: { ...k.mov[0], cp: null } }, l, 70), z = P.controlla(k); P.decidi(z, q.id, true, a, '', 80); t('mesi coperti: una proposta li può togliere', !('cp' in z.mov[0]), z.mov[0]); }
+  t('mesi coperti: nel CSV solo se servono', P.csv(c).includes('Mesi coperti') && P.csv(c).includes('ott - nov 2026') && !P.csv({ ...c, mov: [] }).includes('Mesi coperti'));
+
+  // ricorrenti: quando tocca
+  const net = sp('Internet', 2790, '2026-10-31'), r = P.regolaDa(net, 1, '2026-10-31', 100); r.id = 'reg'; c.ric = [r]; net.rc = 'reg';
+  const date = (k) => k.mov.filter(m => m.id.startsWith('rc-')).map(m => m.data).sort();
+  t('ricorrenti: prima del giorno niente', P.inserisci(copia(c), '2026-11-29').length === 0 && P.prossima(c, r, '2026-10-31') === '2026-11-30');
+  const k1 = copia(c), k2 = copia(c), n1 = P.inserisci(k1, '2027-03-05'); t('ricorrenti: a fine mese il 31 si accorcia e poi torna', JSON.stringify(date(k1)) === JSON.stringify(['2026-11-30', '2026-12-31', '2027-01-31', '2027-02-28']) && n1.length === 4, date(k1));
+  t('ricorrenti: una volta sola', P.inserisci(k1, '2027-03-05').length === 0); for (const g of ['2026-12-01', '2027-01-15', '2027-02-02', '2027-03-05']) P.inserisci(k2, g); t('ricorrenti: un po\' alla volta o tutte insieme, stesso risultato', P.forma(k1) === P.forma(k2));
+  t('ricorrenti: stessa spesa, con il Registro', n1[0].imp === 2790 && n1[0].da === a && n1[0].rc === 'reg' && k1.log.filter(x => x.k === 'auto').length === 4 && P.testoVoce(k1.log.find(x => x.k === 'auto')) === 'ha aggiunto da sola Internet 27,90 € (Anna)' && P.tipoVoce(k1.log[0]) === 'ripete', k1.log);
+  { const z = copia(k1), m = z.mov.find(m => m.data === '2026-12-31'); m.del = true; m.u = P.ultimaOra(z) + 1; t('ricorrenti: una eliminata non torna, nemmeno unendo', P.inserisci(z, '2027-03-05').length === 0 && P.unisci(z, k2).c.mov.find(x => x.id === m.id).del === true && P.unisci(k2, z).c.mov.find(x => x.id === m.id).del === true); }
+  { const z = copia(c); z.stato = 'chiuso'; t('ricorrenti: a conto chiuso niente', P.inserisci(z, '2027-03-05').length === 0); z.stato = 'aperto'; z.ric[0].ferma = true; t('ricorrenti: sospesa niente', P.inserisci(z, '2027-03-05').length === 0); delete z.ric[0].ferma; z.ric[0].del = true; t('ricorrenti: tolta niente', P.inserisci(z, '2027-03-05').length === 0); }
+  { const z = copia(c); z.persone[2].del = true; const [m] = P.inserisci(z, '2026-12-01'); t('ricorrenti: chi non c\'è più resta fuori dalla divisione', m.per.length === 2 && !m.per.includes(s)); const y = copia(c); y.persone[0].del = true; t('ricorrenti: senza chi paga non entra', P.inserisci(y, '2027-03-05').length === 0 && P.daRegola(y, y.ric[0], '2026-11-30') === null); }
+  { const z = copia(c); z.ric[0].dal = '2000-01-31'; const L = P.inserisci(z, '2026-12-24'); t('ricorrenti: non si recuperano più di due anni', L.length === 24 && L[0].data >= '2024-12-24', [L.length, L[0].data]); }
+  { const d = copia(c), g = P.regolaDa(boll, 2, '2026-12-24', 200); g.id = 'luce'; d.ric = [g]; const [m] = P.inserisci(d, '2027-02-01'); t('ricorrenti: una bimestrale copre i due mesi giusti', m.data === '2027-01-30' && m.cp.da === '2026-12' && m.cp.n === 2, m); }
+  t('ricorrenti: la prossima è da oggi in poi, senza doppioni del passato', P.regolaDa({ ...net, data: '2026-01-15' }, 3, '2026-12-24', 1).dal === '2027-01-15' && P.regolaDa({ ...net, data: '2026-11-24' }, 1, '2026-12-24', 1).dal === '2026-12-24');
+  t('ricorrenti: versione 6, e l\'app prima rifiuta invece di perderle', P.versione(c) === 6 && P.VD === 6 && vecchia9.troppoNuovo({ v: P.versione(c) }) && !vecchia9.troppoNuovo({ v: P.versione({ ...c, ric: [] }) }));
+  { const x = copia(c), y = copia(c); x.ric[0].m.imp = 3000; x.ric[0].u = 300; y.ric[0].ferma = true; y.ric[0].u = 200; y.ric.push({ ...copia(r), id: 'altra', u: 150 }); const u = P.unisci(x, y).c, w = P.unisci(y, x).c; t('ricorrenti: unendo vale la modifica più recente, da tutte e due le parti', P.forma(u) === P.forma(w) && u.ric.length === 2 && u.ric.find(q => q.id === 'reg').m.imp === 3000); t('ricorrenti: contano nell\'impronta e nell\'ora', P.forma(x) !== P.forma(c) && P.ultimaOra({ ...x, ric: [{ ...r, u: 9e15 }] }) === 9e15); }
+  t('ricorrenti: una rovinata si butta, le altre restano', P.controlla({ ...c, ric: [{ ...r, id: 'a1', ogni: 5 }, { ...r, id: 'a2', g: 40 }, { ...r, id: 'a3', dal: '2026-02-31' }, { ...r, id: 'a4', m: { ...r.m, da: 'nessuno' } }, { ...r, id: 'a5', m: { ...r.m, imp: -3 } }, null, r] }).ric.length === 1 && P.canonico(P.controlla(c).ric) === P.canonico(P.controlla(P.controlla(c)).ric));
+  t('ricorrenti: chi sta in una regola non si toglie', P.usata({ ...c, mov: [] }, a)); t('ricorrenti: quelle automatiche non sono fra quelle a mano', !P.ricorrenti(k1, '2027-03-05').some(x => x.m.desc === 'Internet') && P.ricorrenti({ ...k1, ric: [] }, '2027-03-05').some(x => x.m.desc === 'Internet'));
+  { const z = copia(c); z.persone.push({ id: 'zz', nome: 'anna', u: 5 }); z.ric[0].m.da = 'zz'; z.ric[0].m.per = ['zz', l]; const { c: u } = P.unisci(z, z); const chi = P.canonica(u, 'zz'); t('ricorrenti: due persone con lo stesso nome diventano una anche qui', u.ric[0].m.da === chi && u.ric[0].m.per.includes(chi)); }
+
+  // Registro a codici
+  const m1 = { d: 'Cena', i: 9000, val: '€', da: 'Anna' }, m2 = { a: ['Luca'], i: 500, val: 'USD', da: 'Anna' }, V = {
+    crea: [{}, 'ha creato il conto'], agg: [{ m: m1, x: { c: '€', v: 'USD', x: 1.08 } }, 'ha aggiunto Cena 90,00 € (Anna) - cambio 1 € = 1,08 USD'], eli: [{ m: m2 }, 'ha eliminato Anna → Luca 5,00 USD'], pTutte: [{ n: 1 }, 'ha rifiutato 1 proposta in sospeso'], entra: [{ chi: 'Sara', n: 7, L: ['a', '', 'c', 'd', 'e', 'f'] }, 'ha fatto entrare Sara in 7 spese già segnate: a, Spesa, c, d, e, f e altre 1'],
+    chiu: [{ n: 0 }, 'ha chiuso i movimenti'], cas: [{ i: 6000, val: '€', n: 1, L: ['Pane'] }, 'ha acceso la Cassa: 60,00 € versati, 1 spesa passata alla Cassa (Pane)'], camMod: [{ c: '€', v: 'USD', e: 1.08, x: 1.1 }, 'ha cambiato il cambio: 1 € = 1,08 → 1,10 USD'], ric: [{ m: m1, o: 2 }, 'ha reso ricorrente Cena 90,00 € (Anna), ogni 2 mesi'], pNo: [{ da: 'Sara', w: { t: 'persona', chi: 'Ugo' }, n: 'no' }, 'ha rifiutato la proposta di Sara: la persona Ugo - no'], gSi: [{ w: { t: 'pagato', m: m2 }, n: '' }, 'ha confermato il pagamento Anna → Luca 5,00 USD'] };
+  t('Registro: dal codice la frase di sempre', Object.entries(V).every(([k, [v, x]]) => P.frase(k, v) === x), Object.entries(V).filter(([k, [v, x]]) => P.frase(k, v) !== x).map(([k, [v]]) => P.frase(k, v)));
+  t('Registro: il tipo è lo stesso dal codice e dal testo', Object.entries(V).filter(([k]) => k !== 'ric').every(([k, [, x]]) => P.tipoVoce({ k, x }) === P.tipoVoce(x)));
+  t('Registro: codice sconosciuto o valori rovinati, resta il testo', P.testoVoce({ k: 'futuro', v: {}, x: 'ha fatto altro' }) === 'ha fatto altro' && P.testoVoce({ k: 'agg', v: {}, x: 'ha aggiunto X' }) === 'ha aggiunto X' && P.testoVoce({ k: 'mod', v: { dif: 3 }, x: 'y' }) === 'y' && P.testoVoce({ k: 'constructor', v: {}, x: 'z' }) === 'z' && P.testoVoce({ x: 'ha creato il conto' }) === 'ha creato il conto');
+  { const z = P.controlla({ ...c, log: [{ id: 'l1', t: 5, a: 'Anna', x: 'ha creato il conto', k: 'crea', v: {} }, { id: 'l2', t: 5, a: 'Anna', x: 'q', k: 'x'.repeat(50), v: {} }, { id: 'l3', t: 5, a: 'Anna', x: 'q', k: 'agg', v: { m: 'x'.repeat(9000) } }] }); t('Registro: i codici passano, quelli fuori misura no', z.log[0].k === 'crea' && !z.log[1].k && !z.log[2].v); t('Registro: e passano anche dall\'app prima', vecchia9.controlla({ ...c, v: 1, ric: [] }) && vecchia9.controlla({ ...c, ric: [], v: 1, log: z.log }).log[0].k === 'crea'); }
+  { const x = { ...boll }, y = { ...boll, imp: 11000, desc: 'Luce', da: l, per: [a, l], data: '2026-12-01', cp: { da: '2026-11', n: 1 }, cat: 'luce' }; const D = P.differenzeV(c, x, y); t('differenze: dati senza parole, e la frase di sempre', P.testoDif(copia(D)) === 'descrizione Bolletta luce → Luce; importo 100,01 → 110,00 €; pagato da Anna → Luca; divisa tutti → tranne Sara; data 30/11/2026 → 01/12/2026; mesi coperti ott - nov 2026 → nov 2026; icona cambiata', P.testoDif(D)); }
+  t('testi fissi nei dati: si riconoscono', P.fisso('Quota iniziale') === 'quota' && P.fisso('Conto chiuso') === 'chiuso' && P.fisso('Cena') === '');
+}
+
 console.log(`motore: ${ok} controlli passati, ${ko} falliti`);
 process.exit(ko ? 1 : 0);

@@ -123,6 +123,7 @@ async function allinea(id) {
     }
     // chi modifica: unisce, poi manda solo se qualcosa è diverso
     let u = rem ? P.unisci(c, rem).c : copiaDi(c); if (L.length) { u = P.cassetta(u, L, ora(), fuori); prese = prese.filter(x => !fuori.includes(x[0])); } // troppe in attesa insieme: quelle in più restano nel servizio
+    P.inserisci(u, oggi()); // le ricorrenti entrano qui, sui dati appena letti: se un altro telefono l'ha già fatto, ci sono già
     u = P.controlla(u); if (!u) throw guaio('guasto');
     riscrivi(c, u); if (kp) r.kp = kp; const np = fuori.length ? -1 : g ? g.np : r.np; // -1: al prossimo giro si riguarda la cassetta
     if (g) { r.ver = g.ver; r.h = P.forma(P.sfoltisci(rem)); } // togliere le proposte vecchie non basta per salvare: con un'app che le rimette non si finirebbe mai
@@ -142,12 +143,21 @@ function riscrivi(c, n) {
   const gia = new Set(c.log.map(l => l.id)), nov = n.log.filter(l => !gia.has(l.id)).map(l => l.id);
   if (nov.length) S.nov[c.id] = [...(S.nov[c.id] || []), ...nov].slice(-60);
   for (const k in c) delete c[k]; Object.assign(c, n); if (S.me[c.id]) S.me[c.id] = P.canonica(c, S.me[c.id]);
-  salva(); aggiornaSchermo();
+  salva(); aggiornaSchermo(); avvisaSole(c, nov);
+}
+// le ricorrenti di un conto che sta solo su questo telefono: all'avvio, tornando sull'app e quando cambia il giorno
+function soleQui() {
+  for (const id in S.conti) { const c = S.conti[id], r = S.rete[id]; if (ro(c) || (r && !['assente', 'chiave'].includes(r.st)) || !P.regole(c).length) continue; const n = copiaDi(c); if (P.inserisci(n, oggi()).length) riscrivi(c, n); }
+}
+// l'avviso resta nella campanella; se l'app è aperta lo si dice anche subito
+function avvisaSole(c, nov) {
+  const L = c.log.filter(l => l.k === 'auto' && nov.includes(l.id)); if (!L.length) return;
+  const qui = U.vista === 'conto' && S.ultimo === c.id, m = L[0].v?.m || {}; toast(`${qui ? '' : c.nome + ': '}${L.length === 1 ? `aggiunta ${m.d || (m.a ? 'un versamento' : 'una spesa')}, ${P.fmtV(m.i || 0, m.val)}` : L.length + ' ricorrenti aggiunte'}`.replace(/^./, x => x.toUpperCase()), 'Vedi', () => { if (!S.conti[c.id]) return; if (!(U.vista === 'conto' && S.ultimo === c.id)) mostraConto(c.id); if (top()?.t !== 'avvisi') A.avvisi(); });
 }
 // quando: aprendo, tornando sull'app, dopo ogni modifica, e a intervalli mentre lo schermo è acceso
 let tB, tS, tocco = ora();
 function battito() {
-  clearTimeout(tB); if (document.hidden) return;
+  clearTimeout(tB); if (document.hidden) return; soleQui();
   const n = ora(), qui = U.vista === 'conto' && S.ultimo; let fra = 6e4;
   for (const id in S.rete) { // anche un conto fermo ogni tanto si riprova: può essere tornato online
     const g = giro(id), r = S.rete[id]; if (!S.conti[id]) continue;
@@ -184,7 +194,7 @@ async function rinnovaLink(id, tutti) {
       try {
         const y = await chiedi(r, 'PUT', '', { ver: r.ver, dati: await preparaDati(r, c, kp), hp: await impronta(kp), ...(tutti && { hm: await impronta(att.km) }) });
         r = S.rete[id]; if (!r) return false; Object.assign(r, att, { ver: y.ver, h }); delete r.att;
-        cambia(S.conti[id], () => { }, tutti ? 'ha rinnovato i link' : 'ha rinnovato il link "partecipa"'); return true;
+        cambia(S.conti[id], () => { }, ['link', { m: tutti ? 1 : 0 }]); return true;
       } catch (e) { if (e.message !== 'versione') throw e; }
     }
     toast(NOPE.rete);

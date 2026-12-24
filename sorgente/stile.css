@@ -2,6 +2,7 @@
   --bg:#F3EEE2;--card:#FBF8F1;--ink:#2A241E;--mute:#6B6156;--line:#DDD4C2;--soft:#EAE3D3;--soft-t:#5C5247;
   --acc:#E8A867;--acct:#8F611F;--acct-t:#80541A;--acc-bg:#F5E6CF;--su-acc:#2A241E;--orlo:#908676; /* orlo: contorno dei controlli, almeno 3,00 su pagina e schede */
   --pos:#2F9184;--neg:#B4544A;--pos-t:#1D6F63;--neg-t:#A2453C;--pos-bg:#DCEADF;--neg-bg:#F3E0D9; /* -t: stessa tinta, più intensa per i testi */
+  --s1:#B06F0C;--s2:#2B74B8;--s3:#C2443A;--s4:#009681;--s5:#7A4FB8; /* serie dei grafici: distinguibili anche da chi confonde i colori, in quest'ordine */
   --f0:#EBCFC0;--i0:#853D25;--f1:#DDE0BE;--i1:#525A1D;--f2:#F0DFB0;--i2:#765610;--f3:#E8CCD3;--i3:#7A2D43;--f4:#CFE0D2;--i4:#2D5C43;--f5:#E0D3C5;--i5:#5C4735; /* terracotta, oliva, ocra, vinaccia, salvia, cacao */
   --shadow:0 1px 2px rgba(42,36,30,.05),0 2px 8px rgba(42,36,30,.04);--bordo:transparent;
   --ui:'Space Grotesk',system-ui,sans-serif;--mono:'Space Mono',ui-monospace,monospace;--mor:cubic-bezier(.2,.8,.2,1);
@@ -11,6 +12,7 @@
   --bg:#1C1814;--card:#26211B;--ink:#F1EADC;--mute:#A89C8C;--line:#4A4035;--soft:#362F27;--soft-t:#BDB1A0;--orlo:#7A6F61;
   --acct:#E8A867;--acct-t:#E8A867;--acc-bg:#3D3122;
   --pos:#5DB5A6;--neg:#E08A7D;--pos-t:#5DB5A6;--neg-t:#E08A7D;--pos-bg:#1D3630;--neg-bg:#42261F;
+  --s1:#D08A35;--s2:#4A93DB;--s3:#DF5F4C;--s4:#17A892;--s5:#A080E0;
   --f0:#4A2C20;--i0:#F0BFA8;--f1:#383B1C;--i1:#D5DA9E;--f2:#463A18;--i2:#EBD08A;--f3:#472530;--i3:#EDB7C4;--f4:#21392C;--i4:#A9D6B8;--f5:#3B3128;--i5:#DCC8B3;
   --shadow:none;--bordo:var(--line);
   color-scheme:dark;
@@ -196,6 +198,40 @@ button.riga:active,.rb:active{background:var(--soft)}
 @media (hover:hover){.col:hover .asta{background:var(--soft)}}
 .entra .asta i{animation:sale .24s .1s var(--mor) both}
 @keyframes sale{from{transform:scaleY(0)}}
+/* linee, torta, legenda: il colore dice quale voce, il testo resta del colore del testo */
+.cols{position:relative}
+.tratti{position:absolute;left:0;top:0;width:100%;height:140px;overflow:visible;pointer-events:none}
+.tratti polyline{fill:none;stroke:var(--c);stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.lin .asta{position:relative;z-index:1}
+.asta b{position:absolute;left:50%;width:8px;height:8px;margin:0 0 -4px -4px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px var(--card)}
+.lin .col.on .asta{background:linear-gradient(var(--orlo),var(--orlo)) 50% 0/1px 100% no-repeat}
+.s0{--c:var(--acct)}.s1{--c:var(--s1)}.s2{--c:var(--s2)}.s3{--c:var(--s3)}.s4{--c:var(--s4)}.s5{--c:var(--s5)}.s9{--c:var(--orlo)}
+.voci1 .ey svg.i{width:18px;height:18px;display:block}.voci1 .ey{padding:6px 0 0;min-height:28px;display:grid;place-items:center}
+.legenda{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:10px;font-size:13px;color:var(--mute)}
+.legenda>span{display:inline-flex;align-items:center;gap:6px;min-width:0}
+.legenda i{width:10px;height:10px;border-radius:3px;background:var(--c);flex:none}
+.torta{display:flex;align-items:center;gap:clamp(12px,4vw,18px);margin-top:12px}
+.torta svg{flex:none;width:clamp(92px,38vw,150px)}
+@media (max-width:359px){.torta svg{width:96px}.ey{font-size:10px;letter-spacing:-.03em}}
+.torta path{fill:var(--c);stroke:var(--card);stroke-width:1.6;stroke-linejoin:round;cursor:pointer}
+.torta circle{--s9:var(--orlo);cursor:pointer}
+.legenda.col1{flex:1;min-width:0;flex-direction:column;flex-wrap:nowrap;gap:6px;margin:0;color:var(--ink)}
+.legenda.col1 .tr{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.legenda.col1 .mono{font-size:12px;color:var(--mute)}
+.dist{margin-top:8px}
+.ana .sub{flex-wrap:nowrap;margin-top:4px;min-height:48px}.ana .sub .tx{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:0 8px}.ana .sub .azz{margin-left:-6px}
+.ana .conf{margin:4px 0 0!important}
+.tipi{flex:none}.tipi button{width:42px;flex:none}
+.tipi svg.i{width:18px;height:18px}
+/* scelta in una riga: apre l'elenco del telefono */
+.scegli{position:relative;display:inline-flex;align-items:center;max-width:100%;color:var(--acct-t);font-size:14px;font-weight:600;letter-spacing:0;text-transform:none}
+.scegli select{appearance:none;-webkit-appearance:none;font:inherit;color:inherit;letter-spacing:inherit;background:none;border:0;min-height:44px;padding:0 24px 0 8px;border-radius:12px;max-width:100%;text-align:right;text-align-last:right;field-sizing:content;text-overflow:ellipsis;cursor:pointer}
+.scegli option{color:var(--ink);background:var(--card)}
+.scegli svg.i{position:absolute;right:4px;width:14px;height:14px;pointer-events:none}
+h2>.scegli{margin-left:-8px}h2>.scegli select{text-align:left;text-align-last:left}
+.lista>.riga.nuda::before{left:15px}.r1 .mono.pc{font-size:12px;color:var(--mute)}
+.sw .scegli{flex:0 1 auto}
+.passo.cp{margin:0 0 4px;color:var(--ink)}.passo.cp #cpx{flex:1;text-align:center}
 .lista .riga[aria-pressed=true]{background:var(--acc-bg)}
 .riga>.pill{flex:none}
 

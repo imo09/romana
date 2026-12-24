@@ -1,19 +1,20 @@
-// più telefoni senza schermo: motore e sincronizzazione veri, il servizio vero in memoria, anche con telefoni fermi alla 0.8.1.
+// più telefoni senza schermo: motore e sincronizzazione veri, il servizio vero in memoria, anche con telefoni fermi alla 0.8.1 e alla 0.9.0.
 // Qui si contano i salvataggi: un giro senza novità non deve scrivere niente
 // uso: node --no-warnings prove/telefoni.test.mjs
 import { readFileSync } from 'node:fs'; import vm from 'node:vm'; import { creaServizio } from '../server/finto.mjs';
-const leggi = (f) => readFileSync(new URL(f, import.meta.url), 'utf8'), APP = { nuova: leggi('../sorgente/motore.js') + '\n' + leggi('../sorgente/sincronizzazione.js'), vecchia: leggi('riferimento/motore-0.8.1.js') + '\n' + leggi('riferimento/sincronizzazione-0.8.1.js') };
+const leggi = (f) => readFileSync(new URL(f, import.meta.url), 'utf8'), APP = { nuova: leggi('../sorgente/motore.js') + '\n' + leggi('../sorgente/sincronizzazione.js'), vecchia: leggi('riferimento/motore-0.8.1.js') + '\n' + leggi('riferimento/sincronizzazione-0.8.1.js'), ieri: leggi('riferimento/motore-0.9.0.js') + '\n' + leggi('riferimento/sincronizzazione-0.9.0.js') };
+let giorno = '2026-12-01'; // che giorno è per tutti i telefoni
 let ok = 0, ko = 0; const t = (nome, cond, extra = '') => { if (cond) ok++; else { ko++; console.log('NO  ' + nome, extra); } };
 const sv = creaServizio(); // il freno sulle richieste è di Cloudflare: qui non c'è
 function telefono(ver = 'nuova') {
   const log = [], S = { conti: {}, me: {}, rete: {}, ro: {}, nov: {}, cestino: {}, tent: {}, salvi: {}, imp: {} };
   const g = { S, console, crypto, TextEncoder, TextDecoder, Blob, Response, CompressionStream, DecompressionStream, AbortSignal, btoa, atob, URLSearchParams, setTimeout: () => 0, clearTimeout() { }, document: { hidden: true }, location: { href: 'http://x/', hash: '', search: '' }, U: { vista: '', fogli: [] },
-    aggiornaSchermo() { }, toast() { }, top() { }, salva() { }, render() { }, giroFoto() { }, giroF: () => ({}), apri() { }, ora: () => Date.now(), fetch: async (u, i) => { const r = await sv.chiedi(u, i); log.push(i.method); return r; } };
+    aggiornaSchermo() { }, toast() { }, top() { }, salva() { }, render() { }, giroFoto() { }, giroF: () => ({}), apri() { }, ora: () => Date.now(), oggi: () => giorno, mostraConto() { }, A: {}, fetch: async (u, i) => { const r = await sv.chiedi(u, i); log.push(i.method); return r; } };
   g.window = g; vm.createContext(g); vm.runInContext(APP[ver] + '\nglobalThis.X = { P, sincro, mettiOnline, cifra, chiedi, aCaso, copiaDi, preparaDati };', g); const X = g.X;
   return { ...X, S, c: (id) => S.conti[id], r: (id) => S.rete[id], prop: (id, p) => (S.conti[id].prop || []).find(x => x.id === p),
     giro: async (id) => { const n = log.length; await X.sincro(id, true); return log.slice(n).filter(m => m === 'PUT').length; }, // quante scritture
     entra: (id, c, r) => { S.conti[id] = X.copiaDi(c); S.rete[id] = { ...r, ver: 0, np: 0, h: '' }; },
-    mia: (id, p) => { const r = S.rete[id]; (r.mie = r.mie || {})[p] ??= 0; if (ver === 'nuova') { r.seg = r.seg || X.aCaso(16); r.sue = [...(r.sue || []), p]; } } };
+    mia: (id, p) => { const r = S.rete[id]; (r.mie = r.mie || {})[p] ??= 0; if (ver !== 'vecchia') { r.seg = r.seg || X.aCaso(16); r.sue = [...(r.sue || []), p]; } } };
 }
 async function nasce(A, B = [], M = []) {
   const c = A.P.nuovoConto('Casa', '€', ['Anna', 'Luca', 'Sara']); A.S.conti[c.id] = c; await A.mettiOnline(c); await A.giro(c.id); const { cod, kc, kp, km } = A.r(c.id);
@@ -68,5 +69,27 @@ for (const [nome, vA, vM] of [['tutti nuovi', 'nuova', 'nuova'], ['propone la 0.
 { // ---- cassetta riempita di proposte che nessuno sa leggere
   const A = telefono(), M = telefono(), id = await nasce(A, [], [M]), r = M.r(id); for (let i = 0; i < 200; i++) await M.chiedi(r, 'PUT', '/p/t' + i, { dati: await M.cifra(r, { v: 99 }, r.cod + '/t' + i) });
   await A.giro(id); const p = M.P.proponi(M.c(id), spesa(M.c(id)), M.c(id).persone[2].id, Date.now()); M.mia(id, p.id); await M.giro(id); await A.giro(id); t('cassetta tappata: una proposta buona passa', A.prop(id, p.id)?.stato === 'attesa', sv.q.prepare('SELECT count(*) n FROM prop WHERE cod = ?').get(r.cod).n);
+}
+// ---- ricorrenti che entrano da sole
+const regola = (T, id, ogni = 1, x = {}) => { const c = T.c(id), u = T.P.ultimaOra(c) + 1, m = { id: 'nata' + ++n, c: u, u, tipo: 'spesa', imp: 2790, da: c.persone[0].id, desc: 'Internet', data: '2026-11-05', div: 'uguale', per: c.persone.map(p => p.id), quote: null, ...x }, r = T.P.regolaDa(m, ogni, giorno, u + 1); m.rc = r.id; c.mov.push(m); (c.ric = c.ric || []).push(r); return r; }, sole = (T, id) => T.c(id).mov.filter(m => m.id.startsWith('rc-'));
+{ // due telefoni che modificano, nello stesso momento
+  giorno = '2026-12-01'; const A = telefono(), B = telefono(), M = telefono(), id = await nasce(A, [B], [M]); const r = regola(A, id); await A.giro(id); await B.giro(id); await M.giro(id); t('ricorrenti: la regola arriva a tutti, e prima del giorno non entra nulla', B.c(id).ric[0].id === r.id && M.c(id).ric[0].id === r.id && !sole(A, id).length);
+  giorno = '2026-12-05'; await M.giro(id); t('ricorrenti: chi partecipa non la inserisce', !sole(M, id).length); await Promise.all([A.giro(id), B.giro(id)]); await quieti(id, [A, B, M], 3);
+  t('ricorrenti: due telefoni insieme, una spesa sola per tutti', [A, B, M].every(T => sole(T, id).length === 1 && T.c(id).log.filter(l => l.k === 'auto').length === 1) && A.P.forma(A.c(id)) === A.P.forma(B.c(id))); t('ricorrenti: poi silenzio', await quieti(id, [A, B, M], 3) === 0);
+  t('ricorrenti: l\'avviso c\'è per tutti', [A, B, M].every(T => (T.S.nov[id] || []).includes(sole(T, id)[0].id)), [A, B, M].map(T => T.S.nov[id]));
+  const m = sole(A, id)[0]; m.del = true; m.u = A.P.ultimaOra(A.c(id)) + 1; await A.giro(id); await quieti(id, [B, A, M], 3); t('ricorrenti: eliminata da uno, non torna da nessuno', [A, B, M].every(T => sole(T, id).every(m => m.del)));
+  giorno = '2027-02-10'; await B.giro(id); await quieti(id, [A, B, M], 2); t('ricorrenti: dopo due mesi senza aprirla, entrano tutte e due con la loro data', JSON.stringify(sole(M, id).filter(m => !m.del).map(m => m.data)) === JSON.stringify(['2027-01-05', '2027-02-05']), sole(M, id).map(m => m.data));
+  const q = B.c(id).ric[0]; q.ferma = true; q.u = B.P.ultimaOra(B.c(id)) + 1; await B.giro(id); giorno = '2027-03-10'; await quieti(id, [A, B, M], 3); t('ricorrenti: sospesa da uno, si ferma per tutti', [A, B, M].every(T => sole(T, id).length === 3));
+}
+{ // la regola cambia su un telefono mentre l'altro inserisce
+  giorno = '2026-12-01'; const A = telefono(), B = telefono(), id = await nasce(A, [B]); regola(A, id); await A.giro(id); await B.giro(id); giorno = '2026-12-05'; const r = B.c(id).ric[0]; r.m.imp = 3500; r.u = B.P.ultimaOra(B.c(id)) + 1; await Promise.all([A.giro(id), B.giro(id)]); await quieti(id, [A, B], 3); t('ricorrenti: regola cambiata insieme, i due telefoni dicono lo stesso', A.P.forma(A.c(id)) === B.P.forma(B.c(id)) && sole(A, id).length === 1 && A.c(id).ric[0].m.imp === 3500 && await quieti(id, [A, B], 2) === 0, sole(A, id));
+}
+{ // con un telefono fermo alla 0.9.0
+  giorno = '2026-12-01'; const A = telefono(), V = telefono('ieri'), W = telefono('ieri'), id = await nasce(A, [V], [W]); cambia(V, id, 'Da ieri'); const cv = V.c(id); cv.mov.push({ id: 'v1', c: 5, u: V.P.ultimaOra(cv) + 1, tipo: 'spesa', imp: 900, da: cv.persone[0].id, desc: 'Pane', data: '2026-12-01', div: 'uguale', per: cv.persone.map(p => p.id), quote: null }); await V.giro(id); await quieti(id, [A, V, W], 3); t('0.9.0 e 0.10.0 insieme: finché non serve la versione nuova lavorano insieme', A.c(id).nome === 'Da ieri' && !V.r(id).st && await quieti(id, [V, A, W], 3) === 0);
+  const m = A.c(id).mov[0]; m.cp = { da: '2026-11', n: 2 }; m.u = A.P.ultimaOra(A.c(id)) + 1; await A.giro(id); await V.giro(id); cambia(V, id, 'Ancora ieri'); await V.giro(id); await A.giro(id); t('i mesi coperti sopravvivono a un salvataggio della 0.9.0', A.c(id).mov[0].cp?.n === 2 && A.c(id).nome === 'Ancora ieri' && !V.r(id).st);
+  regola(A, id); await A.giro(id); const prima = JSON.stringify(V.c(id)); await V.giro(id); await W.giro(id); t('con una ricorrente la 0.9.0 si ferma e lo dice, senza toccare nulla', V.r(id).st === 'vecchia' && W.r(id).st === 'vecchia' && JSON.stringify(V.c(id)) === prima, [V.r(id).st, W.r(id).st]); cambia(V, id, 'Perso?'); await V.giro(id); await A.giro(id); t('e quello che scrive non rovina il conto online', A.c(id).ric.length === 1 && A.c(id).nome === 'Ancora ieri');
+}
+{ // proposta con i mesi coperti
+  const A = telefono(), M = telefono(), id = await nasce(A, [], [M]), p = M.P.proponi(M.c(id), spesa(M.c(id), { cp: { da: '2026-11', n: 2 } }), M.c(id).persone[2].id, Date.now()); M.mia(id, p.id); await M.giro(id); await A.giro(id); A.P.decidi(A.c(id), p.id, true, A.c(id).persone[0].id, '', A.P.ultimaOra(A.c(id)) + 1); await quieti(id, [A, M], 3); t('proposta con i mesi coperti: approvata, arriva con i suoi mesi', M.c(id).mov[0]?.cp?.n === 2, M.c(id).mov);
 }
 console.log(`telefoni: ${ok} controlli passati, ${ko} falliti`); process.exit(ko ? 1 : 0);

@@ -1,6 +1,6 @@
 // romana - interfaccia
 (() => {
-const VER = '0.9.0';
+const VER = '0.10.0';
 const $ = (s, r = document) => r.querySelector(s);
 const h = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ora = () => Date.now(), GIORNO = 864e5;
@@ -65,9 +65,10 @@ const INFO = {
   me: ['Tu sei', 'Serve a mostrare il tuo saldo e a firmare le tue modifiche e le tue proposte. Non cambia quello che puoi fare: quello lo decide il link.\nResta su questo dispositivo.'],
   arr: ['Arrotondamento', 'Con 0,01 il conto torna al centesimo. Con 0,10, 0,50 o 1,00 i pagamenti del pareggio sono arrotondati e può restare una piccola differenza.'],
   condividi: ['Condividi', 'Un conto resta sul telefono finché non lo metti online. Da quel momento ha due link che non cambiano, e tutti vedono sempre lo stesso conto.\nLink modifica: chi lo apre aggiunge, cambia e approva le proposte.\nLink partecipa: chi lo apre legge e propone; le proposte entrano nei conti quando chi ha il link di modifica le approva.\nOnline il conto è cifrato: lo legge solo chi ha un link. Chi ha un link può passarlo ad altri; per escludere qualcuno rinnovalo dal conto.\nChi ha il link di modifica può fare tutto, anche rinnovare i link e lasciare fuori gli altri: dallo solo a chi ti fidi.\nCodice QR: chi è vicino a te lo inquadra con la fotocamera e apre il conto.\nTieni il link di modifica in un posto tuo, per esempio in una chat con te stesso: senza account, è il modo per continuare a modificare se cambi telefono o svuoti il browser.'],
-  analisi: ['Analisi', 'Quanto si è speso, quando e per cosa. I versamenti non contano.\nScegli un mese, un anno, tutto, oppure due date. Tocca una barra per vedere solo quella; toccala di nuovo per tornare al periodo.\nTocca una categoria o una persona per filtrare: i filtri si sommano, e il grafico cambia con loro.\nLa categoria è l\'icona della spesa: per cambiarla apri la spesa e tocca l\'icona.\nLa media al mese conta anche il mese in corso.\nIl confronto è con il periodo prima; se quello guardato non è finito, con gli stessi giorni.'],
+  analisi: ['Analisi', 'Quanto si è speso, quando e per cosa. I versamenti non contano.\nScegli il periodo, poi come guardarlo: nel tempo, per categoria o per persona. Le icone accanto cambiano il grafico: istogramma, linee, torta.\nNel tempo, tocca una colonna per vedere solo quella; la x torna al periodo.\nNell\'elenco tocca una voce per vedere le sue spese e il suo andamento. A destra scegli l\'ordine.\nCon le linee e la torta hanno un colore le prime cinque voci; le altre stanno insieme.\nIn "Vista e filtri", il pulsante in alto: una colonna per giorno, settimana, mese o anno, e i filtri per categoria e persona.\nLa media al mese conta anche il mese in corso.\nIl confronto è con il periodo prima; se quello guardato non è finito, con gli stessi giorni.'],
+  ripete: ['Ripetizione e periodo', 'Si ripete: dalla prossima volta entra da sola, con lo stesso importo e la stessa divisione. Quando succede trovi l\'avviso nella campanella e nel Registro.\nEntra quando qualcuno che può modificare apre l\'app, da quel giorno in poi: se nessuno la apre per un po\', entrano tutte insieme, ognuna con la sua data.\nMesi coperti: serve se una spesa ne riguarda più di uno, per esempio una bolletta bimestrale. In Analisi si divide in parti uguali su quei mesi; con le frecce li sposti.\nI saldi non cambiano: chi deve dare, deve dare tutto subito.'],
   misura: ['Parte o pagato', 'Parte: quanto spetta a ognuno, secondo come è divisa ogni spesa. È il costo vero di una persona.\nPagato: quanto ha anticipato di tasca sua, anche per gli altri.\nCon tutte le persone il totale è lo stesso.'],
-  ricorrenti: ['Ricorrenti', 'Le spese con la stessa descrizione in almeno tre mesi diversi, con la media.\n"Da segnare" vuol dire che di solito a questo punto c\'è già.\nToccane una per segnarla di nuovo: importo, categoria e divisione sono quelli dell\'ultima volta, da correggere prima di salvare.'],
+  ricorrenti: ['Ricorrenti', 'Entrano da sole: nate da una spesa o un versamento con "Si ripete". Toccane una per cambiare importo, data o frequenza, sospenderla o toglierla. Quello che è già entrato resta com\'è.\nSe l\'importo di una volta è diverso, correggi quella: ti chiede se vale anche per le prossime.\nA conto chiuso non entra nulla; riaprendo entrano quelle saltate.\nLe segni a mano: le spese con la stessa descrizione in almeno tre mesi diversi, con la media. "Da segnare" vuol dire che di solito a questo punto c\'è già. Toccane una per segnarla di nuovo; se scegli Si ripete, da lì in poi entra da sola.'],
   veloce: ['Testo veloce', 'Una riga o una virgola per movimento.\nNome importo descrizione: spesa tra tutti.\n... per Nome e Nome: solo tra loro.\n... tranne Nome: tutti gli altri.\nNome a Nome importo: soldi dati.\nSenza nome, vale chi ha pagato prima.\nCon la Cassa: "Anna 50 in cassa" è un versamento, "cassa 30 benzina" una spesa pagata dalla cassa.\nIn un\'altra valuta: "Anna 50 USD cena", "Luca 20 sterline taxi". Una valuta meno comune usala prima in una spesa: poi si riconosce anche qui.'],
   prompt: ['Con Claude', 'Scrivi le tue note al posto della riga tra parentesi, poi apri in Claude o copia il testo in un\'altra IA. Incolla la risposta in Testo veloce.'],
   registro: ['Registro', 'Ogni modifica, con chi l\'ha fatta e quando. È lo stesso per tutti quelli che hanno il conto.'],
@@ -93,7 +94,7 @@ const GUIDA = [
   ['Online e senza rete', 'Il conto aperto si aggiorna ogni 10 secondi, e subito quando lo modifichi o torni sull\'app. Se non tocchi nulla per 5 minuti, ogni minuto.\nSenza rete lavori come sempre: "Non ancora aggiornato" sparisce quando le modifiche sono partite.\nSe due persone cambiano insieme lo stesso movimento vale la modifica più recente; il Registro le ricorda entrambe.'],
   ['Cosa va online', 'Solo i conti che condividi. Partono già cifrati dal telefono: il servizio non legge nomi, importi, descrizioni o foto, perché la chiave sta nel link.\nIl servizio conserva il contenuto cifrato, le date e un codice casuale, nell\'Unione europea.\nUn conto che nessuno apre per 24 mesi si cancella dal servizio; la copia sui telefoni resta, e si può rimettere online con gli stessi link.\nPuoi toglierlo dall\'online quando vuoi, dal conto.'],
   ['Altre valute', 'Il conto ha una valuta sola, scelta alla creazione: saldi e pareggio sono lì.\nPer una spesa in un\'altra valuta tocca la sigla accanto all\'importo; la prima volta conferma il cambio indicativo della Banca centrale europea o scrivi il tuo, per esempio 1 € = 1,08 USD.\nNell\'elenco vedi l\'importo convertito e, sotto, quello originale.\nIl cambio si corregge dal conto, in Valuta: si ricalcolano tutti i movimenti in quella valuta.'],
-  ['Casa e spese ricorrenti', 'Per un appartamento basta un conto che resta aperto: affitto, bollette, condominio e riparazioni sono spese come le altre, con la loro categoria.\nIn Analisi vedi l\'andamento per mese, per anno o fra due date, e lo filtri per categoria e per persona.\nLe spese che tornano ogni mese stanno in Ricorrenti: toccane una per segnarla di nuovo.\nI pagamenti fra voi sono versamenti: riportano i saldi verso lo zero senza chiudere il conto.'],
+  ['Casa e spese ricorrenti', 'Per un appartamento basta un conto che resta aperto: affitto, bollette, condominio e riparazioni sono spese come le altre, con la loro categoria.\nIn una spesa scegli Si ripete e dalla prossima volta entra da sola: ogni mese, ogni due, ogni anno. Un avviso te lo dice.\nUna bolletta che riguarda più mesi si divide su quelli in Analisi: scegli i Mesi coperti.\nIn Analisi vedi le spese nel tempo, per categoria o per persona, come istogramma, linee o torta.\nTutte le ricorrenti stanno in fondo ad Analisi.\nI pagamenti fra voi sono versamenti: riportano i saldi verso lo zero senza chiudere il conto.'],
   ['Elenco dei movimenti', 'Ogni giorno mostra i tre movimenti più recenti; "Altri" ne apre altri cinque e "Vedi tutti" apre il giorno intero in una finestra. Toccando la data il giorno si chiude o si apre.\nSotto l\'importo c\'è chi ha aggiunto il movimento e a che ora.\nIl pulsante accanto a Movimenti cerca, raggruppa, ordina e filtra per persona; Azzera torna alla vista di partenza.\nIl Registro, in alto, elenca tutti i movimenti e le modifiche in ordine di tempo.'],
   ['Opzioni', 'Una spesa si divide in parti uguali, a quote o in percentuale, a importi.\nL\'icona della spesa si sceglie da sola dalla descrizione: toccala per cambiarla.\nAnche il conto ha la sua icona, accanto al nome: toccala per sceglierne un\'altra.\nTesto veloce aggiunge più movimenti insieme, scritti o dettati.\nA una spesa puoi allegare la foto dello scontrino.\nL\'arrotondamento evita i pagamenti con i centesimi.\nChi arriva dopo può entrare anche nelle spese già segnate.'],
   ['Esempio', 'Anna paga 30,00 di benzina per Anna, Luca e Sara: la parte di ciascuno è 10,00. Anna ha saldo +20,00, Luca e Sara -10,00. Quando Luca e Sara danno 10,00 ad Anna, siete pari.'],
@@ -162,7 +163,8 @@ function salva() {
   try { const s = JSON.stringify(S); localStorage.setItem(K, s); letto = s; U.nonSalva = false; } catch { U.nonSalva = true; }
   if (parte) presto();
 }
-function segnaVoce(c, t, x, q) { c.log.push({ id: P.uid(), t, a: autore(c), p: io(c)?.id, x, ...(q && { q }) }); } // q: la proposta di cui parla la voce
+// una voce del Registro: il codice k con i suoi valori v, e la stessa frase già scritta (x) per le app fino alla 0.9.0. q: la proposta di cui parla
+function segnaVoce(c, t, [k, v = {}], q) { v = copiaDi(v); c.log.push({ id: P.uid(), t, a: autore(c), p: io(c)?.id, x: P.frase(k, v), k, v, ...(q && { q }) }); }
 function cambia(c, fn, x, q) {
   if (ro(c)) return toast('Qui puoi solo proporre'); // il conto lo cambia solo chi ha il link di modifica
   const t = tempo(c); fn(c, t); segnaVoce(c, t, x, q);
@@ -297,12 +299,13 @@ function vConto(c) {
 const verso = (c, m) => `<span class="nm">${h(P.nomeDi(c, m.da))}</span>${FR}<span class="nm">${h(Object.keys(P.quoteDi(m)).map(k => P.nomeDi(c, k)).join(', '))}</span>`;
 const comeDivisa = (c, m) => [P.perTesto(c, m.div === 'importi' ? Object.keys(P.quoteDi(m)) : m.per || []), m.div === 'quote' ? 'a quote' : m.div === 'importi' ? 'a importi' : ''].filter(Boolean).join(', ');
 const spunta = (m) => m.pr ? `${ic('ok', 'pos sp')}<span class="sr">Da una proposta approvata</span>` : ''; // solo sui movimenti nati o cambiati da una proposta
+const giri = (m) => m.rc ? `${ic('ripeti', 'sp')}<span class="sr">Ricorrente</span>` : ''; // nata da una spesa che si ripete, o quella da cui è partita
 const graffa = (m) => m.foto ? `${ic('allegato', 'sp')}<span class="sr">Con foto</span>` : '';
 const orig = (c, m) => m.val ? ` - <span class="nr">${h(P.originale(c, m))}</span>` : ''; // l'importo com'è stato scritto, se è in un'altra valuta
 function testoRiga(c, m) {
-  if (m.tipo === 'versa') return `<span class="tx"><span class="t1 vs">${verso(c, m)}</span><span class="t2"><span class="tr ${m.val ? 'va' : ''}">${h(m.pg ? 'Pareggio' : m.desc || 'Versamento')}${orig(c, m)}</span>${graffa(m)}${spunta(m)}</span></span>`;
+  if (m.tipo === 'versa') return `<span class="tx"><span class="t1 vs">${verso(c, m)}</span><span class="t2"><span class="tr ${m.val ? 'va' : ''}">${h(m.pg ? 'Pareggio' : m.desc || 'Versamento')}${orig(c, m)}</span>${giri(m)}${graffa(m)}${spunta(m)}</span></span>`;
   const d = comeDivisa(c, m);
-  return `<span class="tx"><span class="t1">${h(m.desc || 'Spesa')}</span><span class="t2">${av(c, m.da)}<span class="tr ${m.val ? 'va' : ''}">${h(P.nomeDi(c, m.da))}${orig(c, m)}${d ? ' - ' + h(d) : ''}</span>${graffa(m)}${spunta(m)}</span></span>`;
+  return `<span class="tx"><span class="t1">${h(m.desc || 'Spesa')}</span><span class="t2">${av(c, m.da)}<span class="tr ${m.val ? 'va' : ''}">${h(P.nomeDi(c, m.da))}${orig(c, m)}${d ? ' - ' + h(d) : ''}</span>${giri(m)}${graffa(m)}${spunta(m)}</span></span>`;
 }
 const perGiorno = (L, data, riga) => { // elenco diviso per giorno, una carta ciascuno
   const g = new Map(); L.forEach(x => { const k = data(x); g.has(k) ? g.get(k).push(x) : g.set(k, [x]); });
@@ -310,7 +313,7 @@ const perGiorno = (L, data, riga) => { // elenco diviso per giorno, una carta ci
 };
 // importo e, sotto in piccolo, chi l'ha aggiunto e quando: l'ora sotto il suo giorno, la data nelle altre viste
 function importo(c, m, conData) {
-  const chi = m.aut ? P.nomeDi(c, P.canonica(c, m.aut)) : '?', q = conData ? P.dataIt(m.data).slice(0, 5) : m.c > 1e11 ? oraDi(m.c) : '';
+  const sola = m.id.startsWith('rc-'), chi = sola ? 'da sola' : m.aut ? P.nomeDi(c, P.canonica(c, m.aut)) : '?', q = conData ? P.dataIt(m.data).slice(0, 5) : !sola && m.c > 1e11 ? oraDi(m.c) : ''; // una ricorrente entra da sola: non ha un'ora
   return `<span class="am"><span>${Q(c, m)}</span><span class="cq">${chi === '?' ? '' : `<span class="tr">${h(chi)}</span>`}${q ? `<span>${q}</span>` : ''}</span></span>`;
 }
 function grande(c, x = P.totaleSpese(c)) {
@@ -320,14 +323,15 @@ function grande(c, x = P.totaleSpese(c)) {
 
 // cosa chiede una proposta, in parole: per il Registro, gli avvisi e il riquadro delle rifiutate
 const COSA = { nuova: 'propone', modifica: 'propone una modifica', elimina: 'propone di eliminare', persona: 'propone una persona', pagato: 'segna un pagamento' };
-function cosaProp(c0, p) {
-  if (p.tipo === 'persona') return 'la persona ' + p.per.nome;
+function cosaV(c0, p) {
+  if (p.tipo === 'persona') return { t: 'persona', chi: p.per.nome };
   const c = P.conPersone(c0, p), o = p.rif && c.mov.find(x => x.id === p.rif), m = p.tipo === 'nuova' || p.tipo === 'pagato' ? p.mov || o : o;
-  if (!m) return 'un movimento che non c\'è più';
-  if (p.tipo !== 'modifica') return ({ elimina: 'eliminazione di ', pagato: 'pagamento ' }[p.tipo] || '') + testoMov(c, m);
-  const d = p.stato !== 'ok' && !o.del ? P.differenze(c, o, P.movProposto(c, p)) : ''; // approvata, la differenza non c'è più: è già nel movimento
-  return `modifica di ${o.tipo === 'versa' ? 'un versamento' : o.desc || 'Spesa'}${d && ': ' + d}`;
+  if (!m) return { t: 'niente' };
+  if (p.tipo !== 'modifica') return { t: p.tipo, m: P.istanza(c, m) };
+  const dif = p.stato !== 'ok' && !o.del ? P.differenzeV(c, o, P.movProposto(c, p)) : []; // approvata, la differenza non c'è più: è già nel movimento
+  return { t: 'modifica', s: o.tipo === 'versa' ? 1 : 0, d: o.desc || '', dif };
 }
+const cosaProp = (c, p) => P.testoCosa(cosaV(c, p));
 const personaProp = (c, p) => av({ persone: [...c.persone, p.per] }, p.per.id, 'm pp');
 function rigaProp(c0, p) {
   const c = P.conPersone(c0, p), m = P.movProposto(c, p), pers = p.tipo === 'persona';
@@ -414,35 +418,80 @@ const ana = (c) => U.ana[c.id] || (U.ana[c.id] = { cat: [], chi: [] }), datiAna 
 const inData = (s, o) => new Date(s + 'T12:00').toLocaleDateString('it-IT', o), GMA = { day: 'numeric', month: 'short', year: 'numeric' };
 const nomePeriodo = (per, da, a) => per === 'mese' ? inData(da, { month: 'long', year: 'numeric' }) : per === 'anno' ? da.slice(0, 4) : da === a ? inData(da, GMA) : `${inData(da, GMA)} - ${inData(a, GMA)}`;
 const nomeCol = (p, x) => p === 'mese' || p === 'anno' ? nomePeriodo(p, x.k) : nomePeriodo('', x.da, x.a);
+const rigaCol = (a, x) => { if (a.passo === 'mese' || a.passo === 'anno' || a.da.slice(0, 4) !== a.a.slice(0, 4)) return nomeCol(a.passo, x); const g = (s) => inData(s, { day: 'numeric', month: 'short' }); return x.da === x.a ? g(x.da) : `${g(x.da)} - ${g(x.a)}`; }; // nell'elenco l'anno si scrive solo se serve
 const cortoCol = (p, x) => p === 'mese' ? inData(x.k, { month: 'short' }) : p === 'anno' ? x.k.slice(0, 4) : p === 'giorno' ? +x.k.slice(8) : `${+x.da.slice(8)}/${+x.da.slice(5, 7)}`;
 const pct = (x, tot) => P.fmt(tot ? x / tot * 10000 : 0) + '%', spese = (n) => n === 1 ? '1 spesa' : n + ' spese';
 const tondo = (x) => { const k = 10 ** Math.floor(Math.log10(x)); return [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find(y => y * k >= x) * k; }; // la linea in cima al grafico: una cifra che si legge
-function grafico(c, a) {
+const DIST = [['tempo', 'Tempo'], ['cat', 'Categoria'], ['chi', 'Persona']], TIPI = { barre: ['grafico', 'Istogramma'], linee: ['linee', 'Linee'], torta: ['fette', 'Torta'] }, SERIE = 5; // quante voci hanno un colore loro: le altre stanno insieme, in grigio
+const distDi = (v) => v.dist || 'tempo';
+// i grafici che hanno senso: nel tempo niente torta, e le linee vogliono almeno due colonne
+const tipiDi = (v, a) => [...(distDi(v) === 'tempo' ? ['barre'] : ['torta', 'barre']), ...(a.col.length > 1 ? ['linee'] : [])], tipoDi = (v, a) => { const L = tipiDi(v, a), t = (v.tipo || {})[distDi(v)]; return L.includes(t) ? t : L[0]; };
+// il colore resta alla sua voce finché l'app è aperta, anche se cambia posto: una voce nuova prende il primo libero
+function tinte(v, dist, L) {
+  const m = ((v.tinte = v.tinte || {})[dist] = v.tinte[dist] || {}), usati = new Set(), T = {};
+  for (const x of L) if (m[x.k] && !usati.has(m[x.k])) usati.add(T[x.k] = m[x.k]);
+  for (const x of L) if (!T[x.k]) { let n = 1; while (usati.has(n)) n++; usati.add(T[x.k] = m[x.k] = n); }
+  return T;
+}
+const segnoDiVoce = (c, dist, k, cls = '') => dist === 'chi' ? av(c, k, cls) : cls ? `<span class="ico">${ic(k)}</span>` : ic(k);
+const ORDINI = { tempo: [['nuovo', 'Più recenti'], ['vecchio', 'Meno recenti'], ['giu', 'Più alti'], ['su', 'Più bassi']], voci: [['giu', 'Più alti'], ['su', 'Più bassi'], ['nome', 'Nome']] };
+// cosa c'è nell'elenco sotto il grafico: i periodi, le singole spese di una colonna scelta, le categorie o le persone
+const listaDi = (v, a) => distDi(v) !== 'tempo' ? 'voci' : a.sel || a.col.length < 2 ? 'spese' : 'tempo', ordDi = (v, a) => { const l = listaDi(v, a); return (v.ord || {})[l] || (l === 'voci' ? 'giu' : 'nuovo'); };
+function ordina(L, o, tot, quando) { const T = { giu: (x, y) => tot(y) - tot(x), su: (x, y) => tot(x) - tot(y), nuovo: (x, y) => quando(y).localeCompare(quando(x)), vecchio: (x, y) => quando(x).localeCompare(quando(y)), nome: (x, y) => x.nome.localeCompare(y.nome, 'it') }; return [...L].sort(T[o]); }
+function vociAna(c, v, a) {
+  const l = listaDi(v, a), o = ordDi(v, a), d = distDi(v), max = (L) => Math.max(1, ...L.map(x => x.tot));
+  if (l === 'spese') return ordina(a.righe, o, r => r.x, r => r.m.data || '').map(r => rigaSpesa(c, r));
+  const L = l === 'tempo' ? a.col.filter(x => x.tot) : a[d], m = max(L), t = tipoDi(v, a) !== 'barre' ? tinte(v, d, a[d].slice(0, SERIE)) : {};
+  if (l === 'tempo') return ordina(L, o, x => x.tot, x => x.k).map(x => `<button class="riga nuda" data-a="anaDett" data-n="sel" data-v="${x.k}"><span class="tx"><span class="r1"><span class="t1">${h(maiu(rigaCol(a, x)))}</span><span class="mono pc">${pct(x.tot, a.tot)}</span><span class="mono">${P.fmt(x.tot)}</span></span><span class="fetta"><i style="width:${Math.max(2, x.tot / m * 100)}%"></i></span></span></button>`);
+  return ordina(L, o, x => x.tot, x => x.k).map(x => `<button class="riga" data-a="anaDett" data-n="${d}" data-v="${h(x.k)}">${segnoDiVoce(c, d, x.k, 'm')}<span class="tx"><span class="r1"><span class="t1">${h(x.nome)}</span><span class="mono">${P.fmt(x.tot)}</span></span>
+    <span class="t2"><span>${spese(x.n)}</span><span class="sp"></span><span class="mono">${pct(x.tot, a.tot)}</span></span><span class="fetta"><i style="width:${Math.max(2, x.tot / m * 100)}%${t[x.k] ? `;background:var(--s${t[x.k]})` : ''}"></i></span></span></button>`);
+}
+const rigaSpesa = (c, r) => { const m = c.mov.find(x => x.id === r.m.id); return `<button class="riga" data-a="mov" data-id="${m.id}">${icoMov(m)}${testoRiga(c, m)}<span class="am"><span>${P.fmt(r.x)}</span>${r.x === r.m.imp ? '' : `<span class="cq">di ${P.fmt(r.m.imp)}</span>`}</span></button>`; };
+const testaLista = (v, a) => { const l = listaDi(v, a); return scegli('anaOrd', ordDi(v, a), ORDINI[l === 'voci' ? 'voci' : 'tempo'], 'Ordina'); };
+
+const LARGO = { giorno: 20, settimana: 30, mese: 20, anno: 34 };
+const colonna = (c, x, on, azione, dentro, sotto) => `<button class="col ${on ? 'on' : ''}" ${azione} data-t="${h(x.t)}: ${h(V(c, x.tot))}" aria-label="${h(x.t)}: ${h(V(c, x.tot))}"><span class="asta">${dentro}</span><span class="ey">${sotto}</span></button>`;
+const alta = (x, max) => x ? Math.max(1.5, x / max * 100) : 0;
+function grafico(c, v, a) {
+  const d = distDi(v), t = tipoDi(v, a), L = d === 'tempo' ? [] : a[d];
+  if (d !== 'tempo' && !L.length) return '';
+  if (t === 'torta') return torta(c, v, a, d, L);
+  if (d !== 'tempo' && t === 'barre') { // una colonna per voce, nello stesso ordine dell'elenco; quelle che non ci stanno sono insieme
+    const O = ordina(L, ordDi(v, a), x => x.tot, x => x.k), P1 = O.length > 8 ? O.slice(0, 7) : O, resto = O.slice(P1.length), max = tondo(Math.max(100, ...L.map(x => x.tot)));
+    return `<div class="graf"><span class="gx mono" aria-hidden="true">${P.fmt(max)}</span><div class="cols voci1" data-g="${d}" style="--l:28px" role="group" aria-label="Una barra per ${d === 'cat' ? 'categoria' : 'persona'}">${P1.map(x => colonna(c, { t: x.nome, tot: x.tot }, false, `data-a="anaDett" data-n="${d}" data-v="${h(x.k)}"`, `<i style="height:${alta(x.tot, max)}%"></i>`, segnoDiVoce(c, d, x.k))).join('')}${resto.length ? colonna(c, { t: `Altre ${resto.length}, la più alta`, tot: Math.max(...resto.map(x => x.tot)) }, false, 'data-a="anaTutte"', '', `+${resto.length}`) : ''}</div></div>`;
+  }
   if (!a.col.length) return '';
-  const max = tondo(Math.max(100, ...a.col.map(x => x.tot))), LARGO = { giorno: 20, settimana: 30, mese: 20, anno: 34 };
-  return `<div class="graf"><span class="gx mono" aria-hidden="true">${P.fmt(max)}</span><div class="cols ${a.sel ? 'scelta' : ''}" data-g="${a.passo + a.da + a.a}" style="--l:${LARGO[a.passo]}px" role="group" aria-label="Andamento, una barra per ${a.passo}">
-    ${a.col.map(x => `<button class="col ${a.sel === x.k ? 'on' : ''}" data-a="anaCol" data-v="${x.k}" data-t="${h(nomeCol(a.passo, x))}: ${h(V(c, x.tot))}" aria-pressed="${a.sel === x.k}" aria-label="${h(nomeCol(a.passo, x))}: ${h(V(c, x.tot))}"><span class="asta"><i style="height:${x.tot ? Math.max(1.5, x.tot / max * 100) : 0}%"></i></span><span class="ey">${cortoCol(a.passo, x)}</span></button>`).join('')}</div></div>`;
+  const S = d === 'tempo' ? [] : L.slice(0, SERIE), T = tinte(v, d, S), linee = t === 'linee', serie = !linee ? [] : d === 'tempo' ? [{ col: a.col.map(x => x.tot), s: 0 }] : S.map(x => ({ col: x.col, s: T[x.k] })).reverse(); // la voce più alta si disegna per ultima, sopra
+  const max = tondo(Math.max(100, ...(linee ? serie.flatMap(x => x.col) : a.col.map(x => x.tot)))), y = (x) => 100 - x / max * 100, n = a.col.length, punti = (i) => d === 'tempo' && n <= 24 || a.col[i].k === a.sel; // con più linee i punti solo sulla colonna scelta
+  return `<div class="graf"><span class="gx mono" aria-hidden="true">${P.fmt(max)}</span><div class="cols ${linee ? 'lin' : ''} ${a.sel ? 'scelta' : ''}" data-g="${a.passo + a.da + a.a}" style="--l:${LARGO[a.passo]}px" role="group" aria-label="Andamento, ${linee ? 'un punto' : 'una barra'} per ${a.passo}">
+    ${linee ? `<svg class="tratti" viewBox="0 0 ${n} 100" preserveAspectRatio="none" style="min-width:${n * LARGO[a.passo]}px" aria-hidden="true">${serie.map(s => `<polyline class="s${s.s}" points="${s.col.map((x, i) => `${i + .5},${y(x).toFixed(2)}`).join(' ')}"/>`).join('')}</svg>` : ''}
+    ${a.col.map((x, i) => colonna(c, { t: nomeCol(a.passo, x), tot: x.tot }, a.sel === x.k, `data-a="anaCol" data-v="${x.k}" aria-pressed="${a.sel === x.k}"`, linee ? (punti(i) ? serie.map(s => `<b class="s${s.s}" style="bottom:${(s.col[i] / max * 100).toFixed(2)}%"></b>`).join('') : '') : `<i style="height:${alta(x.tot, max)}%"></i>`, cortoCol(a.passo, x))).join('')}</div>${S.length ? legenda(c, d, S, T, L.length > S.length ? `Le prime ${S.length} su ${L.length}` : '') : ''}</div>`;
+}
+const legenda = (c, d, S, T, coda) => `<div class="legenda">${S.map(x => `<span><i class="s${T[x.k]}"></i>${h(x.nome)}</span>`).join('')}${coda ? `<span>${coda}</span>` : ''}</div>`;
+// la torta: al massimo cinque fette e una grigia per le altre. Il nome e la percentuale stanno accanto, non dentro
+function torta(c, v, a, d, L) {
+  const S = L.slice(0, SERIE), T = tinte(v, d, S), r0 = L.slice(S.length), F1 = [...S.map(x => ({ nome: x.nome, tot: x.tot, s: T[x.k], k: x.k })), ...(r0.length ? [{ nome: r0.length === 1 ? r0[0].nome : `Altre ${r0.length}`, tot: r0.reduce((q, x) => q + x.tot, 0), s: 9 }] : [])], tot = F1.reduce((q, x) => q + x.tot, 0);
+  const R = 50, r = 29, pt = (q, k) => { const g = q * 2 * Math.PI - Math.PI / 2; return `${(Math.cos(g) * k).toFixed(3)} ${(Math.sin(g) * k).toFixed(3)}`; }; let q = 0;
+  const fette = F1.map(x => { const a0 = q, a1 = q += x.tot / tot, g = a1 - a0 > .5 ? 1 : 0, az = x.k ? `data-a="anaDett" data-n="${d}" data-v="${h(x.k)}"` : 'data-a="anaTutte"';
+    return F1.length === 1 ? `<circle class="s${x.s}" r="${(R + r) / 2}" fill="none" style="fill:none;stroke:var(--s${x.s});stroke-width:${R - r}" ${az}/>` : `<path class="s${x.s}" ${az} d="M${pt(a0, R)}A${R} ${R} 0 ${g} 1 ${pt(a1, R)}L${pt(a1, r)}A${r} ${r} 0 ${g} 0 ${pt(a0, r)}Z"/>`; }).join('');
+  return `<div class="torta"><svg viewBox="-51 -51 102 102" role="img" aria-label="${h(F1.map(x => `${x.nome} ${pct(x.tot, tot)}`).join(', '))}">${fette}</svg><div class="legenda col1">${F1.map(x => `<span><i class="s${x.s}"></i><span class="tr">${h(x.nome)}</span><span class="mono">${pct(x.tot, tot)}</span></span>`).join('')}</div></div>`;
 }
 function vAna(c) {
-  const v = ana(c), a = datiAna(c), filtri = v.cat.length + v.chi.length, sel = a.col.find(x => x.k === a.sel), ric = filtri || a.sel ? [] : P.ricorrenti(c, oggi()), puo = !fermo(c);
-  const testa = `<div class="sez"><h2>Analisi</h2><span class="sp"></span>${filtri ? '<button class="azz" data-a="anaAzzera">Azzera</button>' : ''}<button class="info ${filtri ? 'dot' : ''}" data-a="filtri" aria-label="Filtri: categorie e persone${filtri ? ', attivi' : ''}">${ic('vedi')}</button>${info('analisi')}</div>`;
-  if (!P.movimenti(c).some(m => m.tipo !== 'versa')) return testa + `<div class="vuoto">${ic('grafico')}<p>Nessuna spesa da analizzare</p></div>`;
-  const k = a.conf, d = k && k.ora - k.era;
-  const righe = (L, campo, segno) => `<div class="card lista">${L.map(x => `<button class="riga" data-a="anaF" data-n="${campo}" data-v="${h(x.k)}" aria-pressed="${v[campo].includes(x.k)}">${segno(x)}<span class="tx"><span class="r1"><span class="t1">${h(x.nome)}</span><span class="mono">${P.fmt(x.tot)}</span></span>
-      <span class="t2"><span>${spese(x.n)}</span><span class="sp"></span><span class="mono">${pct(x.tot, a.tot)}</span></span><span class="fetta"><i style="width:${Math.max(2, x.tot / L[0].tot * 100)}%"></i></span></span></button>`).join('')}</div>`;
-  return `${testa}${seg('anaPer', a.per, [['mese', 'Mese'], ['anno', 'Anno'], ['tutto', 'Tutto'], ['date', 'Date']])}
+  const v = ana(c), a = datiAna(c), filtri = v.cat.length + v.chi.length, sel = a.col.find(x => x.k === a.sel), reg = P.regole(c).filter(r => !r.ferma).length, ric = P.ricorrenti(c, oggi()), manca = ric.filter(r => r.manca).length, d = distDi(v), l = listaDi(v, a);
+  const testa = `<div class="sez"><h2>Analisi</h2><span class="sp"></span>${filtri ? '<button class="azz" data-a="anaAzzera">Azzera</button>' : ''}<button class="info ${filtri || v.mis === 'pagato' || v.comp ? 'dot' : ''}" data-a="filtri" aria-label="Vista e filtri${filtri ? ', attivi' : ''}">${ic('vedi')}</button>${info('analisi')}</div>`;
+  const coda = reg || ric.length || P.regole(c).length ? `<div class="card lista mt"><button class="riga" data-a="ricorrenti"><span class="ico">${ic('ripeti')}</span><span class="tx"><span class="t1">Ricorrenti</span><span class="t2"><span class="tr va">${[reg && `${reg} ${reg === 1 ? 'entra' : 'entrano'} da sol${reg === 1 ? 'a' : 'e'}`, ric.length && `${ric.length} a mano`].filter(Boolean).join(', ') || 'Tutte sospese'}</span></span></span>${manca ? `<span class="pill acc">${manca} da segnare</span>` : ''}${ic('destra', 'mute')}</button></div>` : '';
+  if (!P.movimenti(c).some(m => m.tipo !== 'versa')) return testa + `<div class="vuoto">${ic('grafico')}<p>Nessuna spesa da analizzare</p></div>` + coda;
+  const k = a.conf, df = k && k.ora - k.era, passi = ['mese', 'anno'].includes(a.per), tipi = tipiDi(v, a), t = tipoDi(v, a), R = a.n ? vociAna(c, v, a) : [];
+  const freccia = (n, i, eti, ok) => passi ? `<button class="ib" data-a="anaVai" data-v="${n}" aria-label="${eti}" ${ok ? '' : 'disabled'}>${ic(i)}</button>` : '';
+  return `${testa}${seg('anaPer', a.per, [['mese', 'Mese'], ['anno', 'Anno'], ['tutto', 'Tutto'], ['date', 'Date']])}<div class="dist">${seg('anaDist', d, DIST)}</div>
     ${a.per === 'date' ? `<div class="fila mt"><input class="in" type="date" data-ch="anaDa" value="${a.da}" aria-label="Dal"><input class="in" type="date" data-ch="anaA" value="${a.a}" aria-label="Al"></div>` : ''}
     ${filtri ? `<div class="chips mt">${[...v.cat.map(x => ['cat', x, ic(x) + P.CAT[x][0]]), ...v.chi.map(x => ['chi', x, av(c, x) + h(P.nomeDi(c, x))])].map(([n, x, t]) => `<button class="chip" data-a="anaF" data-n="${n}" data-v="${h(x)}" aria-label="Togli il filtro ${h(n === 'cat' ? P.CAT[x][0] : P.nomeDi(c, x))}">${t}${ic('x')}</button>`).join('')}</div>` : ''}
-    <div class="card hero mt"><div class="passo">${['mese', 'anno'].includes(a.per) ? `<button class="ib" data-a="anaVai" data-v="-1" aria-label="Prima" ${a.indietro ? '' : 'disabled'}>${ic('indietro')}</button>` : ''}<span id="lett" role="status">${h(sel ? nomeCol(a.passo, sel) : nomePeriodo(a.per, a.da, a.a))}</span>${['mese', 'anno'].includes(a.per) ? `<button class="ib" data-a="anaVai" data-v="1" aria-label="Dopo" ${a.avanti ? '' : 'disabled'}>${ic('destra')}</button>` : ''}</div>
-      ${grande(c, a.tot)}<div class="sub"><span>${spese(a.n)}</span>${a.media ? `<span>media al mese <span class="mono">${P.fmt(a.media)}</span></span>` : ''}</div>
-      ${k ? `<p class="nota conf"><span class="mono">${segno(d)}</span> (<span class="mono">${(d > 0 ? '+' : '') + pct(d, k.era)}</span>) rispetto a ${k.corso ? 'gli stessi giorni di ' : ''}${nomePeriodo(a.per, k.da)}</p>` : ''}
-      ${grafico(c, a)}</div>
-    ${a.passi.length > 1 ? `<div class="chips mt">${a.passi.map(p => chip(a.passo === p, 'anaPasso', `data-v="${p}"`, 'Per ' + p)).join('')}</div>` : ''}
+    <div class="card hero ana mt"><div class="passo">${freccia(-1, 'indietro', 'Prima', a.indietro)}<span id="lett" role="status">${h(sel ? nomeCol(a.passo, sel) : nomePeriodo(a.per, a.da, a.a))}</span>${sel ? `<button class="ib" data-a="anaCol" data-v="${sel.k}" aria-label="Torna a tutto il periodo">${ic('x')}</button>` : ''}${freccia(1, 'destra', 'Dopo', a.avanti)}</div>
+      ${grande(c, a.tot)}<div class="sub"><span class="tx"><button class="azz" data-a="blocco" ${a.n ? '' : 'disabled'}>${spese(a.n)}</button>${a.media ? `<span>al mese <span class="mono">${P.fmt(a.media)}</span></span>` : ''}</span>${tipi.length > 1 ? `<div class="seg tipi" role="group" aria-label="Tipo di grafico">${tipi.map(x => `<button class="${t === x ? 'on' : ''}" data-a="anaTipo" data-v="${x}" aria-pressed="${t === x}" aria-label="${TIPI[x][1]}">${ic(TIPI[x][0])}</button>`).join('')}</div>` : ''}</div>
+      ${k ? `<p class="nota conf"><span class="mono">${segno(df)}</span> (<span class="mono">${(df > 0 ? '+' : '') + pct(df, k.era)}</span>) rispetto ${k.corso ? 'agli stessi giorni di ' : 'a '}${nomePeriodo(a.per, k.da)}</p>` : ''}
+      ${a.n ? grafico(c, v, a) : ''}</div>
     ${a.senza ? `<p class="nota">${a.senza === 1 ? '1 spesa non ha' : a.senza + ' spese non hanno'} una data valida: ${a.senza === 1 ? 'conta' : 'contano'} nel totale ma non nel grafico.</p>` : ''}
-    ${!a.n ? `<div class="vuoto"><p>Nessuna spesa ${filtri ? 'con questi filtri' : 'in questo periodo'}</p></div>` : `<div class="sez"><h2>Per categoria</h2></div>${righe(a.cat, 'cat', x => `<span class="ico">${ic(x.k)}</span>`)}
-    <div class="sez"><h2>Per persona</h2><span class="sp"></span>${info('misura')}</div>${seg('anaMis', v.mis === 'pagato' ? 'pagato' : 'parte', [['parte', 'Parte'], ['pagato', 'Pagato']])}<div class="mt"></div>${righe(a.chi, 'chi', x => av(c, x.k, 'm'))}
-    <button class="btn ghost mt" data-a="blocco">${ic('elenco')}Vedi ${a.n === 1 ? 'la spesa' : `le ${a.n} spese`}</button>`}
-    ${ric.length ? `<div class="sez"><h2>Ricorrenti</h2><span class="sp"></span>${info('ricorrenti')}</div><div class="card lista">${ric.map(r => { const x = `${icoMov(r.m)}<span class="tx"><span class="t1">${h(r.m.desc)}</span><span class="t2"><span class="tr va">${r.ogni === 1 ? 'ogni mese' : r.ogni === 12 ? 'ogni anno' : `ogni ${r.ogni} mesi`}, ultima ${P.dataIt(r.m.data)}</span></span></span>${r.manca ? '<span class="pill acc">Da segnare</span>' : ''}<span class="am"><span>${P.fmt(r.media)}</span><span class="cq">media</span></span>`; return puo ? `<button class="riga" data-a="ripeti" data-id="${r.m.id}" aria-label="Segna di nuovo ${h(r.m.desc)}">${x}</button>` : `<div class="riga">${x}</div>`; }).join('')}</div>` : ''}`;
+    ${!a.n ? `<div class="vuoto"><p>Nessuna spesa ${filtri ? 'con questi filtri' : 'in questo periodo'}</p></div>` : `<div class="sez">${d === 'chi' ? `<h2>${scegli('anaMis', v.mis === 'pagato' ? 'pagato' : 'parte', [['parte', 'Parte di ognuno'], ['pagato', 'Pagato da ognuno']], 'Di ognuno conta')}</h2>` : `<h2>${l === 'spese' ? 'Spese' : l === 'tempo' ? 'Per ' + a.passo : 'Per categoria'}</h2>`}<span class="sp"></span>${R.length > 1 ? testaLista(v, a) : ''}</div><div class="card lista">${R.slice(0, R.length > 6 ? 5 : 6).join('')}${R.length > 6 ? `<button class="riga altri" data-a="anaTutte">Vedi tutte<span class="num">${R.length}</span></button>` : ''}</div>`}${coda}`;
 }
 
 // ---------- fogli dal basso ----------
@@ -496,15 +545,17 @@ addEventListener('popstate', (e) => {
   }
   storia();
 });
-const elenco = (L, n = 6) => L.slice(0, n).join(', ') + (L.length > n ? ` e altre ${L.length - n}` : '');
 const chip = (on, a, attr, txt) => `<button class="chip ${on ? 'on' : ''}" data-a="${a}" ${attr} aria-pressed="${!!on}">${txt}</button>`;
 const chipP = (c, p, on, a, attr = '') => chip(on, a, `data-id="${p.id}" ${attr}`, av(c, p.id) + h(p.nome));
 const seg = (a, val, voci) => `<div class="seg">${voci.map(([v, t, i]) => `<button class="${val === v ? 'on' : ''}" data-a="${a}" data-v="${v}" aria-pressed="${val === v}">${i ? ic(i) : ''}${t}</button>`).join('')}</div>`;
 const voce = (a, i, t, coda = '', attr = '') => `<button class="sw" data-a="${a}" ${attr}>${ic(i)}<span>${t}</span>${coda}${ic('destra', 'mute')}</button>`;
+// una scelta fra poche voci con l'elenco del telefono: occupa una riga sola
+const scegli = (ch, val, voci, eti, cls = '') => `<span class="scegli ${cls}"><select data-ch="${ch}" aria-label="${eti}">${voci.map(([v, t]) => `<option value="${v}" ${String(val) === String(v) ? 'selected' : ''}>${t}</option>`).join('')}</select>${ic('scegli')}</span>`;
+const maiu = (x) => x[0].toUpperCase() + x.slice(1);
 const spiega = (x) => x.split('\n').map(r => `<p class="spiega">${h(r)}</p>`).join('');
 const lab = (t, coda = '') => `<div class="lab">${t}<span class="sp"></span>${coda}</div>`;
 
-const IC = { aggiunta: 'piu', modifica: 'matita', eliminazione: 'cestino', ripristino: 'ripristina', chiusura: 'chiuso', riapertura: 'aperto', pareggio: 'ok', persone: 'persone', conto: 'conto', approvazione: 'ok', rifiuto: 'x' , cassa: 'cassa', link: 'rinnova' }; // icona di ogni tipo di voce del Registro
+const IC = { aggiunta: 'piu', modifica: 'matita', eliminazione: 'cestino', ripristino: 'ripristina', chiusura: 'chiuso', riapertura: 'aperto', pareggio: 'ok', persone: 'persone', conto: 'conto', approvazione: 'ok', rifiuto: 'x' , cassa: 'cassa', link: 'rinnova', ripete: 'ripeti' }; // icona di ogni tipo di voce del Registro
 const interr = (a, t, on, attr = '') => `<button class="sw" data-a="${a}" ${attr} role="switch" aria-checked="${!!on}"><span>${t}</span><i class="tog ${on ? 'on' : ''}"></i></button>`;
 // quota iniziale della Cassa: una cifra a testa per tutti, e per ognuno si può scrivere la sua
 const quoteCassa = (c, f, pers) => `${lab('Quota iniziale', '<span class="nota">facoltativa</span>')}<div class="parti">
@@ -543,6 +594,18 @@ const cambioNoto = (c, v) => P.cambioDi(c, v) || (ro(c) && P.inAttesa(c).find(p 
 
 // le categorie in due gruppi: davanti quelle della casa, se il conto è di una casa
 const gruppiCat = (c) => { const casa = [...P.DELLA_CASA, 'casa'], L = [['Casa', casa], ['Viaggi, uscite e altro', Object.keys(P.CAT).filter(k => !casa.includes(k))]]; return c.icona === 'casa' || c.mov.some(m => !m.del && P.DELLA_CASA.includes(P.catDi(m))) ? L : L.reverse(); };
+
+// i mesi coperti di una bozza: di partenza finiscono in quello della data, e la seguono finché non si spostano a mano
+const cpSegui = (f) => { if (f.cp && !f.cpMio) f.cp.da = P.piuM((f.data || oggi()).slice(0, 8) + '01', f.cpS).slice(0, 7); return f; };
+const MESI_CP = [[0, 'Quello della data'], ...[1, 2, 3, 4, 6, 12].map(n => [n, n === 1 ? '1 mese' : n + ' mesi'])], vociCp = (n) => MESI_CP.some(x => x[0] === n) ? MESI_CP : [...MESI_CP, [n, n + ' mesi']];
+const passoCp = (x) => `<div class="passo cp"><button class="ib" data-a="cpVai" data-v="-1" aria-label="Un mese prima">${ic('indietro')}</button><span id="cpx" role="status">${maiu(P.testoCp(x))}</span><button class="ib" data-a="cpVai" data-v="1" aria-label="Un mese dopo">${ic('destra')}</button></div>`;
+const regolaDi = (c, m) => m?.rc && P.regole(c).find(r => r.id === m.rc);
+function ripeteMesi(c, f, m) {
+  const rr = regolaDi(c, m), v = f.tipo === 'versa'; if (ro(c) && v) return '';
+  return `${lab('Ripetizione e periodo', info('ripete'))}<div class="voci">${ro(c) ? '' : rr ? voce('regola', 'ripeti', 'Si ripete ' + P.testoOgni(rr.ogni), rr.ferma ? '<span class="pill">Sospesa</span>' : '', `data-id="${rr.id}"`)
+    : `<label class="sw">${ic('ripeti')}<span>Si ripete</span>${scegli('rip', f.rip || 0, [[0, 'Mai'], ...P.OGNI.map(n => [n, maiu(P.testoOgni(n))])], 'Si ripete')}</label>`}
+    ${v ? '' : `<label class="sw">${ic('mesi')}<span>Mesi coperti</span>${scegli('cpN', f.cp ? f.cp.n : 0, vociCp(f.cp ? f.cp.n : 0), 'Mesi coperti')}</label>${f.cp ? passoCp(f.cp) : ''}`}</div>`;
+}
 
 const F = {
   info: (f) => ({ tit: INFO[f.n][0], body: spiega(INFO[f.n][1]) }),
@@ -589,6 +652,7 @@ const F = {
       ${lab(v ? 'Nota' : 'Per cosa')}<div class="cosa">${v ? '' : `<button class="ico tocca" data-a="cats" aria-expanded="${!!f.cats}"></button>`}<input class="in" data-k="desc" data-enter="salvaMov" value="${h(f.desc)}" placeholder="${v ? 'Facoltativa' : 'Es. benzina'}" maxlength="60" aria-label="${v ? 'Nota' : 'Per cosa'}" enterkeyhint="done"></div>
       ${!v && f.cats ? `<div class="cats">${chip(!f.cat, 'setCat', 'data-v=""', 'Automatica')}${gruppiCat(c).map(([t, L]) => `<p class="nota">${t}</p>${L.map(k => `<button class="cat ${f.cat === k ? 'on' : ''}" data-a="setCat" data-v="${k}" aria-pressed="${f.cat === k}">${ic(k)}<span>${P.CAT[k][0]}</span></button>`).join('')}`).join('')}</div>` : ''}
       ${lab('Data')}<input class="in" type="date" data-k="data" value="${h(f.data)}" aria-label="Data">
+      ${ripeteMesi(c, f, m)}
       ${v ? '' : `${lab('Scontrino', info('foto'))}${f.corre ? '<p class="nota mb">Preparo la foto</p>' : f.foto || f.fotoB ? `<div class="fila"><button class="btn ghost" data-a="vediFoto">${ic('allegato')}Vedi foto</button><button class="btn ghost" data-a="togliFoto">${ic('cestino')}Togli</button></div>` : `<button class="btn ghost" data-a="scegliFoto">${ic('foto')}Aggiungi foto</button>`}`}${orig}`,
       piede: `<button class="btn acc" data-a="salvaMov">${ic('ok')}${pt ? 'Proponi' : 'Salva'}</button>`
     };
@@ -600,18 +664,46 @@ const F = {
   // un giorno intero dell'elenco, oppure le spese dell'analisi: una finestra a parte, che si richiude
   blocco: (f) => {
     const c = C();
-    if (!f.id) { const a = datiAna(c), sel = a.col.find(x => x.k === a.sel); const tit = sel ? nomeCol(a.passo, sel) : nomePeriodo(a.per, a.da, a.a); return { tit: tit[0].toUpperCase() + tit.slice(1), extra: `<span class="mono">${P.fmt(a.tot)}</span>`,
-      body: a.n ? perGiorno(a.righe, r => r.m.data, r => { const m = c.mov.find(x => x.id === r.m.id); return `<button class="riga" data-a="mov" data-id="${m.id}">${icoMov(m)}${testoRiga(c, m)}<span class="am"><span>${P.fmt(r.x)}</span>${r.x === r.m.imp ? '' : `<span class="cq">di ${P.fmt(r.m.imp)}</span>`}</span></button>`; }) : '<div class="vuoto"><p>Nessuna spesa</p></div>' }; }
+    if (!f.id) {
+      const v = ana(c), a = f.n ? P.analisi(c, { ...v, [f.n]: f.n === 'sel' ? f.v : [f.v] }, oggi()) : datiAna(c), sel = a.col.find(x => x.k === a.sel), qui = maiu(sel ? nomeCol(a.passo, sel) : nomePeriodo(a.per, a.da, a.a)), nome = f.n === 'cat' ? P.CAT[f.v][0] : f.n === 'chi' ? P.nomeDi(c, f.v) : '';
+      return { tit: nome || qui, extra: `<span class="mono">${P.fmt(a.tot)}</span>`, body: (nome ? `<p class="nota mb">${qui}</p>` : '') + (a.n ? perGiorno(a.righe, r => r.m.data, r => rigaSpesa(c, r)) : '<div class="vuoto"><p>Nessuna spesa</p></div>'),
+        piede: nome && a.col.length > 1 ? `<button class="btn ghost" data-a="anaSolo" data-n="${f.n}" data-v="${h(f.v)}">${ic('grafico')}Vedi l'andamento</button>` : '' };
+    }
     const [, per, k] = f.id.split('|'), g = P.vedi(c, { per }).find(g => g.k === k);
     return { tit: nomeGiorno(k), extra: g?.tot ? `<span class="mono">${P.fmt(g.tot)}</span>` : '', body: g ? `<div class="card lista">${g.mov.map(m => `<button class="riga" data-a="mov" data-id="${m.id}">${icoMov(m)}${testoRiga(c, m)}${importo(c, m)}</button>`).join('')}</div>` : '<div class="vuoto"><p>Nessun movimento</p></div>' };
   },
+  // l'elenco dell'analisi per intero
+  anaTutte: () => { const c = C(), v = ana(c), a = datiAna(c); return { tit: maiu(a.sel ? nomeCol(a.passo, a.col.find(x => x.k === a.sel)) : nomePeriodo(a.per, a.da, a.a)), extra: testaLista(v, a), body: a.n ? `<div class="card lista piatta">${vociAna(c, v, a).join('')}</div>` : '<div class="vuoto"><p>Nessuna spesa</p></div>' }; },
   filtri: () => {
     const c = C(), v = ana(c), a = datiAna(c), tutte = P.analisi(c, { per: 'tutto' }, oggi()).cat, n = [...(P.haCassa(c) && v.mis === 'pagato' ? [{ id: P.CASSA, nome: 'Cassa' }] : []), ...P.persone(c)];
-    return { tit: 'Filtri', info: 'analisi', extra: v.cat.length + v.chi.length ? '<button class="azz" data-a="anaAzzera">Azzera</button>' : '', body: `
+    return { tit: 'Vista e filtri', info: 'analisi', extra: v.cat.length + v.chi.length ? '<button class="azz" data-a="anaAzzera">Azzera</button>' : '', body: `
+      ${a.passi.length > 1 ? `${lab('Una colonna per')}<div class="chips">${a.passi.map(p => chip(a.passo === p, 'anaPasso', `data-v="${p}"`, maiu(p))).join('')}</div>` : ''}
+      ${a.cp ? `${lab('Spese su più mesi', info('ripete'))}${seg('anaComp', v.comp || 'mesi', [['mesi', 'Divise sui mesi'], ['data', 'Alla data']])}` : ''}
       ${lab('Categorie')}<div class="chips">${tutte.map(x => chip(v.cat.includes(x.k), 'anaF', `data-n="cat" data-v="${x.k}"`, ic(x.k) + x.nome)).join('')}</div>
       ${lab('Persone')}<div class="chips">${n.map(p => chipP(c, p, v.chi.includes(p.id), 'anaF', `data-n="chi" data-v="${p.id}"`)).join('')}</div>
       ${lab('Di ognuno conta', info('misura'))}${seg('anaMis', v.mis === 'pagato' ? 'pagato' : 'parte', [['parte', 'La sua parte'], ['pagato', 'Quanto ha pagato']])}`,
       piede: `<button class="btn acc" data-a="chiudi" data-v="ok">${ic('ok')}Mostra ${spese(a.n)}</button>` };
+  },
+  // le ricorrenti: quelle che entrano da sole, e quelle che romana riconosce fra le spese già segnate
+  ricorrenti: () => {
+    const c = C(), L = P.regole(c), R = P.ricorrenti(c, oggi()), puo = !fermo(c), T = [], og = oggi();
+    const sole = L.map(r => ({ r, d: r.ferma ? '' : P.prossima(c, r, og), no: !P.daRegola(c, r, og) })).sort((a, b) => !a.d - !b.d || a.d.localeCompare(b.d));
+    const riga = ({ r, d, no }) => `<button class="riga" data-a="regola" data-id="${r.id}">${icoMov(r.m)}<span class="tx"><span class="t1 ${r.m.tipo === 'versa' ? 'vs' : ''}">${r.m.tipo === 'versa' ? verso(c, r.m) : h(r.m.desc || 'Spesa')}</span><span class="t2"><span class="tr va">${no ? 'Ferma: manca una persona o il cambio' : r.ferma ? 'Sospesa, ' + P.testoOgni(r.ogni) : `${maiu(P.testoOgni(r.ogni))}, prossima ${P.dataIt(d)}`}</span></span></span><span class="am">${P.fmt(r.m.imp)}</span></button>`;
+    if (sole.length) T.push(`${lab('Entrano da sole')}<div class="card lista piatta">${sole.map(riga).join('')}</div>`);
+    if (R.length) T.push(`${lab('Le segni a mano')}<div class="card lista piatta">${R.map(r => { const x = `${icoMov(r.m)}<span class="tx"><span class="t1">${h(r.m.desc)}</span><span class="t2"><span class="tr va">${maiu(P.testoOgni(r.ogni))}, ultima ${P.dataIt(r.m.data)}</span></span></span>${r.manca ? '<span class="pill acc">Da segnare</span>' : ''}<span class="am"><span>${P.fmt(r.media)}</span><span class="cq">media</span></span>`; return puo ? `<button class="riga" data-a="ripeti" data-id="${r.m.id}" aria-label="Segna di nuovo ${h(r.m.desc)}">${x}</button>` : `<div class="riga">${x}</div>`; }).join('')}</div>`);
+    return { tit: 'Ricorrenti', info: 'ricorrenti', body: T.join('') || `<div class="vuoto">${ic('ripeti')}<p>Ancora niente. Apri una spesa e scegli Si ripete.</p></div>` };
+  },
+  regola: (f) => {
+    const c = C(), r = P.regole(c).find(x => x.id === f.id); if (!r) return { tit: 'Ricorrente', body: '<div class="vuoto"><p>Non si ripete più</p></div>' };
+    const v = r.m.tipo === 'versa', imp = r.m.div === 'importi';
+    return { tit: v ? 'Versamento ricorrente' : r.m.desc || 'Spesa ricorrente', info: 'ricorrenti', body: `<div class="card lista piatta"><div class="riga">${icoMov(r.m)}${testoRiga(c, { ...r.m, id: r.id })}</div></div>
+      ${imp ? '' : `${lab('Importo')}<div class="quota cam"><input class="in mono" inputmode="decimal" data-k="imp" value="${h(f.imp)}" aria-label="Importo" autocomplete="off"><span>${h(r.m.val || c.valuta)}</span></div>`}
+      ${lab(r.ferma ? 'Sospesa: riprende il' : 'Prossima')}<input class="in" type="date" data-k="data" value="${h(f.data)}" min="${oggi()}" aria-label="Prossima data">
+      <div class="voci mt"><label class="sw">${ic('ripeti')}<span>Si ripete</span>${scegli('ogni', f.ogni, P.OGNI.map(n => [n, maiu(P.testoOgni(n))]), 'Si ripete')}</label>
+      ${v ? '' : `<label class="sw">${ic('mesi')}<span>Mesi coperti</span>${scegli('cpN', f.cp ? f.cp.n : 0, vociCp(f.cp ? f.cp.n : 0), 'Mesi coperti')}</label>${f.cp ? passoCp(f.cp) : ''}`}</div>
+      <p class="nota">Vale dalle prossime. Per cambiare chi paga o come si divide, correggi l'ultima già segnata e tocca "Anche le prossime".</p>
+      <div class="fila mt"><button class="btn ghost" data-a="fermaRegola">${ic(r.ferma ? 'ripeti' : 'pausa')}${r.ferma ? 'Riprendi' : 'Sospendi'}</button><button class="btn neg" data-a="togliRegola">${ic('cestino')}Togli</button></div>`,
+      piede: `<button class="btn acc" data-a="salvaRegola">${ic('ok')}Salva</button>` };
   },
   estratto: (f) => {
     const c = C(), s = P.saldi(c).find(x => x.id === f.id), L = P.estratto(c, f.id), k = f.id === P.CASSA && P.cassa(c);
@@ -677,8 +769,8 @@ const F = {
   registro: () => {
     const c = C();
     return { tit: 'Registro', info: 'registro', body: c.log.length ? perGiorno([...c.log].reverse(), l => iso(new Date(l.t)), l => {
-      const p = c.persone.find(x => x.id === P.canonica(c, l.p)) || c.persone.find(x => x.nome === l.a);
-      return `<div class="riga log"><span class="ico">${ic(IC[P.tipoVoce(l.x)])}</span><span class="tx"><span class="lx">${frecce(l.x[0].toUpperCase() + l.x.slice(1))}</span><span class="t2">${p ? av(c, p.id) : ''}<span class="tr">${h(l.a)}</span><span class="mono">${oraDi(l.t)}</span></span></span></div>`;
+      const x = P.testoVoce(l) || '-', p = c.persone.find(x => x.id === P.canonica(c, l.p)) || c.persone.find(x => x.nome === l.a);
+      return `<div class="riga log"><span class="ico">${ic(IC[P.tipoVoce(l)])}</span><span class="tx"><span class="lx">${frecce(x[0].toUpperCase() + x.slice(1))}</span><span class="t2">${p ? av(c, p.id) : ''}<span class="tr">${h(l.a)}</span>${l.k === 'auto' ? '' : `<span class="mono">${oraDi(l.t)}</span>`}</span></span></div>`;
     }) : '<div class="vuoto"><p>Vuoto</p></div>' };
   },
 
@@ -778,7 +870,7 @@ const F = {
       <span class="ico ${p.stato === 'no' ? 'err' : p.stato === 'ok' ? '' : 'v'}">${ic(p.stato === 'ok' ? 'ok' : p.stato === 'no' ? 'x' : 'attesa')}</span>
       <span class="tx"><span class="t1 va">${p.stato !== 'attesa' ? chi(p) + (p.stato !== 'ok' ? ' ha rifiutato' : p.tipo === 'pagato' ? ' ha confermato' : ' ha approvato') : p.tipo === 'pagato' && p.mov.da === p.da ? `${h(P.nomeDi(c, p.da))} ha segnato ${P.fmt(p.mov.imp)} a ${h(P.nomeDi(c, p.mov.per[0]))}` : h(P.nomeDi(c, p.da)) + ' ' + COSA[p.tipo]}</span>
       <span class="t2"><span class="tr va">${frecce(cosaProp(c, p).replace(/^pagamento /, ''))}${p.nota ? ' - ' + h(p.nota) : ''}</span></span></span>${nuovo(x)}</button>`
-      : `<div class="riga log"><span class="ico">${ic(IC[P.tipoVoce(x.l.x)])}</span><span class="tx"><span class="lx">${h(x.l.a)} ${frecce(x.l.x)}</span><span class="t2"><span>${quando(x.t)}</span></span></span>${nuovo(x)}</div>`; }).join('')}</div>` : '<div class="vuoto"><p>Nessun avviso</p></div>' };
+      : `<div class="riga log"><span class="ico">${ic(IC[P.tipoVoce(x.l)])}</span><span class="tx"><span class="lx">${h(x.l.a)} ${frecce(P.testoVoce(x.l))}</span><span class="t2"><span>${x.l.k === 'auto' ? nomeGiorno(iso(new Date(x.t))) : quando(x.t)}</span></span></span>${nuovo(x)}</div>`; }).join('')}</div>` : '<div class="vuoto"><p>Nessun avviso</p></div>' };
   },
 
   testo: (f) => ({ tit: 'Testo', body: `<div class="testo">${h(f.txt)}</div>`, piede: `<div class="fila"><button class="btn ghost" data-a="copiaTesto">${ic('copia')}Copia</button><button class="btn acc" data-a="condTesto">${ic('condividi')}Condividi</button></div>` }),
@@ -931,16 +1023,18 @@ let rec = null;
 // ---------- azioni ----------
 const nuovoMovDraft = (c, x = {}) => {
   const pers = P.persone(c); // con la Cassa accesa, è lei la scelta di partenza per chi paga una spesa
-  return { t: 'mov', nid: P.uid(), tipo: 'spesa', imp: '', da: P.haCassa(c) && (x.tipo || 'spesa') === 'spesa' ? P.CASSA : (io(c) || pers[0])?.id, desc: '', data: oggi(), div: 'uguale', per: pers.map(p => p.id), quote: {}, pesi: {}, focus: '[data-k=imp]', ...x };
+  return cpSegui({ t: 'mov', nid: P.uid(), tipo: 'spesa', imp: '', da: P.haCassa(c) && (x.tipo || 'spesa') === 'spesa' ? P.CASSA : (io(c) || pers[0])?.id, desc: '', data: oggi(), div: 'uguale', per: pers.map(p => p.id), quote: {}, pesi: {}, focus: '[data-k=imp]', ...x });
 };
 // salvando un movimento già cambiato da altri mentre il foglio era aperto, valgono solo i campi toccati qui
-const COPPIE = [['tipo', 'imp', 'val', 'da', 'div', 'per', 'quote', 'pesi'], ['desc'], ['data'], ['cat'], ['foto']]; // la divisione va con il suo importo
+const COPPIE = [['tipo', 'imp', 'val', 'da', 'div', 'per', 'quote', 'pesi'], ['desc'], ['data'], ['cat'], ['cp'], ['foto']]; // la divisione va con il suo importo
 function soloMiei(orig, campi, m) {
   const n = (o) => { const imp = o.div === 'importi' && (o.per || []).length > 1, q = Object.fromEntries(Object.entries(o.quote || {}).filter(([, v]) => v)), per = imp ? Object.keys(q).sort() : [...(o.per || [])].sort(), uno = per.length < 2;
-    return { tipo: o.tipo, imp: o.imp, val: o.val || '', da: o.da, desc: o.desc || '', data: o.data || oggi(), div: uno ? 'uguale' : o.div || 'uguale', per, quote: imp ? q : 0, pesi: !uno && o.div === 'quote' ? Object.fromEntries(per.map(k => [k, o.pesi?.[k] || 1])) : 0, cat: o.cat || '', foto: o.foto || '' }; };
+    return { tipo: o.tipo, imp: o.imp, val: o.val || '', da: o.da, desc: o.desc || '', data: o.data || oggi(), div: uno ? 'uguale' : o.div || 'uguale', per, quote: imp ? q : 0, pesi: !uno && o.div === 'quote' ? Object.fromEntries(per.map(k => [k, o.pesi?.[k] || 1])) : 0, cat: o.cat || '', cp: o.cp || 0, foto: o.foto || '' }; };
   const a = n(orig), b = n(campi); for (const g of COPPIE) if (g.every(k => P.canonico(a[k]) === P.canonico(b[k]))) for (const k of g) campi[k] = m[k];
 }
-const testoMov = (c, m) => m.tipo === 'versa' ? `${P.nomeDi(c, m.da)} → ${Object.keys(P.quoteDi(m)).map(k => P.nomeDi(c, k)).join(', ')} ${P.originale(c, m)}` : `${m.desc || 'Spesa'} ${P.originale(c, m)} (${P.nomeDi(c, m.da)})`;
+// gli stessi mesi coperti, contati da un'altra data
+const cpCome = (cp, data) => cp ? { cp: { ...cp }, cpS: (+cp.da.slice(0, 4) - +data.slice(0, 4)) * 12 + +cp.da.slice(5) - +data.slice(5, 7) } : {};
+const testoMov = (c, m) => P.testoIst(P.istanza(c, m));
 const chiusoAvviso = () => C().stato !== 'chiuso' ? toast(C().noprop ? 'Le proposte sono spente' : 'Questa copia non si aggiorna più: chiedi il link nuovo') : ro(C()) ? toast('Conto chiuso') : toast('Conto chiuso', 'Riapri', () => A.riapri());
 function nelFrattempo(c, poi) { // chi sta scrivendo scopre che il conto è stato chiuso: la bozza resta
   if (ro(c)) return toast(c.stato === 'chiuso' ? 'Nel frattempo il conto è stato chiuso: non si può più proporre' : 'Le proposte sono spente');
@@ -969,19 +1063,19 @@ function decidiProp(si) {
   if (!p || p.del || p.stato !== 'attesa') { renderFoglio(); return toast('Nel frattempo è cambiata'); }
   if (p.tipo === 'pagato') { chiudi(); return decidiPagato(c, p, si, nota); }
   if (si && c.stato === 'chiuso') return chiusoAvviso();
-  const testo = `la proposta di ${P.nomeDi(c, p.da)}: ${cosaProp(c, p)}`;
+  const v = { da: P.nomeDi(c, p.da), w: cosaV(c, p) };
   chiudi();
-  cambia(c, (c, t) => P.decidi(c, p.id, si, io(c)?.id, nota, t), si ? 'ha approvato ' + testo : 'ha rifiutato ' + testo + (nota && ' - ' + nota), p.id);
+  cambia(c, (c, t) => P.decidi(c, p.id, si, io(c)?.id, nota, t), si ? ['pSi', v] : ['pNo', { ...v, n: nota }], p.id);
   toast(si ? 'Proposta approvata' : 'Proposta rifiutata');
   if (si && p.tipo === 'persona' && P.persone(c).some(x => x.id === p.per.id) && P.entrabili(c, p.per.id).length) apri({ t: 'ingresso', id: p.per.id, sel: [] });
 }
 // un pagamento segnato da chi partecipa: confermato, è una spunta come le altre
 function decidiPagato(c, p, si, nota = '') {
-  cambia(c, (c, t) => { P.decidi(c, p.id, si, io(c)?.id, nota, t); U.festa = si && c.stato === 'chiuso' && !P.pagamenti(c).length; }, (si ? 'ha confermato il ' : 'ha rifiutato il ') + cosaProp(c, p) + (nota && ' - ' + nota), p.id);
+  cambia(c, (c, t) => { P.decidi(c, p.id, si, io(c)?.id, nota, t); U.festa = si && c.stato === 'chiuso' && !P.pagamenti(c).length; }, [si ? 'gSi' : 'gNo', { w: cosaV(c, p), n: nota }], p.id);
   toast(si ? 'Pagamento confermato' : 'Pagamento rifiutato');
 }
 function creato(c, me) {
-  S.conti[c.id] = c; S.me[c.id] = me; S.ultimo = c.id; segnaVoce(c, Math.max(ora(), c.creato), 'ha creato il conto');
+  S.conti[c.id] = c; S.me[c.id] = me; S.ultimo = c.id; segnaVoce(c, Math.max(ora(), c.creato), ['crea']);
   U.vista = 'conto'; U.tab = 'mov'; chiudiTutti(); chiediSpazio();
 }
 
@@ -989,7 +1083,7 @@ const A = {
   info: (el) => apri({ t: 'info', n: el.dataset.n }),
   chiudi: () => {
     const f = top(); chiudi();
-    if (f?.t === 'ingresso' && C()) cambia(C(), () => { }, `ha lasciato ${P.nomeDi(C(), f.id)} fuori dalle spese già segnate`);
+    if (f?.t === 'ingresso' && C()) cambia(C(), () => { }, ['fuori', { chi: P.nomeDi(C(), f.id) }]);
     else if (f?.toccato) toast('Bozza chiusa', 'Riprendi', () => { f.visto = false; apri(f); });
   },
   confOk: () => { const f = top(); chiudi(); f.azione(); },
@@ -1006,13 +1100,19 @@ const A = {
   anaVai: (el) => { const v = ana(C()), a = datiAna(C()); v.rif = P.piuM(a.rif, +el.dataset.v * (a.per === 'anno' ? 12 : 1)); v.sel = ''; render(); },
   anaPasso: (el) => { const v = ana(C()); v.passo = el.dataset.v; v.sel = ''; render(); },
   anaCol: (el) => { const v = ana(C()); v.sel = v.sel === el.dataset.v ? '' : el.dataset.v; render(); },
+  anaDist: (el) => { ana(C()).dist = el.dataset.v; render(); },
+  anaTipo: (el) => { const v = ana(C()); v.tipo = { ...v.tipo, [distDi(v)]: el.dataset.v }; render(); },
+  anaComp: (el) => { const v = ana(C()); if (el.dataset.v === 'data') v.comp = 'data'; else delete v.comp; render(); },
+  anaTutte: () => apri({ t: 'anaTutte' }),
+  anaDett: (el) => { const { n, v } = el.dataset; apri({ t: 'blocco', n, v }); },
+  anaSolo: (el) => { const v = ana(C()), { n, v: x } = el.dataset; v[n] = [x]; v.dist = 'tempo'; v.sel = ''; chiudiTutti(); render(); scrollTo(0, 0); }, // solo quella voce, nel tempo
   anaF: (el) => { const v = ana(C()), { n, v: x } = el.dataset; v[n] = v[n].includes(x) ? v[n].filter(y => y !== x) : [...v[n], x]; render(); },
   anaMis: (el) => { const v = ana(C()); v.mis = el.dataset.v; if (v.mis !== 'pagato') v.chi = v.chi.filter(x => x !== P.CASSA); render(); },
   anaAzzera: () => { Object.assign(ana(C()), { cat: [], chi: [] }); render(); },
   ripeti: (el) => { // la stessa spesa, con la data di oggi
     const c = C(), m = c.mov.find(x => x.id === el.dataset.id); if (fermo(c)) return chiusoAvviso(); if (!m || !pronto(c, () => A.ripeti(el))) return;
     const ci = (id) => P.persone(c).some(p => p.id === id), era = m.div === 'importi' ? Object.keys(P.quoteDi(m)) : m.per, per = era.filter(ci), tutti = per.length === era.length, quote = {}; if (tutti && m.div === 'importi') for (const k in m.quote) quote[k] = P.fmt(m.quote[k]);
-    apri(nuovoMovDraft(c, { imp: P.fmt(m.imp), val: m.val || undefined, ...(ci(m.da) || (m.da === P.CASSA && P.haCassa(c)) ? { da: m.da } : {}), desc: m.desc, div: tutti ? m.div || 'uguale' : 'uguale', ...(per.length ? { per } : {}), quote, pesi: tutti ? { ...m.pesi } : {}, cat: m.cat }));
+    apri(nuovoMovDraft(c, { imp: P.fmt(m.imp), val: m.val || undefined, ...(ci(m.da) || (m.da === P.CASSA && P.haCassa(c)) ? { da: m.da } : {}), desc: m.desc, div: tutti ? m.div || 'uguale' : 'uguale', ...(per.length ? { per } : {}), quote, pesi: tutti ? { ...m.pesi } : {}, cat: m.cat, ...cpCome(m.cp, m.data || oggi()) }));
   },
   estratto: (el) => apri({ t: 'estratto', id: el.dataset.id }),
   menuC: (el) => apri({ t: 'menuC', id: el.dataset.id }),
@@ -1067,7 +1167,7 @@ const A = {
     if (fermo(c)) return m.pr ? apri({ t: 'origine', id: m.id }) : m.foto ? apriFoto(m.foto) : chiusoAvviso(); // chiuso o senza proposte: restano da leggere provenienza e foto
     if (!pronto(c, () => A.mov(el))) return;
     const quote = {}; for (const k in m.quote || {}) quote[k] = P.fmt(m.quote[k]);
-    apri({ t: 'mov', id: m.id, orig: copiaDi(m), tipo: m.tipo, imp: P.fmt(m.imp), val: m.val || undefined, da: m.da, desc: m.desc || '', data: m.data || oggi(), div: m.div || 'uguale', per: m.div === 'importi' ? Object.keys(m.quote) : [...(m.per || [])], quote, pesi: { ...m.pesi }, cat: m.cat, foto: m.foto || undefined });
+    apri({ t: 'mov', id: m.id, orig: copiaDi(m), tipo: m.tipo, imp: P.fmt(m.imp), val: m.val || undefined, da: m.da, desc: m.desc || '', data: m.data || oggi(), div: m.div || 'uguale', per: m.div === 'importi' ? Object.keys(m.quote) : [...(m.per || [])], quote, pesi: { ...m.pesi }, cat: m.cat, ...(m.cp && { cp: { ...m.cp }, cpMio: true }), foto: m.foto || undefined });
   },
   scegliFoto: () => {
     const f = top(), i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*';
@@ -1081,7 +1181,7 @@ const A = {
   togliFoto: () => { const f = top(); f.foto = f.fotoB = undefined; f.toccato = true; renderFoglio(); $('[data-a=scegliFoto]')?.focus({ preventScroll: true }); },
   vediFoto: (el) => { const f = top(); f.fotoB && !el.dataset.id ? apri({ t: 'foto', src: mostra(f.fotoB) }) : apriFoto(el.dataset.id || f.foto); },
   riprovaFoto: () => { const f = top(); U.fogli.pop(); apriFoto(f.id); },
-  duplica: () => { const { tipo, imp, val, x, da, desc, div, per, quote, pesi, cat } = top(); U.fogli.pop(); apri(nuovoMovDraft(C(), { tipo, imp, val, x, da, desc, div, per, quote, pesi, cat })); },
+  duplica: () => { const f = top(), { tipo, imp, val, x, da, desc, div, per, quote, pesi, cat } = f; U.fogli.pop(); apri(nuovoMovDraft(C(), { tipo, imp, val, x, da, desc, div, per, quote, pesi, cat, ...cpCome(f.cp, f.data) })); },
   tipoMov: (el) => {
     const f = top(), c = C(), cs = P.haCassa(c); if (f.tipo === el.dataset.v) return;
     f.tipo = el.dataset.v; f.div = 'uguale'; f.quote = {}; f.pesi = {}; f.cats = false;
@@ -1105,7 +1205,7 @@ const A = {
     if (!x) { $('[data-k=x]')?.focus(); return toast(NOCAMBIO); }
     if (P.movimenti(c).some(m => m.val === f.v && P.troppo(m.imp, x))) return toast('Con questo cambio un importo è troppo alto');
     if (f.bozza) { U.fogli.pop(); const g = top(); (g.cambi = g.cambi || {})[f.v] = x; renderFoglio(); return ($('.prev [data-a=cambio]') || $('#addv'))?.focus({ preventScroll: true }); }
-    chiudi(); if (x !== era) cambia(c, (c, t) => P.segnaCambio(c, f.v, x, t), `ha cambiato il cambio: 1 ${c.valuta} = ${P.fmtCambio(era)} → ${P.fmtCambio(x)} ${f.v}`);
+    chiudi(); if (x !== era) cambia(c, (c, t) => P.segnaCambio(c, f.v, x, t), ['camMod', { c: c.valuta, v: f.v, e: era, x }]);
   },
   setDa: (el) => { const f = top(); f.da = el.dataset.id; if (f.tipo === 'versa') f.per = f.per.filter(x => x !== f.da); renderFoglio(); },
   togP: (el) => {
@@ -1142,27 +1242,50 @@ const A = {
     }
     if (div === 'quote') { pesi = {}; f.per.forEach(id => { pesi[id] = f.pesi[id] || 1; }); }
     const campi = { tipo: f.tipo, imp, val: f.val, da: f.da, desc: (f.desc || '').trim(), data: f.data || oggi(), div, per: [...f.per], quote, pesi, cat: f.tipo === 'versa' ? undefined : f.cat };
+    if (f.tipo !== 'versa' && f.cp && !(f.cp.n === 1 && f.cp.da === campi.data.slice(0, 7))) { if (!P.cpOk(f.cp)) return toast('I mesi coperti non sono validi'); campi.cp = { ...f.cp }; } else campi.cp = undefined;
     if (f.corre) return toast('Preparo la foto');
     const nuovaF = f.tipo !== 'versa' && f.fotoB ? { id: f.fotoId, conto: c.id, dati: f.fotoB } : null; campi.foto = nuovaF ? nuovaF.id : f.tipo === 'versa' ? undefined : f.foto;
     const m = f.id && c.mov.find(x => x.id === f.id); if (m && f.orig) soloMiei(f.orig, campi, m);
     const toccaF = m && (campi.foto || '') !== (m.foto || ''), soloF = toccaF && !m.del && !P.differenze(c, { ...m, foto: 0 }, { ...m, ...campi, foto: 0 }); // cambiata solo la foto: il resto del movimento tiene la sua ora
-    const dif = m && P.differenze(c, m, { ...m, ...campi }), via = m?.del; // eliminato da altri mentre si scriveva: salvandolo torna
+    const dif = m ? P.differenzeV(c, m, { ...m, ...campi }) : [], rip = !ro(c) && !regolaDi(c, m) && +f.rip || 0, rr = m && regolaDi(c, m), via = m?.del; // eliminato da altri mentre si scriveva: salvandolo torna
     if (via && ro(c)) return toast('Nel frattempo è stato eliminato');
-    chiudi(); if (m && !dif && !via) return;
+    chiudi(); if (m && !dif.length && !via && !rip) return;
     if (nuovaF) { giroF(c.id).da = true; Archivio.metti(nuovaF).then(ok => { if (!ok) toast(S.rete[c.id] ? 'Poco spazio sul telefono: tieni aperta l\'app finché la foto è online' : 'Poco spazio sul telefono: la foto si perde chiudendo l\'app'); }); }
     const { foto: _f, ...senzaF } = campi; // chi partecipa manda la foto solo se l'ha toccata
-    if (ro(c)) return proponi(c, [portando(c, { ...(m ? { tipo: 'modifica', rif: m.id, mov: { ...senzaF, val: campi.val || null, pesi: campi.pesi || null, cat: campi.cat || null, ...(toccaF && { foto: campi.foto || null }) } } : { tipo: 'nuova', mov: { id: f.nid, ...campi } }), ...(campi.val && campi.val === f.val && { cambio: { v: f.val, x } }) }, attese(c, f))]);
-    const con = noto ? '' : ` - cambio ${P.testoCambio(c, f.val, x)}`;
-    cambia(c, (c, t) => { if (!noto) P.segnaCambio(c, f.val, x, t); if (m) Object.assign(m, campi, !soloF && { u: t }, toccaF && { fu: t }, via && { del: false }); else c.mov.push(firma(c, { id: f.nid, c: t, u: t, ...campi, ...(campi.foto && { fu: t }) })); },
-      via ? 'ha ripristinato ' + testoMov(c, campi) : m ? `ha modificato ${m.tipo === 'versa' ? 'il versamento' : m.desc || 'Spesa'}: ${dif}${con}` : 'ha aggiunto ' + testoMov(c, campi) + con);
+    if (ro(c)) return proponi(c, [portando(c, { ...(m ? { tipo: 'modifica', rif: m.id, mov: { ...senzaF, val: campi.val || null, pesi: campi.pesi || null, cat: campi.cat || null, ...((campi.cp || m.cp) && { cp: campi.cp || null }), ...(toccaF && { foto: campi.foto || null }) } } : { tipo: 'nuova', mov: { id: f.nid, ...campi } }), ...(campi.val && campi.val === f.val && { cambio: { v: f.val, x } }) }, attese(c, f))]);
+    const con = noto ? {} : { x: { c: c.valuta, v: f.val, x } };
+    if (!m || dif.length || via) cambia(c, (c, t) => { if (!noto) P.segnaCambio(c, f.val, x, t); if (m) Object.assign(m, campi, !soloF && { u: t }, toccaF && { fu: t }, via && { del: false }); else c.mov.push(firma(c, { id: f.nid, c: t, u: t, ...campi, ...(campi.foto && { fu: t }) })); },
+      via ? ['rip', { m: P.istanza(c, campi) }] : m ? ['mod', { s: m.tipo === 'versa' ? 1 : 0, d: m.desc || '', dif, ...con }] : ['agg', { m: P.istanza(c, campi), ...con }]);
+    const x1 = c.mov.find(x => x.id === (m ? m.id : f.nid));
+    if (rip) { cambia(c, (c, t) => { const r = P.regolaDa(x1, rip, oggi(), t); if (io(c)) r.aut = io(c).id; (c.ric = c.ric || []).push(r); x1.rc = r.id; x1.u = t; }, ['ric', { m: P.istanza(c, x1), o: rip }]); const d = P.prossima(c, P.regole(c).find(r => r.id === x1.rc), oggi()); toast(`Si ripete da sola: la prossima il ${P.dataIt(d)}`); soleQui(); }
+    else if (rr && !c.mov.some(y => y.rc === rr.id && !y.del && y.data > x1.data)) { // corretta l'ultima di una serie: può valere anche per le prossime
+      const di = P.differenzeV(c, { ...rr.m, data: x1.data, cp: rr.cp && { da: P.piuM(x1.data.slice(0, 8) + '01', rr.cp.s).slice(0, 7), n: rr.cp.n } }, { ...x1, foto: '' });
+      if (di.length) toast('Salvato solo qui', 'Anche le prossime', () => cambia(c, (c, t) => { const n = P.regolaDa(x1, rr.ogni, oggi(), t); rr.m = n.m; if (n.cp) rr.cp = n.cp; else delete rr.cp; rr.u = t; }, ['ricMod', { d: rr.m.desc || '', dif: di }]));
+    }
   },
   elimMov: () => {
     const f = top(), c = C(), m = c.mov.find(x => x.id === f.id); if (fermo(c)) return chiusoAvviso();
     chiudi(); if (m.del) return toast('Già eliminato');
     if (ro(c)) return proponi(c, [{ tipo: 'elimina', rif: m.id }]);
-    cambia(c, (c, t) => { m.del = true; m.u = t; }, 'ha eliminato ' + testoMov(c, m));
-    toast('Eliminato', 'Annulla', () => ripristina(c, m.id));
+    cambia(c, (c, t) => { m.del = true; m.u = t; }, ['eli', { m: P.istanza(c, m) }]);
+    const rr = regolaDi(c, m); toast(rr && !rr.ferma ? 'Eliminata: le prossime entrano lo stesso' : 'Eliminato', 'Annulla', () => ripristina(c, m.id));
   },
+  cpVai: (el) => { const f = top(), n = +el.dataset.v; if (f.t === 'regola' || !f.cpMio) f.cpS += n; if (f.t === 'mov' && f.cpMio) f.cp.da = P.piuM(f.cp.da + '-01', n).slice(0, 7); else cpSegui(f); f.toccato = true; renderFoglio(); },
+  // ricorrenti: la regola dice quando e quanto, il resto viene dalla spesa da cui è nata
+  ricorrenti: () => apri({ t: 'ricorrenti' }),
+  regola: (el) => { const c = C(), r = P.regole(c).find(x => x.id === el.dataset.id); if (!r) return; if (ro(c)) return toast('Le ricorrenti le cambia chi ha il link di modifica'); if (c.stato === 'chiuso') return chiusoAvviso(); const d = P.prossima(c, r, oggi()); apri(cpSegui({ t: 'regola', id: r.id, imp: P.fmt(r.m.imp), ogni: r.ogni, data: d, era: d, ...(r.cp && { cp: { n: r.cp.n }, cpS: r.cp.s }) })); },
+  salvaRegola: () => {
+    const f = top(), c = C(), r = P.regole(c).find(x => x.id === f.id); if (!r) { chiudi(); return toast('Nel frattempo è stata tolta'); } if (c.stato === 'chiuso') return chiusoAvviso();
+    const imp = P.parseImporto(f.imp), d = f.data || '', dif = [], cp = f.cp && r.m.tipo !== 'versa' ? { n: f.cp.n, s: f.cpS } : undefined;
+    if (!imp || imp <= 0) { $('[data-k=imp]')?.focus(); return toast('Importo non valido'); } if (P.troppo(imp, P.cambioDi(c, r.m.val))) return toast('Importo troppo alto');
+    if (d !== f.era && (d < oggi() || d >= '2200')) return toast('La prossima data è da oggi in poi'); if (d !== f.era && c.mov.some(m => m.id === P.idRic(r, d))) return toast('In quel mese c\'è già: scegline un altro');
+    if (imp !== r.m.imp) dif.push({ k: 'imp', a: r.m.imp, b: imp, val: r.m.val || c.valuta }); if (f.ogni !== r.ogni) dif.push({ k: 'ogni', a: r.ogni, b: f.ogni }); if (d !== f.era) dif.push({ k: 'dal', a: f.era, b: d });
+    if ((r.cp?.n || 0) !== (cp?.n || 0)) dif.push({ k: 'cpn', a: r.cp?.n || 0, b: cp?.n || 0 }); else if (cp && cp.s !== r.cp.s) dif.push({ k: 'cps' });
+    chiudi(); if (!dif.length) return;
+    cambia(c, (c, t) => { r.m.imp = imp; if (f.ogni !== r.ogni || d !== f.era) { r.dal = d; if (d !== f.era) r.g = +d.slice(8); r.ogni = f.ogni; } if (cp) r.cp = cp; else delete r.cp; r.u = t; }, ['ricMod', { d: r.m.desc || '', dif }]); toast('Vale dalle prossime'); soleQui();
+  },
+  fermaRegola: () => { const f = top(), c = C(), r = P.regole(c).find(x => x.id === f.id); if (!r) return chiudi(); if (c.stato === 'chiuso') return chiusoAvviso(); const su = !!r.ferma, d = P.prossima(c, r, oggi()); chiudi(); cambia(c, (c, t) => { if (su) { delete r.ferma; r.dal = d || r.dal; } else r.ferma = true; r.u = t; }, [su ? 'ricVa' : 'ricFerma', { d: r.m.desc || '' }]); toast(su ? `Ripresa: la prossima il ${P.dataIt(d)}` : 'Sospesa: non entra più da sola'); soleQui(); }, // quelle saltate non si recuperano
+  togliRegola: () => { const f = top(), c = C(), r = P.regole(c).find(x => x.id === f.id); if (!r) return chiudi(); if (c.stato === 'chiuso') return chiusoAvviso(); chiudi(); cambia(c, (c, t) => { r.del = true; r.u = t; }, ['ricVia', { d: r.m.desc || '' }]); toast('Non si ripete più', 'Annulla', () => cambia(c, (c, t) => { delete r.del; r.u = t; }, ['ricVa', { d: r.m.desc || '' }])); },
   origine: (el) => apri({ t: 'origine', id: el.dataset.id }),
   ripristinaMov: (el) => { if (C().stato === 'chiuso') return chiusoAvviso(); ripristina(C(), el.dataset.id); toast('Ripristinato'); },
 
@@ -1195,10 +1318,10 @@ const A = {
     if (resto) top().txt = resto; else chiudiTutti(); // quello che non è entrato resta nel foglio, da sistemare
     const nuovo = (a, t) => ({ id: P.uid(), c: t, u: t, tipo: a.tipo, imp: a.imp, val: a.val, da: a.da, desc: a.desc || '', data: oggi(), div: 'uguale', per: a.per, quote: null });
     if (ro(c)) return proponi(c, ok.map(a => portando(c, { tipo: 'nuova', mov: nuovo(a, 0), ...porta(a) }, pn)));
-    nuovi.forEach(({ v, x }) => { const t = tempo(c); P.segnaCambio(c, v, x, t); segnaVoce(c, t, 'ha impostato il cambio ' + P.testoCambio(c, v, x)); });
+    nuovi.forEach(({ v, x }) => { const t = tempo(c); P.segnaCambio(c, v, x, t); segnaVoce(c, t, ['cam', { c: c.valuta, v, x }]); });
     ok.forEach(a => {
       const t = tempo(c), m = firma(c, nuovo(a, t));
-      c.mov.push(m); segnaVoce(c, t, 'ha aggiunto ' + testoMov(c, m));
+      c.mov.push(m); segnaVoce(c, t, ['agg', { m: P.istanza(c, m) }]);
     });
     salva(); render(); toast(ok.length === 1 ? 'Aggiunto 1 movimento' : `Aggiunti ${ok.length} movimenti`);
   },
@@ -1210,17 +1333,17 @@ const A = {
   ingTutte: () => { const f = top(), L = (f.t === 'accendi' ? P.passabili(C()) : P.entrabili(C(), f.id)).map(m => m.id); f.sel = f.sel.length === L.length ? [] : L; renderFoglio(); },
   ingOk: () => {
     const f = top(), c = C(), nome = P.nomeDi(c, f.id), n = f.sel.length; if (!n) return;
-    const nomi = c.mov.filter(m => f.sel.includes(m.id)).map(m => m.desc || 'Spesa'), quante = n === 1 ? '1 spesa' : n + ' spese';
+    const L = c.mov.filter(m => f.sel.includes(m.id)).map(m => m.desc || '').slice(0, 6), quante = n === 1 ? '1 spesa' : n + ' spese';
     let prima; chiudi();
-    cambia(c, (c, t) => { prima = P.entra(c, f.id, f.sel, t); }, `ha fatto entrare ${nome} in ${quante} già segnate: ${elenco(nomi)}`);
-    toast(`${nome} entra in ${quante}`, 'Annulla', () => cambia(c, (c, t) => P.esci(c, prima, t), `ha tolto ${nome} da ${quante} già segnate`));
+    cambia(c, (c, t) => { prima = P.entra(c, f.id, f.sel, t); }, ['entra', { chi: nome, n, L }]);
+    toast(`${nome} entra in ${quante}`, 'Annulla', () => cambia(c, (c, t) => P.esci(c, prima, t), ['esce', { chi: nome, n }]));
   },
 
   // pareggio
   segna: (el) => {
     const c = C(), p = pagCon(c, el), q = p && P.segnato(c, p); if (!p || c.stato !== 'chiuso') return;
     if (q) return decidiPagato(c, q, true);
-    cambia(c, (c, t) => { firma(c, P.spunta(c, p, t, oggi())); U.festa = !P.pagamenti(c).length; }, 'ha segnato come fatto ' + testoMov(c, { tipo: 'versa', da: p.da, per: [p.a], imp: p.imp }));
+    cambia(c, (c, t) => { firma(c, P.spunta(c, p, t, oggi())); U.festa = !P.pagamenti(c).length; }, ['sp', { m: P.istanza(c, { tipo: 'versa', da: p.da, per: [p.a], imp: p.imp }) }]);
   },
   hoPagato: (el) => { // chi partecipa lo segna, chi ha il link di modifica lo conferma
     const c = C(); if (!propone(c)) return chiusoAvviso(); if (!pronto(c, () => A.hoPagato(el))) return;
@@ -1230,29 +1353,29 @@ const A = {
   },
   annullaSegna: (el) => {
     const c = C(), m = c.mov.find(x => x.id === el.dataset.id);
-    cambia(c, (c, t) => { m.del = true; m.u = t; }, 'ha tolto la spunta a ' + testoMov(c, m));
+    cambia(c, (c, t) => { m.del = true; m.u = t; }, ['spNo', { m: P.istanza(c, m) }]);
   },
   chiudiMovimenti: () => {
     const n = P.daRifiutare(C()).length;
     apri({ t: 'conferma', tit: 'Chiudi i movimenti', testo: 'Potrai spuntare i pagamenti fatti. Puoi riaprire quando vuoi.' + (n ? ` Rifiuti anche ${n === 1 ? '1 proposta' : n + ' proposte'} in sospeso.` : ''), ok: 'Chiudi', azione: () => {
       const c = C(), n = P.daRifiutare(c).length;
-      cambia(c, (c, t) => { P.rifiutaTutte(c, io(c)?.id, t); c.stato = 'chiuso'; c.uf.stato = t; }, 'ha chiuso i movimenti' + (n ? ` e rifiutato ${n === 1 ? '1 proposta' : n + ' proposte'} in sospeso` : ''));
+      cambia(c, (c, t) => { P.rifiutaTutte(c, io(c)?.id, t); c.stato = 'chiuso'; c.uf.stato = t; }, ['chiu', { n }]);
     } });
   },
-  riapri: () => cambia(C(), (c, t) => { c.stato = 'aperto'; c.uf.stato = t; }, 'ha riaperto i movimenti'),
+  riapri: () => cambia(C(), (c, t) => { c.stato = 'aperto'; c.uf.stato = t; }, ['apr']),
 
   // conto
   icone: () => { const f = top(); f.icone = !f.icone; renderFoglio(); },
   iconaConto: (el) => {
     const f = top(), v = el.dataset.v; f.icone = false;
     if (f.t === 'nuovo') { f.icona = v; f.toccato = true; renderFoglio(); }
-    else { const c = f.t === 'menuC' ? S.conti[f.id] : C(); if (icoOk(c.icona) !== v) cambia(c, (c, t) => { c.icona = v; c.uf.icona = t; }, 'ha cambiato l\'icona del conto'); else renderFoglio(); }
+    else { const c = f.t === 'menuC' ? S.conti[f.id] : C(); if (icoOk(c.icona) !== v) cambia(c, (c, t) => { c.icona = v; c.uf.icona = t; }, ['ico']); else renderFoglio(); }
     $('.cosa .ico')?.focus({ preventScroll: true });
   },
   delP: (el) => {
     const c = C(), p = c.persone.find(x => x.id === el.dataset.id);
     if (P.persone(c).length < 3) return toast('Servono almeno due persone');
-    cambia(c, (c, t) => { p.del = true; p.u = t; }, 'ha tolto ' + p.nome);
+    cambia(c, (c, t) => { p.del = true; p.u = t; }, ['via', { chi: p.nome }]);
   },
   addPConto: () => { const f = top(), n = (f.np || '').trim(); if (!n) return $('[data-k=np]')?.focus(); if (aggiungiPersona(C(), n, () => { f.np = ''; f.toccato = false; })) $('[data-k=np]')?.focus(); },
   nonCiSono: () => { top().npOn = true; renderFoglio(); $('[data-k=np]')?.focus(); },
@@ -1261,11 +1384,11 @@ const A = {
     const no = nomeNo(conAttese(c), n); if (no) return toast(no);
     const id = P.uid(); S.me[c.id] = id; chiudi();
     if (ro(c)) { proponi(c, [{ tipo: 'persona', per: { id, nome: n }, da: id }]); f.poi?.(); }
-    else { cambia(c, (c, t) => c.persone.push({ id, nome: n, u: t }), 'ha aggiunto la persona ' + n); if (P.entrabili(c, id).length) apri({ t: 'ingresso', id, sel: [] }); }
+    else { cambia(c, (c, t) => c.persone.push({ id, nome: n, u: t }), ['per', { chi: n }]); if (P.entrabili(c, id).length) apri({ t: 'ingresso', id, sel: [] }); }
   },
   me: (el) => { const f = top(); S.me[C().id] = el.dataset.id; salva(); if (el.dataset.chiudi) chiudi(); render(); if (el.dataset.chiudi) f.poi?.(); },
   // proposte e link: cosa può entrare in questo telefono
-  togProp: () => { const c = C(), su = !!c.noprop; cambia(c, (c, t) => { if (su) delete c.noprop; else c.noprop = true; c.uf.noprop = t; }, su ? 'ha riacceso le proposte' : 'ha spento le proposte'); },
+  togProp: () => { const c = C(), su = !!c.noprop; cambia(c, (c, t) => { if (su) delete c.noprop; else c.noprop = true; c.uf.noprop = t; }, ['prop', { on: su ? 1 : 0 }]); },
   rinnova: (el) => { const tutti = el.dataset.v === 'm', id = C().id; apri({ t: 'conferma', tit: 'Rinnova i link', testo: (tutti ? 'I due link di adesso smettono di funzionare, anche per chi modifica.' : 'Il link "partecipa" di adesso smette di funzionare.') + ' Chi resta fuori tiene la copia che ha, ma non si aggiorna più.', ok: 'Rinnova', azione: async () => {
     toast('Un momento'); if (!await rinnovaLink(id, tutti)) return; if (C()?.id !== id) return; chiudiTutti(); render(); A.condividi(); toast(tutti ? 'Link rinnovati: manda quelli nuovi' : 'Link rinnovato: manda quello nuovo');
   } }); },
@@ -1283,7 +1406,7 @@ const A = {
   togCassa: () => {
     const c = C(), p = c.persone.find(x => x.id === P.CASSA);
     if (c.stato === 'chiuso') return chiusoAvviso();
-    if (P.haCassa(c)) { if (P.usata(c, P.CASSA)) return toast('La Cassa ha dei movimenti: resta accesa'); return cambia(c, (c, t) => { p.del = true; p.u = t; }, 'ha spento la Cassa'); }
+    if (P.haCassa(c)) { if (P.usata(c, P.CASSA)) return toast('La Cassa ha dei movimenti: resta accesa'); return cambia(c, (c, t) => { p.del = true; p.u = t; }, ['casNo']); }
     const x = P.persone(c).find(x => P.vietato(x.nome)); if (x) return toast(`Rinomina prima la persona che si chiama ${x.nome}`);
     apri({ t: 'accendi', quota: '', quote: {}, sel: [] });
   },
@@ -1293,12 +1416,12 @@ const A = {
   },
   tiene: (el) => {
     const c = C(), v = c.tiene === el.dataset.id ? null : el.dataset.id;
-    cambia(c, (c, t) => { if (v) c.tiene = v; else delete c.tiene; c.uf.tiene = t; }, v ? `ha affidato la cassa a ${P.nomeDi(c, v)}` : 'ha lasciato la cassa senza un nome');
+    cambia(c, (c, t) => { if (v) c.tiene = v; else delete c.tiene; c.uf.tiene = t; }, ['tiene', { chi: v ? P.nomeDi(c, v) : '' }]);
   },
 
   // proposte
   proposta: (el) => apri({ t: 'proposta', id: el.dataset.id, nota: '' }),
-  rifiutaTutte: () => { const n = P.daRifiutare(C()).length; apri({ t: 'conferma', tit: 'Rifiuta tutte', testo: `Rifiuti ${n === 1 ? '1 proposta' : n + ' proposte'} in attesa. I conti non cambiano. Se non sai chi le manda, spegni le proposte o rinnova il link "partecipa" dal conto.`, ok: 'Rifiuta', neg: true, azione: () => { const c = C(), n = P.daRifiutare(c).length; if (n) cambia(c, (c, t) => P.rifiutaTutte(c, io(c)?.id, t, 'Rifiutate tutte insieme'), `ha rifiutato ${n === 1 ? '1 proposta' : n + ' proposte'} in sospeso`); } }); },
+  rifiutaTutte: () => { const n = P.daRifiutare(C()).length; apri({ t: 'conferma', tit: 'Rifiuta tutte', testo: `Rifiuti ${n === 1 ? '1 proposta' : n + ' proposte'} in attesa. I conti non cambiano. Se non sai chi le manda, spegni le proposte o rinnova il link "partecipa" dal conto.`, ok: 'Rifiuta', neg: true, azione: () => { const c = C(), n = P.daRifiutare(c).length; if (n) cambia(c, (c, t) => P.rifiutaTutte(c, io(c)?.id, t, P.FISSI.insieme), ['pTutte', { n }]); } }); },
   approva: () => decidiProp(true),
   rifiuta: () => decidiProp(false),
   togliProp: (el) => { // chi l'ha fatta ritira una proposta in attesa, o toglie dalla vista una rifiutata
@@ -1310,11 +1433,11 @@ const A = {
     const c = C(), nuovi = nonLetti(c).map(x => x.k);
     letti(c); salva(); apri({ t: 'avvisi', nuovi }); render();
   },
-  arr: (el) => { const v = +el.dataset.v; if (C().arr !== v) cambia(C(), (c, t) => { c.arr = v; c.uf.arr = t; }, 'ha impostato l\'arrotondamento a ' + P.fmt(v)); },
+  arr: (el) => { const v = +el.dataset.v; if (C().arr !== v) cambia(C(), (c, t) => { c.arr = v; c.uf.arr = t; }, ['arr', { a: v }]); },
   // chi non può più modificare il conto riparte da una copia sua, con un codice nuovo
   copiaConto: () => { const c0 = C(); apri({ t: 'conferma', tit: 'Copia in un conto nuovo', testo: 'Nasce un conto a parte, solo tuo, dove puoi modificare tutto e dare link nuovi. L\'originale resta com\'è e i due conti non si aggiornano a vicenda. Foto e proposte in attesa non si copiano.', ok: 'Copia', azione: () => {
     const c = copiaDi(c0), t = ora(); c.id = P.uid(); c.nome = c.nome.slice(0, 52) + ' (copia)'; c.creato = t; c.uf = { ...c.uf, nome: t }; for (const k of ['prop', 'noprop']) delete c[k]; for (const m of c.mov) { delete m.foto; delete m.fu; }
-    S.conti[c.id] = c; if (S.me[c0.id] && P.persone(c).some(p => p.id === S.me[c0.id])) S.me[c.id] = S.me[c0.id]; segnaVoce(c, tempo(c), `ha creato questo conto da una copia di "${c0.nome}"`); chiudiTutti(); mostraConto(c.id); chiediSpazio(); toast('Copia creata: ora puoi modificarla'); if (!io(c)) apri({ t: 'chiSei' });
+    S.conti[c.id] = c; if (S.me[c0.id] && P.persone(c).some(p => p.id === S.me[c0.id])) S.me[c.id] = S.me[c0.id]; segnaVoce(c, tempo(c), ['copia', { d: c0.nome }]); chiudiTutti(); mostraConto(c.id); chiediSpazio(); toast('Copia creata: ora puoi modificarla'); if (!io(c)) apri({ t: 'chiSei' });
   } }); },
   hoSalvato: () => { S.salvi[C().id] = ora(); salva(); render(); },
   elimConto: (el) => {
@@ -1358,40 +1481,44 @@ function ripristina(c, id) {
   cambia(c, (c, t) => {
     m.del = false; m.u = t; // se nel frattempo qualcuno è stato tolto, torna anche lui
     c.persone.forEach(p => { if (p.del && P.usata(c, p.id)) { p.del = false; p.u = t; } });
-  }, 'ha ripristinato ' + testoMov(c, m));
+  }, ['rip', { m: P.istanza(c, m) }]);
 }
 const noNome = (n) => `"${n}" si confonde con la Cassa o con Tutti: scegli un altro nome`;
 const nomeNo = (c, n) => P.vietato(n) ? noNome(n) : P.persone(c).some(p => P.chiaveNome(p.nome) === P.chiaveNome(n)) ? 'Nome già presente' : '';
 const metti = (v) => { const c = C(); if (diversa(v)) S.vista[c.id] = v; else delete S.vista[c.id]; salva(); };
 function accendiCassa(c, q, ids) {
-  const tot = Object.values(q).reduce((a, x) => a + x, 0), nomi = c.mov.filter(m => ids.includes(m.id)).map(m => m.desc || 'Spesa'), n = nomi.length;
-  const parti = [tot && `${V(c, tot)} versati`, n && `${n === 1 ? '1 spesa passata' : n + ' spese passate'} alla Cassa (${elenco(nomi)})`].filter(Boolean).join(', ');
-  let prima; cambia(c, (c, t) => { prima = P.accendi(c, q, ids, t, oggi(), io(c)?.id); }, 'ha acceso la Cassa' + (parti && ': ' + parti));
-  if (n) toast('Cassa accesa', 'Annulla', () => cambia(c, (c, t) => P.spegni(c, prima, t), 'ha spento la Cassa e rimesso le spese com\'erano'));
+  const tot = Object.values(q).reduce((a, x) => a + x, 0), nomi = c.mov.filter(m => ids.includes(m.id)).map(m => m.desc || ''), n = nomi.length;
+  let prima; cambia(c, (c, t) => { prima = P.accendi(c, q, ids, t, oggi(), io(c)?.id); }, ['cas', { i: tot, val: c.valuta, n, L: nomi.slice(0, 6) }]);
+  if (n) toast('Cassa accesa', 'Annulla', () => cambia(c, (c, t) => P.spegni(c, prima, t), ['casInd']));
 }
 function aggiungiPersona(c, n, prima) {
   const no = nomeNo(conAttese(c), n); if (no) { toast(no); return false; }
   const id = P.uid();
   if (ro(c)) { if (!pronto(c, () => aggiungiPersona(c, n))) return false; prima?.(); proponi(c, [{ tipo: 'persona', per: { id, nome: n } }]); return true; } // chi partecipa la propone
-  prima?.(); cambia(c, (c, t) => c.persone.push({ id, nome: n, u: t }), 'ha aggiunto la persona ' + n);
+  prima?.(); cambia(c, (c, t) => c.persone.push({ id, nome: n, u: t }), ['per', { chi: n }]);
   if (c.stato !== 'chiuso' && P.entrabili(c, id).length) apri({ t: 'ingresso', id, sel: [] }); // chi arriva dopo sceglie se entrare nelle spese già segnate
   return true;
 }
 
 // modifiche che si salvano all'uscita dal campo
 const CH = {
+  rip: (el) => { const f = top(); f.rip = +el.value; f.toccato = true; },
+  cpN: (el) => { const f = top(), n = +el.value; if (n) { f.cp = { n }; f.cpS = 1 - n; f.cpMio = false; cpSegui(f); } else { delete f.cp; f.cpMio = false; } f.toccato = true; renderFoglio(); },
+  ogni: (el) => { top().ogni = +el.value; },
+  anaOrd: (el) => { const v = ana(C()); v.ord = { ...v.ord, [listaDi(v, datiAna(C()))]: el.value }; render(); },
+  anaMis: (el) => A.anaMis({ dataset: { v: el.value } }),
   anaDa: (el) => CH.anaData('da', el.value), anaA: (el) => CH.anaData('a', el.value),
   anaData: (k, x) => { if (x < '1970' || x >= '2200') return; const v = ana(C()), a = datiAna(C()); Object.assign(v, { da: a.da, a: a.a, sel: '', passo: '' }); v[k] = x; if (v.da > v.a) v[k === 'da' ? 'a' : 'da'] = x; render(); },
-  campo: (el, c, k, testo) => { const v = el.value.trim(); if (!v || v === c[k]) { el.value = c[k]; return; } cambia(c, (c, t) => { c[k] = v; c.uf[k] = t; }, testo + v); },
-  nomeConto: (el) => CH.campo(el, C(), 'nome', 'ha rinominato il conto in '),
-  rinomina: (el) => CH.campo(el, S.conti[el.dataset.id], 'nome', 'ha rinominato il conto in '),
-  valuta: (el) => { el.value = P.sigla(el.value); CH.campo(el, C(), 'valuta', 'ha impostato la valuta '); },
+  campo: (el, c, k) => { const v = el.value.trim(); if (!v || v === c[k]) { el.value = c[k]; return; } cambia(c, (c, t) => { c[k] = v; c.uf[k] = t; }, [k === 'valuta' ? 'val' : 'nome', { a: v }]); },
+  nomeConto: (el) => CH.campo(el, C(), 'nome'),
+  rinomina: (el) => CH.campo(el, S.conti[el.dataset.id], 'nome'),
+  valuta: (el) => { el.value = P.sigla(el.value); CH.campo(el, C(), 'valuta'); },
   nomeP: (el) => {
     const c = C(), p = c.persone.find(x => x.id === el.dataset.id), v = el.value.trim();
     if (!v || v === p.nome) { el.value = p.nome; return; }
     if (P.persone(c).some(x => x.id !== p.id && x.nome.toLowerCase() === v.toLowerCase())) { el.value = p.nome; return toast('Nome già presente'); }
     if (P.vietato(v)) { el.value = p.nome; return toast(noNome(v)); }
-    const prima = p.nome; cambia(c, (c, t) => { p.nome = v; p.u = t; }, `ha rinominato ${prima} in ${v}`);
+    const prima = p.nome; cambia(c, (c, t) => { p.nome = v; p.u = t; }, ['nomeP', { da: prima, a: v }]);
   }
 };
 
@@ -1414,6 +1541,7 @@ document.addEventListener('input', (e) => {
   if (k) f[k] = el.value; if (k === 'x') f.xMio = true; if (q) f.quote[q] = el.value;
   if ((k || q) && ['mov', 'nuovo', 'veloce'].includes(f.t)) f.toccato = true;
   if (el.dataset.p) { const n = parseInt(el.value, 10); f.pesi[el.dataset.p] = n > 0 ? Math.min(9999, n) : 1; f.toccato = true; }
+  if (k === 'data' && f.cp) { cpSegui(f); if (f.data) $('#cpx').textContent = maiu(P.testoCp(f.cp)); }
   if (f.t === 'veloce') aggiornaPrev(); if (f.t === 'mov') aggiornaMov(); if (f.t === 'cambio') aggiornaCambio();
   if (k === 'quota' || (q && f.quota !== undefined)) aggiornaCassa();
   if (k === 'cerca') { metti({ ...vista(C()), cerca: el.value }); $('#app').innerHTML = vConto(C()); $('.piede .btn').innerHTML = mostraN(C()); }

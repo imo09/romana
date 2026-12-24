@@ -154,7 +154,7 @@ function contiDoppi() { // due telefoni: stessa base, ognuno aggiunge "Marta"
     await p.goBack(); await p.waitForTimeout(350);
     t(`${et}: icona cambiata dall'elenco`, (await ico()).includes('M10 2v15'));
     await tocca('[data-a=imp]'); await p.waitForTimeout(250); await p.click('[data-a=foglio][data-v=chi]'); await p.waitForTimeout(300);
-    t(`${et}: informazioni`, await p.evaluate(() => document.querySelector('.chi .wm').textContent === 'romana' && document.querySelector('.chi .mono').textContent === '0.9.0'));
+    t(`${et}: informazioni`, await p.evaluate(() => document.querySelector('.chi .wm').textContent === 'romana' && document.querySelector('.chi .mono').textContent === '0.10.0'));
     await foto('10-informazioni'); await p.goBack(); await p.waitForTimeout(300);
     await p.click('[data-a=foglio][data-v=guida]'); await p.waitForTimeout(300); await largo('guida');
     t(`${et}: la Guida non parla più di "pari" come app`, !(await p.evaluate(() => document.querySelector('.corpo').textContent)).includes('usi pari'));
