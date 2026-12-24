@@ -62,19 +62,23 @@ function concludi(r, me) {
 function ricevi(inc, modifica, me) {
   if (vecchioLink(inc.id)) return false;
   const r = prepara(inc, modifica);
-  const n = !r.nuovo && !r.uguale && P.novita(r.loc, r.c), cambia = n && (r.prec || r.ro !== r.era || n.nuovi.length || n.cambiati.length || n.tolti.length || n.voci.length || r.pr.nuove || r.pr.ok || r.pr.no);
+  const n = !r.nuovo && !r.uguale && P.novita(r.loc, r.c), cambia = n && (r.prec || P.confronto(r.loc, r.c).saldi.length || r.ro !== r.era || n.nuovi.length || n.cambiati.length || n.tolti.length || n.voci.length || r.pr.nuove || r.pr.ok || r.pr.no);
   if (!cambia) return concludi(r, me);
   mostraConto(r.loc.id); apri({ t: 'arrivo', r, inc, modifica }); return true;
 }
 const VECCHIA = 'Aggiorna romana per aprire questo conto';
 async function apriLink(m) {
+  const prima = JSON.stringify(S), era = { vista: U.vista, tab: U.tab };
   try {
     const d = await decodifica(m[2]);
     if (P.troppoNuovo(d)) { toast(VECCHIA); return false; }
     if (m[1] === 'p') return arrivoProposte(P.controllaProposte(d));
     const inc = P.controlla(d); if (!inc) throw 0;
     return ricevi(inc, m[1] === 'e');
-  } catch { toast('Link non valido'); return false; }
+  } catch { // se il conto arrivato non si riesce a mostrare, tutto torna com'era
+    if (JSON.stringify(S) !== prima) { S = JSON.parse(prima); Object.assign(U, era); U.fogli = []; salva(); render(); }
+    toast('Link non valido'); return false;
+  }
 }
 // link breve di chi partecipa: porta solo le proposte, che si uniscono al conto che chi approva ha già
 function arrivoProposte(x) {

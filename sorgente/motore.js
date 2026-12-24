@@ -24,15 +24,16 @@ const P = (() => {
   // il conto ha una valuta sola: saldi e pareggio sono lì. Un movimento può averne un'altra (val): importo e parti
   // restano come sono stati scritti e si convertono con il cambio del conto, uno per valuta
   const VALUTE = ['€', 'USD', 'GBP', 'CHF']; // quelle pronte da scegliere
-  const NOMI_VAL = { '€': '€ eur euro', USD: 'usd $ dollari dollaro', GBP: 'gbp £ sterline sterlina', CHF: 'chf franchi' };
+  const NOMI_VAL = { '€': '€ eur euro', USD: 'usd $ dollari dollaro', GBP: 'gbp £ sterline sterlina', CHF: 'chf franchi', JPY: 'jpy ¥ yen', DKK: 'dkk', SEK: 'sek', NOK: 'nok', PLN: 'pln zloty', CZK: 'czk', HUF: 'huf fiorini' }; // "corone" è ambiguo e resta fuori
   const SIGLE = new Map(Object.entries(NOMI_VAL).flatMap(([k, L]) => L.split(' ').map(x => [x, k])));
   // la stessa valuta scritta in modi diversi diventa una sigla sola: "eur" e "euro" sono €, "$" è USD
-  const sigla = (v) => { const s = String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 8).trim(); return SIGLE.get(s.toLowerCase()) || (/^[a-z]{3}$/i.test(s) ? s.toUpperCase() : s); };
-  const MAX_CAMBIO = 1e9, MAX_IMP = 1e11; // un importo convertito oltre un miliardo è un errore di battitura
+  const sigla = (v) => { const s = String(v ?? '').replace(/[<>&"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 8).trim(); return SIGLE.get(s.toLowerCase()) || (/^[a-z]{3}$/i.test(s) ? s.toUpperCase() : s); };
+  const MAX_CAMBIO = 1e9, MAX_IMP = 1e11, MAX_DATI = 1e14; // oltre un miliardo è un errore di battitura; oltre il secondo i conti al centesimo non sarebbero più esatti
   const cambioOk = (x) => Number.isFinite(x) && x >= 1e-8 && x <= MAX_CAMBIO;
   // quante unità di v valgono una unità della valuta del conto (1 € = 1,08 USD); 0 se il conto non lo sa
   const cambioDi = (c, v) => !v || sigla(v) === sigla(c.valuta) ? 1 : c.cambi && Object.hasOwn(c.cambi, v) ? c.cambi[v].x : 0;
-  const converti = (imp, x) => Math.max(1, Math.round(imp / x));
+  const converti = (imp, x) => Math.min(MAX_DATI, Math.max(1, Math.round(imp / x)));
+  const troppo = (imp, x) => imp > MAX_DATI || imp / (x || 1) > MAX_IMP; // quando si scrive un importo
   const ultimoCambio = (a, b) => (a.u || 0) - (b.u || 0) || a.x - b.x; // a pari ora vince il più alto, su ogni telefono
   const segnaCambio = (c, v, x, t) => { (c.cambi = c.cambi || {})[v] = { x, u: t }; };
   // un movimento con importo e parti nella valuta del conto. Si arrotonda una volta sola, sul totale: le parti dividono quello
@@ -346,6 +347,8 @@ const P = (() => {
     c.uf = c.uf || {}; c.v = Math.max(c.v || 1, inc.v || 1); if (inc.ex) c.ex = inc.ex;
     for (const k of ['nome', 'valuta', 'arr', 'stato', 'icona', 'tiene', 'noprop']) {
       const ti = (inc.uf || {})[k] || 0;
+      // i cambi sono scritti rispetto alla valuta del conto: se una sola delle due copie ne ha, vale la sua valuta
+      if (k === 'valuta' && !c.cambi !== !inc.cambi) { if (inc.cambi) { c[k] = inc[k]; c.uf[k] = ti; } continue; }
       if (ti > (c.uf[k] || 0)) { c[k] = inc[k]; c.uf[k] = ti; }
     }
     for (const [v, x] of Object.entries(inc.cambi || {})) { const y = c.cambi && Object.hasOwn(c.cambi, v) && c.cambi[v]; if (!y || ultimoCambio(x, y) > 0) segnaCambio(c, v, x.x, x.u); }
@@ -365,7 +368,7 @@ const P = (() => {
     const { uniti } = sistema(c);
     for (const p of c.prop || []) if (!p.del) {
       const y = (loc.prop || []).find(x => x.id === p.id);
-      if (p.stato === 'attesa' ? !y : (y ? y.stato === 'attesa' : (inc.prop || []).some(x => x.id === p.id && x.stato === 'attesa'))) pr[p.stato === 'attesa' ? 'nuove' : p.stato]++;
+      if (p.stato === 'attesa' ? !y || y.stato !== 'attesa' || JSON.stringify([y.mov, y.per, y.rif]) !== JSON.stringify([p.mov, p.per, p.rif]) : (y ? y.stato === 'attesa' : (inc.prop || []).some(x => x.id === p.id && x.stato === 'attesa'))) pr[p.stato === 'attesa' ? 'nuove' : p.stato]++;
     }
     return { c, nuovi, agg, uniti, pr };
   }
@@ -404,29 +407,36 @@ const P = (() => {
   }
 
   // controlla un conto ricevuto da un link o da un file: torna una copia pulita, o null se non è un conto
-  const idOk = (s) => typeof s === 'string' && /^[a-z0-9][\w-]{0,99}$/i.test(s);
+  // chi paga e chi divide devono essere fra le persone del conto (anche tolte)
+  const conosce = (c, m) => [m.da, ...(m.per || []), ...Object.keys((m.div === 'importi' && m.quote) || {}).filter(k => m.quote[k])].every(id => c.persone.some(p => p.id === id));
+  const idOk = (s) => typeof s === 'string' && !(s in {}) && /^[a-z0-9][\w-]{0,99}$/i.test(s);
   const troppoNuovo = (x) => !!x && x.v > VD; // conto di una versione che questa app non conosce: meglio rifiutarlo che leggerlo male
   function controlla(x) {
     if (!x || !idOk(x.id) || !Array.isArray(x.mov) || !Array.isArray(x.persone) || troppoNuovo(x)) return null;
-    const num = (n) => Number.isFinite(n) ? n : 0, str = (s, n) => String(s ?? '').slice(0, n);
-    const mappa = (o, min) => o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).filter(([k, v]) => idOk(k) && Number.isInteger(v) && v >= min)) : null;
-    const movOk = (m) => m && idOk(m.da) && Number.isInteger(m.imp) && m.imp > 0;
-    const valuta = str(x.valuta, 8) || '€', cambi = {}, valOk = (v) => typeof v === 'string' && !!v && v.length <= 8 && sigla(v) === v;
+    const num = (n) => Number.isFinite(n) && n > 0 ? Math.min(Math.trunc(n), MAX_DATI) : 0, str = (s, n) => String(s ?? '').slice(0, n);
+    const mappa = (o, min, max) => o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).filter(([k, v]) => idOk(k) && Number.isInteger(v) && v >= min && v <= max)) : null;
+    const parti = (m) => [...new Set((Array.isArray(m.per) ? m.per : []).filter(k => idOk(k) && !(m.tipo !== 'versa' && k === CASSA)))];
+    const movOk = (m) => m && idOk(m.da) && Number.isInteger(m.imp) && m.imp > 0 && m.imp <= MAX_DATI && parti(m).length > 0;
+    const giorno = (s) => { const g = typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s) && new Date(s + 'T00:00:00Z'); return g && !isNaN(g) && g.toISOString().slice(0, 10) === s ? s : ''; };
+    const valuta = str(x.valuta, 8).replace(/[<>&"'`]/g, '') || '€', cambi = {}, valOk = (v) => typeof v === 'string' && !!v && v.length <= 8 && sigla(v) === v;
     for (const [v, y] of Object.entries(x.cambi && typeof x.cambi === 'object' ? x.cambi : {})) if (valOk(v) && y && cambioOk(y.x)) cambi[v] = { x: y.x, u: num(y.u) };
     const mov1 = (m) => {
       const spesa = m.tipo !== 'versa';
       const y = { ...m, tipo: spesa ? 'spesa' : 'versa', c: num(m.c), u: num(m.u), desc: str(m.desc, 60),
-        data: /^\d{4}-\d\d-\d\d$/.test(m.data) ? m.data : '', per: (Array.isArray(m.per) ? m.per : []).filter(k => idOk(k) && !(spesa && k === CASSA)), quote: mappa(m.quote, 0) };
-      if (m.pesi) y.pesi = mappa(m.pesi, 1);
+        data: giorno(m.data), div: ['quote', 'importi'].includes(m.div) ? m.div : 'uguale', per: parti(m), quote: mappa(m.quote, 0, m.imp) };
+      if (m.pesi) y.pesi = mappa(m.pesi, 1, 9999);
+      // a importi le parti devono fare il totale: altrimenti si divide in parti uguali, e i saldi sommano sempre a zero
+      if (y.div === 'importi' && y.quote && Object.entries(y.quote).reduce((a, [k, v]) => a + (spesa && k === CASSA ? NaN : v), 0) !== m.imp) { y.div = 'uguale'; y.quote = null; }
       if (!m.val || (x.valuta && m.val === sigla(valuta))) { if (m.val === undefined) delete y.val; else y.val = null; } // null in una modifica proposta: si torna alla valuta del conto
-      if (m.cat && !CAT[m.cat]) delete y.cat;
+      if (m.cat && !(typeof m.cat === 'string' && Object.hasOwn(CAT, m.cat))) delete y.cat;
       delete y.ok; if (!idOk(y.aut)) delete y.aut; // ok: la vecchia spunta a mano, non serve più
       if (m.pr && typeof m.pr === 'object') { y.pr = { c: num(m.pr.c), u: num(m.pr.u) }; for (const k of ['da', 'chi']) if (idOk(m.pr[k])) y.pr[k] = m.pr[k]; } else delete y.pr;
       return y;
     };
     if (!x.persone.every(p => p && idOk(p.id)) || !x.mov.every(m => movOk(m) && idOk(m.id))) return null;
     // un importo in un'altra valuta senza il suo cambio non si può contare: meglio rifiutare il conto che sbagliare i saldi
-    if (!x.mov.every(m => !m.val || m.val === sigla(valuta) || (valOk(m.val) && Object.hasOwn(cambi, m.val) && converti(m.imp, cambi[m.val].x) <= MAX_IMP))) return null;
+    if (!x.mov.every(m => !m.val || m.val === sigla(valuta) || (valOk(m.val) && Object.hasOwn(cambi, m.val)))) return null;
+    if (!x.mov.every(m => conosce(x, m))) return null; // nomina una persona che nel conto non c'è
     const uf = {}; for (const k in x.uf || {}) uf[k] = num(x.uf[k]);
     const pagOk = (m) => movOk(m) && idOk(m.id) && m.id.startsWith('pg-') && m.tipo === 'versa' && m.pg === true && !m.val && !m.del && Array.isArray(m.per) && m.per.length === 1 && idOk(m.per[0]) && m.per[0] !== m.da;
     const TIPI = ['nuova', 'modifica', 'elimina', 'pagato'], persOk = (q) => !!q && idOk(q.id) && q.id !== CASSA && !!chiaveNome(q.nome) && !vietato(q.nome), pers1 = (q) => ({ id: q.id, nome: str(q.nome, 30).trim() });
@@ -486,9 +496,24 @@ const P = (() => {
   }
   // applica una proposta al conto: le persone nuove entrano (se il nome c'è già, vale quella persona), poi il movimento.
   // Il movimento ricorda da quale proposta nasce: chi e quando l'ha fatta, chi e quando l'ha approvata
+  // perché una proposta non si può più approvare; niente se si può
+  function ostacolo(c, p) {
+    if (p.tipo === 'persona') return '';
+    const m = movProposto(c, p), d = conPersone(c, p);
+    if (!m) return 'Il movimento non c\'è più';
+    if (p.tipo === 'elimina') return '';
+    if (!cambioDi(d, m.val)) return 'Manca il cambio ' + m.val; // senza cambio l'importo non si può contare
+    if (p.tipo === 'pagato' && !pagamenti(c).some(x => x.da === m.da && x.a === m.per[0] && x.imp === m.imp)) return 'Questo pagamento non è più fra quelli da fare';
+    return conosce(d, m) ? '' : 'Nomina una persona che non è nel conto';
+  }
   function applica(c, p, chi, t) {
-    let m = movProposto(c, p); if (!m && p.tipo !== 'persona') return false;
-    if (m && p.tipo !== 'elimina' && !cambioDi(conPersone(c, p), m.val)) return false; // senza cambio l'importo non si può contare
+    if (ostacolo(c, p)) return false;
+    let m = movProposto(c, p);
+    if (p.tipo === 'pagato') { // è una spunta come le altre: l'id si ricalcola, perché nel frattempo il conto può essere stato riaperto e richiuso
+      const s = spunta(c, { da: m.da, a: m.per[0], imp: m.imp }, t, m.data);
+      s.pr = { c: p.c, u: t }; if (p.da) s.aut = s.pr.da = p.da; if (chi) s.pr.chi = chi;
+      p.mov = { ...p.mov, id: s.id }; sistema(c); return true;
+    }
     if (p.cambio && !cambioDi(c, p.cambio.v)) segnaCambio(c, p.cambio.v, p.cambio.x, t); // il cambio della proposta vale solo se il conto non ne ha uno suo
     const alias = new Map();
     for (const n of nuovePersone(p)) {
@@ -502,9 +527,7 @@ const P = (() => {
       m = JSON.parse(JSON.stringify(m)); if (alias.size) sposta(m, alias);
       const pr = { c: p.c, u: t }; if (p.da) pr.da = p.da; if (chi) pr.chi = chi;
       if (!m.val || sigla(m.val) === sigla(c.valuta)) m.val = undefined;
-      const gia = p.tipo === 'pagato' && c.mov.find(x => x.id === m.id);
       if (p.tipo === 'modifica') { const o = Object.assign(riferito(c, p), m, { u: t, pr }); if (!o.val) delete o.val; }
-      else if (gia) { if (gia.del) Object.assign(gia, { del: false, u: t, pr }); } // la spunta c'è già, o era stata tolta
       else if (!c.mov.some(x => x.id === m.id)) c.mov.push({ ...m, c: p.c || t, u: t, ...(p.da && { aut: p.da }), pr });
     }
     sistema(c); // se la proposta usa una persona tolta, o la Cassa spenta, tornano attive
@@ -821,7 +844,7 @@ ${note || '[scrivi o incolla qui le tue note]'}`;
     return c;
   }
 
-  return { VALUTE, MAX_IMP, sigla, cambioDi, segnaCambio, nelConto, valore, originale, parseCambio, fmtCambio, testoCambio, inverso, valutaFissa, cambiUsati, percentuali, converti, pagato, segnato, daRifiutare, CASSA, VD, VISTA, haCassa, cassa, passabili, accendi, spegni, vietato, vedi, proposte, inAttesa, movProposto, conPersone, proponi, decidi, rifiutaTutte, impatto, confronto, novita, rinnova, versione, troppoNuovo, breve, controllaProposte, CAT, categoria, catDi, perCategoria, chiaveNome, canonica, sistema, entrabili, entra, esci, perTesto, perData, differenze, tipoVoce, parlato, controlla, fatti, pagamenti, spunta, estratto, esempio, uid, parseImporto, fmt, fmtV, persone, movimenti, nomeDi, usata, quoteDi, saldi, totaleSpese, pareggio, unisci,
+  return { VALUTE, troppo, ostacolo, sigla, cambioDi, segnaCambio, nelConto, valore, originale, parseCambio, fmtCambio, testoCambio, inverso, valutaFissa, cambiUsati, percentuali, converti, pagato, segnato, daRifiutare, CASSA, VD, VISTA, haCassa, cassa, passabili, accendi, spegni, vietato, vedi, proposte, inAttesa, movProposto, conPersone, proponi, decidi, rifiutaTutte, impatto, confronto, novita, rinnova, versione, troppoNuovo, breve, controllaProposte, CAT, categoria, catDi, perCategoria, chiaveNome, canonica, sistema, entrabili, entra, esci, perTesto, perData, differenze, tipoVoce, parlato, controlla, fatti, pagamenti, spunta, estratto, esempio, uid, parseImporto, fmt, fmtV, persone, movimenti, nomeDi, usata, quoteDi, saldi, totaleSpese, pareggio, unisci,
     testoVeloce, prompt, testo, csv, nuovoConto, dataIt };
 })();
 if (typeof module !== 'undefined') module.exports = P;

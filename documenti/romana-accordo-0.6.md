@@ -4,17 +4,18 @@ Disegno comune del punto 13 di `romana-progetto-0.6.md`: il formato dei dati del
 
 ## Dati della 0.6.0
 
-1. **Versione**: 4 se il conto ha un cambio, un movimento in un'altra valuta, o un pagamento segnato da chi partecipa. Altrimenti resta 3, 2 o 1 come nella 0.5. Un'app che conosce solo la 3 rifiuta la 4 con "Aggiorna romana".
-2. **Importi**: sempre in centesimi interi, nella valuta in cui sono stati scritti.
+1. **Versione**: 4 se il conto ha un cambio, un movimento in un'altra valuta, o un pagamento segnato da chi partecipa. Altrimenti resta 3, 2 o 1 come nella 0.5. Un'app che conosce solo la 3 rifiuta la 4 con "Aggiorna romana". Il link breve delle proposte porta 3 oppure 4, con la stessa regola.
+2. **Importi**: sempre in centesimi interi, nella valuta in cui sono stati scritti. Chi scrive può arrivare a 1.000.000.000,00 nella valuta del conto; in lettura si accetta fino a 1.000.000.000.000,00, oltre si rifiuta.
 3. **Valuta del conto**: `valuta`, "€" oppure una sigla (`USD`, `GBP`, `CHF`, o quella scritta a mano, massimo 8 caratteri). Vale per saldi, pareggio, Cassa, arrotondamento.
 4. **Valuta del movimento**: `val`, presente solo se diversa da quella del conto. `imp` e `quote` sono allora in quella valuta.
 5. **Cambi del conto**: `cambi: { USD: { x: 1.08, u: 1735000000000 } }`. `x` dice quante unità di quella valuta valgono 1 unità della valuta del conto (1 € = 1,08 USD), come nei tassi della Banca centrale europea. Maggiore di 0, massimo 1.000.000.000, fino a 8 decimali. `u` è l'ora della modifica.
 6. **Conversione**: `imp / x`, arrotondato al centesimo e mai sotto 0,01, una volta sola per movimento. Le parti dividono l'importo già convertito, quindi i saldi sommano sempre a zero.
 7. **Regola fissa**: ogni `val` usato da un movimento ha il suo cambio in `cambi`. Un conto ricevuto che non la rispetta è rifiutato.
-8. **Unione dei cambi**: per sigla, vince `u` più recente; a pari ora, `x` più alto.
+8. **Unione dei cambi**: per sigla, vince `u` più recente; a pari ora, `x` più alto. Se una sola delle due copie ha dei cambi, vale la sua valuta del conto.
 9. **Cambio dentro una proposta**: se la valuta non è ancora nel conto, la proposta porta `cambio: { v: 'CHF', x: 0.94 }`. Entra con l'approvazione solo se il conto non ne ha già uno.
-10. **Pagamento segnato da chi partecipa**: proposta di tipo `pagato`, con `mov` completo: `tipo: 'versa'`, `pg: true`, un solo destinatario, `id` uguale a quello che avrebbe la spunta fatta da chi modifica (`pg-da-a-importo-chiusura`). Così la conferma e la spunta diretta sono lo stesso movimento e non si sommano.
+10. **Pagamento segnato da chi partecipa**: proposta di tipo `pagato`, con `mov` completo: `tipo: 'versa'`, `pg: true`, un solo destinatario, `id` uguale a quello che avrebbe la spunta fatta da chi modifica (`pg-da-a-importo-chiusura`). Alla conferma l'`id` si ricalcola sulla chiusura attuale, e si conferma solo se il pagamento è ancora fra quelli da fare. Così la conferma e la spunta diretta sono lo stesso movimento e non si sommano.
 11. **Percentuali**: nessun campo nuovo, si calcolano da `pesi`. `pesi` sono interi da 1 a 9999.
+    - **Controlli in lettura** (`controlla`): chi paga e chi divide sono fra le persone del conto; almeno una persona divide; a importi le parti fanno il totale; le date sono giorni veri; le ore sono intere; le sigle non contengono `< > & " '`.
 12. **Per il cambio automatico (B6)**: si aggiungerà `a: 'AAAA-MM-GG'`, la data del tasso, ai soli cambi automatici. Un cambio senza `a` è scritto a mano e quello automatico non lo tocca.
 
 ## Richieste al servizio della 0.7.0 [bozza]

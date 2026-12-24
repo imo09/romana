@@ -447,6 +447,7 @@ function contiDoppi() { // due telefoni: stessa base, ognuno aggiunge "Marta"
     t('partecipa: il testo veloce propone', await p.evaluate(() => document.querySelector('#addv').textContent.trim()) === 'Proponi 2');
     await tocca('[data-a=aggiungiVeloce]', 350);
     t('partecipa: due proposte dal testo veloce, nessun movimento in più', (await toast()) === '2 proposte in attesa' && eq(await prop(), ['Caffè 8,00', 'Taxi 20,00']) && await p.evaluate(() => document.querySelectorAll('main [data-a=mov]').length === 1 && document.querySelector('.big').textContent.includes('30,00')), JSON.stringify(await prop()));
+    t('partecipa: la riga non riconosciuta resta nel foglio', await p.evaluate(() => document.querySelector('.foglio [data-k=txt]')?.value === 'Gino 5 pane')); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
     await tocca('main [data-a=proposta] >> nth=0'); await tocca('[data-a=togliProp]', 350);
     t('partecipa: una proposta in attesa si ritira', (await toast()) === 'Proposta ritirata' && eq(await prop(), ['Taxi 20,00']));
     t('partecipa: versione 3 e proposta ritirata fuori dai conti', await p.evaluate(() => { const c = Object.values(JSON.parse(localStorage.getItem('pari.v1')).conti)[0]; return c.v === 3 && c.prop.length === 2 && c.prop.filter(x => x.del).length === 1 && c.mov.length === 1 && c.log.length === 0; }));

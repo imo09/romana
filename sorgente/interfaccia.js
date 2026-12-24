@@ -65,7 +65,7 @@ const INFO = {
   me: ['Tu sei', 'Serve a mostrare il tuo saldo e a firmare le tue modifiche e le tue proposte. Non cambia quello che puoi fare: quello lo decide il link.\nResta su questo dispositivo.'],
   arr: ['Arrotondamento', 'Con 0,01 il conto torna al centesimo. Con 0,10, 0,50 o 1,00 i pagamenti del pareggio sono arrotondati e può restare una piccola differenza.'],
   condividi: ['Condividi', 'Il conto viaggia dentro il link: niente account, niente server.\nLink modifica: chi lo apre aggiunge, cambia e approva le proposte; poi rimanda il suo link e le modifiche si uniscono.\nLink partecipa: chi lo apre legge e propone; le proposte entrano nei conti quando chi ha il link di modifica le approva.\nPer lavorare tutti alla pari manda a tutti il link di modifica; per avere un controllo manda agli altri il link partecipa.\nI ruoli sono una cortesia, non una protezione: chi riceve il link di modifica può tutto, e l\'app non sa chi ha creato il conto.\nIl file serve quando il link è troppo lungo: si apre da Impostazioni, Importa.\nIl punto sul pulsante indica modifiche o proposte non ancora inviate.'],
-  veloce: ['Testo veloce', 'Una riga o una virgola per movimento.\nNome importo descrizione: spesa tra tutti.\n... per Nome e Nome: solo tra loro.\n... tranne Nome: tutti gli altri.\nNome a Nome importo: soldi dati.\nSenza nome, vale chi ha pagato prima.\nCon la Cassa: "Anna 50 in cassa" è un versamento, "cassa 30 benzina" una spesa pagata dalla cassa.\nIn un\'altra valuta: "Anna 50 USD cena", "Luca 20 sterline taxi".'],
+  veloce: ['Testo veloce', 'Una riga o una virgola per movimento.\nNome importo descrizione: spesa tra tutti.\n... per Nome e Nome: solo tra loro.\n... tranne Nome: tutti gli altri.\nNome a Nome importo: soldi dati.\nSenza nome, vale chi ha pagato prima.\nCon la Cassa: "Anna 50 in cassa" è un versamento, "cassa 30 benzina" una spesa pagata dalla cassa.\nIn un\'altra valuta: "Anna 50 USD cena", "Luca 20 sterline taxi". Una valuta meno comune usala prima in una spesa: poi si riconosce anche qui.'],
   prompt: ['Con Claude', 'Scrivi le tue note al posto della riga tra parentesi, poi apri in Claude o copia il testo in un\'altra IA. Incolla la risposta in Testo veloce.'],
   registro: ['Registro', 'Ogni modifica, con chi l\'ha fatta e quando. Si unisce a quello degli altri quando vi scambiate i link.'],
   ro: ['Partecipi', 'Hai aperto un link "partecipa": leggi il conto e, se vuoi, proponi spese, versamenti, persone, modifiche ed eliminazioni.\nTocca + per proporre una spesa, o un movimento per proporre di cambiarlo.\nLe proposte restano in attesa e non entrano nei saldi finché chi ha il link di modifica non le approva.\nSe ricevi il link di modifica, il conto diventa modificabile.'],
@@ -75,7 +75,7 @@ const INFO = {
   effetto: ['Effetto sui conti', 'Come cambierebbero i conti approvando: totale delle spese, saldo delle persone toccate e, se c\'è la Cassa, quanto contiene.\nA sinistra adesso, a destra dopo.'],
   vedi: ['Vedi', 'Cambia solo quello che vedi su questo telefono: i conti restano uguali e gli altri non se ne accorgono.\nCerca guarda la descrizione. Con una persona scelta restano i movimenti che la toccano: ha pagato, o ha una parte.\nAzzera torna alla vista di partenza.'],
   cassa: ['Cassa comune', 'Un fondo dentro il conto: ognuno versa in cassa e le spese si pagano da lì.\nQuota iniziale: quanto ha già versato ognuno; diventa un versamento a testa.\nIn cassa: quanto è stato versato, meno quanto è stato speso e reso.\nChi paga di tasca sua segna una spesa normale: il resto finale ne tiene conto.\nSe le spese superano i versamenti compare un avviso, con la quota a testa per ricaricare.\nAlla chiusura il pareggio dice quanto la cassa rende a ciascuno, o chi deve ancora versare.\nSi accende quando vuoi, anche a conto avviato; si spegne solo se non ha movimenti.'],
-  quote: ['Divisione', 'Uguale: parti uguali tra le persone scelte.\nQuote o %: chi vale per due ha 2 quote, per esempio una coppia. Sotto ogni nome c\'è la sua percentuale.\nPer dividere in percentuale scrivi i numeri al posto delle quote: 50, 30 e 20 sono il 50,00%, il 30,00% e il 20,00%. La somma fa sempre 100,00%.\nImporti: scrivi la parte di ciascuno; la somma deve tornare.'],
+  quote: ['Divisione', 'Uguale: parti uguali tra le persone scelte.\nQuote o %: chi vale per due ha 2 quote, per esempio una coppia. Sotto ogni nome c\'è la sua percentuale.\nPer dividere in percentuale scrivi i numeri al posto delle quote: 50, 30 e 20 sono il 50,00%, il 30,00% e il 20,00%. La somma fa sempre 100,00%.\nLe quote sono numeri interi; per escludere qualcuno toglilo da Tra.\nImporti: scrivi la parte di ciascuno; la somma deve tornare.'],
   valuta: ['Valute e cambi', 'Saldi, pareggio e Cassa sono sempre nella valuta del conto.\nUn movimento può essere in un\'altra valuta: tocca la sigla accanto all\'importo. L\'importo resta scritto com\'era e si converte con il cambio.\nIl cambio è uno per valuta: 1 € = 1,08 USD vuol dire che con 1,00 € hai 1,08 USD. Lo scrivi la prima volta, poi vale per tutti i movimenti in quella valuta.\nSe lo cambi, si ricalcolano tutti, anche quelli già segnati.\nQuando ci sono dei cambi la valuta del conto non si cambia più.'],
   cestino: ['Cestino', 'I conti eliminati restano qui 30 giorni, poi spariscono da questo dispositivo.'],
   ingresso: ['Spese già segnate', 'Chi arriva a conto avviato parte da zero ed entra solo nelle spese nuove.\nSe deve entrare anche in spese già segnate, spuntale qui: vengono divise di nuovo contando anche lui.\nLe spese divise a importi non compaiono: lì le parti sono scritte a mano.\nLa scelta resta nel Registro.'],
@@ -190,8 +190,11 @@ function render() {
 }
 
 const avvisoSalva = () => U.nonSalva ? `<div class="striscia err">${ic('avviso')}<span>Non riesco a salvare qui. Fai una copia.</span><button data-a="esporta">Esporta</button></div>` : '';
-function stato(c) {
-  if (ro(c)) return `<span class="pill">${ic('occhio')}Partecipi</span>`;
+function stato(c, tutto) { // nella scheda del conto chi partecipa vede anche se è chiuso
+  if (ro(c)) return `<span class="pill">${ic('occhio')}Partecipi</span>` + (tutto ? chiusura(c) : '');
+  return chiusura(c);
+}
+function chiusura(c) {
   if (c.stato !== 'chiuso') return '';
   return P.pagamenti(c).length ? `<span class="pill acc">${ic('chiuso')}Chiuso</span>` : `<span class="pill ok">${ic('ok')}Pari</span>`;
 }
@@ -279,7 +282,7 @@ function rigaProp(c0, p) {
   const c = P.conPersone(c0, p), m = P.movProposto(c, p), pers = p.tipo === 'persona';
   return `<button class="riga" data-a="proposta" data-id="${p.id}">${pers ? personaProp(c0, p) : m ? icoMov(m) : `<span class="ico err">${ic('avviso')}</span>`}<span class="tx">
       ${pers ? `<span class="t1">${h(p.per.nome)}</span>` : !m ? '<span class="t1">Movimento non più presente</span>' : m.tipo === 'versa' ? `<span class="t1 vs">${verso(c, m)}</span>` : `<span class="t1">${h(m.desc || 'Spesa')}</span>`}
-      <span class="t2">${av(c, p.da)}<span class="tr">${h(P.nomeDi(c, p.da))} ${COSA[p.tipo]}</span></span></span>${m ? `<span class="am">${Q(c, m)}</span>` : ''}</button>`;
+      <span class="t2">${av(c, p.da)}<span class="tr va">${h(P.nomeDi(c, p.da))} ${COSA[p.tipo]}</span></span></span>${m ? `<span class="am">${Q(c, m)}</span>` : ''}</button>`;
 }
 // effetto sui conti, prima e dopo: lo stesso riquadro per una proposta, un conto che arriva e la Cassa che si accende
 function effetto(b, k) {
@@ -299,7 +302,7 @@ function vProposte(c) {
     ${ro(c) && att.length && c.noprop ? '<p class="nota">Le proposte sono spente: chi ha il link di modifica non le riceve. Puoi ritirarle.</p>' : ''}
     ${ro(c) && att.length && !c.noprop ? btnInvia(c, att.length) : ''}`;
 }
-const btnInvia = (c, n) => `<button class="btn ${daInviare(c) ? 'acc' : 'ghost'} mt" data-a="inviaProposte">${ic('invia')}${n === 1 ? 'Invia proposta' : 'Invia proposte'}</button>`;
+const btnInvia = (c, n) => `<button class="btn ${daInviare(c) ? 'acc' : 'ghost'} mt" data-a="inviaProposte">${ic('invia')}${P.inAttesa(c).every(p => p.tipo === 'pagato') ? 'Invia a chi conferma' : n === 1 ? 'Invia proposta' : 'Invia proposte'}</button>`;
 
 // vista dell'elenco: resta su questo telefono e non viaggia nei link
 const vista = (c) => ({ ...P.VISTA, ...S.vista[c.id] });
@@ -317,7 +320,7 @@ function elencoMov(c) {
 }
 function vMov(c) {
   const mio = mioSaldo(c), n = P.persone(c).length, k = P.cassa(c), ci = P.movimenti(c).length > 0, div = diversa(vista(c));
-  return `<div class="card hero">${grande(c)}<div class="sub">${pila(c)}<span aria-label="${n} partecipanti">${n}</span>${k ? `<span class="pill ${k.rosso ? 'neg' : ''}">${ic('cassa')}<span class="sr">In cassa</span><span class="mono">${P.fmt(k.dentro)}</span></span>` : ''}${stato(c)}<span class="sp"></span>
+  return `<div class="card hero">${grande(c)}<div class="sub">${pila(c)}<span aria-label="${n} partecipanti">${n}</span>${k ? `<span class="pill ${k.rosso ? 'neg' : ''}">${ic('cassa')}<span class="sr">In cassa</span><span class="mono">${P.fmt(k.dentro)}</span></span>` : ''}${stato(c, true)}<span class="sp"></span>
       ${mio == null ? '' : `<span class="mio"><span class="sr">Il tuo saldo</span>${av(c, S.me[c.id])}${saldoTesto(mio)}</span>`}</div></div>
     ${vProposte(c)}
     <div class="sez"><h2>Movimenti</h2><span class="sp"></span>${div ? '<button class="azz" data-a="azzera">Azzera</button>' : ''}${ci || div ? `<button class="info ${div ? 'dot' : ''}" data-a="vedi" aria-label="Vedi: cerca, raggruppa e ordina${div ? ', vista cambiata' : ''}">${ic('vedi')}</button>` : ''}${!fermo(c) ? `<button class="info" data-a="veloce" aria-label="Testo veloce">${ic('note')}</button>` : ''}${info(ro(c) ? 'ro' : 'mov')}</div>
@@ -336,7 +339,7 @@ function vSaldi(c) {
       ${s.saldo ? saldoTesto(s.saldo) : ic('ok', 'pos')}</span>
       <span class="t2">${parola(s.saldo)}</span><span class="barra">${s.saldo ? `<i class="${tinta(s.saldo)}" style="width:${Math.abs(s.saldo) / max * 50}%"></i>` : ''}</span></span></button>`).join('');
   const da = pg.map((t, i) => {
-    const q = P.segnato(c, t), sotto = !q ? '' : `<span class="t2"><span class="tr">${mod ? `Da confermare - ${h(P.nomeDi(c, q.da))}` : 'In attesa di conferma'}</span></span>`; // chi partecipa l'ha segnato come fatto
+    const q = P.segnato(c, t), sotto = !q ? '' : `<span class="t2"><span class="tr va">${mod ? `Segnato da ${h(P.nomeDi(c, q.da))}, da confermare` : q.u > (S.pinv[c.id] || 0) ? 'Segnato, da inviare' : 'In attesa di conferma'}</span></span>`; // chi partecipa l'ha segnato come fatto
     const x = `${chiuso ? `<span class="chk ${q ? 'att' : ''}">${q ? ic('attesa') : ''}</span>` : av(c, t.da, 'm')}<span class="tx"><span class="t1 vs">${verso(c, { da: t.da, per: [t.a], imp: t.imp })}</span>${sotto}</span><span class="am">${P.fmt(t.imp)}</span>`;
     if (!mod && chiuso && q) return `<button class="riga" data-a="proposta" data-id="${q.id}">${x}</button>`;
     if (!mod && chiuso && !c.noprop) return `<button class="riga" data-a="hoPagato" data-i="${i}" role="checkbox" aria-checked="false">${x}</button>`;
@@ -438,7 +441,7 @@ const conAttese = (c, f) => { const L = attese(c, f); return L.length ? { ...c, 
 const portando = (c, x, L) => { const pers = L.filter(n => x.mov.da === n.id || x.mov.per.includes(n.id)).map(({ id, nome }) => ({ id, nome })); return pers.length ? { ...x, pers } : x; };
 
 // "1 € = [1,08] USD": il campo per scrivere un cambio
-const campoCambio = (c, v, x) => `<div class="quota cam"><span>1 ${h(c.valuta)} =</span><input class="in mono" inputmode="decimal" data-k="x" value="${h(x || '')}" placeholder="0,00" maxlength="16" aria-label="Quanti ${h(v)} vale 1 ${h(c.valuta)}" autocomplete="off"><span>${h(v)}</span></div>`;
+const campoCambio = (c, v, x, qui) => `<div class="quota cam"><span>1 ${h(c.valuta)} =</span><input class="in mono" inputmode="decimal" data-k="x" value="${h(x || '')}" placeholder="0,00" maxlength="16" aria-label="Quanti ${h(v)} vale 1 ${h(c.valuta)}" autocomplete="off"><span>${h(v)}</span>${qui ? info('valuta') : ''}</div>`;
 const NOCAMBIO = 'Cambio non valido: per i decimali usa la virgola';
 // il cambio che questo telefono conosce: quello del conto o, per chi partecipa, quello già scritto in una sua proposta
 const cambioNoto = (c, v) => P.cambioDi(c, v) || (ro(c) && P.inAttesa(c).find(p => p.da === S.me[c.id] && p.cambio?.v === v)?.cambio.x) || 0;
@@ -473,7 +476,7 @@ const F = {
     const val = f.val || c.valuta, noto = f.val && P.cambioDi(c, f.val), scelte = [...new Set([P.sigla(c.valuta), ...Object.keys(c.cambi || {}).sort(), ...P.VALUTE, ...(f.val ? [f.val] : [])])];
     const valute = !f.vals ? '' : `<div class="chips mt">${scelte.map(x => chip((f.val || P.sigla(c.valuta)) === x && !f.altOn, 'setVal', `data-v="${h(x)}"`, h(x))).join('')}${chip(f.altOn, 'altraVal', '', 'Altra')}</div>
       ${f.altOn ? `<div class="pers mt"><input class="in" data-k="altra" data-enter="addVal" value="${h(f.altra || '')}" placeholder="Es. DKK" maxlength="8" aria-label="Altra valuta" autocapitalize="characters" autocomplete="off" enterkeyhint="done"><button class="ib pieno" data-a="addVal" aria-label="Usa questa valuta">${ic('ok')}</button></div>` : ''}`;
-    const cambio = !f.val ? '' : `${noto ? '' : campoCambio(c, f.val, f.x)}<div class="conv"><span class="mono" id="conv"></span><span class="sp"></span>${noto ? `<span>${h(P.testoCambio(c, f.val, noto))}</span>${pt ? '' : `<button class="azz" data-a="cambio" data-v="${h(f.val)}">Cambia</button>`}` : '<span id="inv"></span>'}</div>`;
+    const cambio = !f.val ? '' : `${noto ? '' : campoCambio(c, f.val, f.x, true)}<div class="conv"><span class="mono" id="conv"></span><span class="sp"></span>${noto ? `<span>${h(P.testoCambio(c, f.val, noto))}</span>${pt ? '' : `<button class="azz" data-a="cambio" data-v="${h(f.val)}">Cambia</button>`}` : '<span id="inv"></span>'}</div>`;
     return {
       tit: pt ? (f.id ? 'Proponi una modifica' : 'Proponi una spesa') : f.id ? (v ? 'Versamento' : 'Spesa') : 'Nuovo movimento',
       extra: f.id ? `<button class="ib" data-a="duplica" aria-label="Duplica">${ic('duplica')}</button><button class="ib" data-a="elimMov" aria-label="${pt ? 'Proponi di eliminare' : 'Elimina'}">${ic('cestino')}</button>` : `<button class="ib" data-a="veloce" aria-label="Testo veloce">${ic('note')}</button>`,
@@ -541,6 +544,7 @@ const F = {
       ${cs ? `<p class="nota mb">Chi tiene la cassa, se serve saperlo</p><div class="chips">${pers.map(p => chipP(c, p, c.tiene === p.id, 'tiene')).join('')}</div>` : ''}
       ${lab('Arrotondamento', info('arr'))}<div class="chips">${[1, 10, 50, 100].map(x => chip(c.arr === x, 'arr', `data-v="${x}"`, `<span class="mono">${P.fmt(x)}</span>`)).join('')}</div>
       ${lab('Valuta', info('valuta'))}<input class="in corto" data-ch="valuta" value="${h(c.valuta)}" maxlength="8" aria-label="Valuta" ${P.valutaFissa(c) ? 'disabled' : ''}>
+      ${P.valutaFissa(c) ? '<p class="nota mb">Con dei cambi la valuta del conto non si modifica.</p>' : ''}
       ${cambi.length ? `<div class="voci">${cambi.map(v => voce('cambio', 'cambio', h(P.testoCambio(c, v, c.cambi[v].x)), '', `data-v="${h(v)}"`)).join('')}</div>` : ''}
       ${coda}` };
   },
@@ -577,8 +581,9 @@ const F = {
         : vedi ? `<div class="card lista mt"><div class="riga">${icoMov(vedi)}${testoRiga(c, vedi)}<span class="am">${Q(c, vedi)}</span></div></div>` : ''}
       ${i?.dif ? `<p class="nota">${frecce(i.dif[0].toUpperCase() + i.dif.slice(1))}</p>` : ''}
       ${i?.entra.length && !pers ? `<p class="nota">Entra anche ${h(i.entra.join(', '))}, che non è ancora nel conto.</p>` : ''}
-      ${att && !i ? `<p class="nota">${m ? `Manca il cambio ${h(m.val)}` : 'Il movimento non c\'è più'}: la proposta si può solo rifiutare.</p>` : ''}
+      ${att && !i ? `<p class="nota">${h(P.ostacolo(c0, p))}: ${pag ? 'si può solo rifiutare. Se i soldi sono arrivati davvero, riapri i movimenti e aggiungi un versamento.' : 'la proposta si può solo rifiutare.'}</p>` : ''}
       ${att && p.cambio && c !== c0 ? `<p class="nota">Porta con sé il cambio ${h(P.testoCambio(c, p.cambio.v, p.cambio.x))}, che non è ancora nel conto.</p>` : ''}
+      ${att && p.cambio && P.cambioDi(c0, p.cambio.v) && P.cambioDi(c0, p.cambio.v) !== p.cambio.x ? `<p class="nota">Vale il cambio del conto, ${h(P.testoCambio(c, p.cambio.v, P.cambioDi(c0, p.cambio.v)))}, non quello scritto da chi propone (${P.fmtCambio(p.cambio.x)}).</p>` : ''}
       ${i ? effetto(i.dopo, i) : ''}
       ${!att ? `<p class="spiega mt">${p.stato !== 'ok' ? pag ? 'Rifiutato' : 'Rifiutata' : pag ? 'Confermato' : 'Approvata'}${p.chi ? ' da ' + h(P.nomeDi(c, p.chi)) : ''}${p.nota ? ': ' + h(p.nota) : ''}</p>` : pt ? '<p class="nota">In attesa di chi ha il link di modifica.</p>'
         : `${lab('Nota')}<input class="in" data-k="nota" value="${h(f.nota || '')}" placeholder="Facoltativa" maxlength="120" aria-label="Nota" enterkeyhint="done">`}`,
@@ -639,8 +644,8 @@ const F = {
     const c = C(), L = avvisi(c), chi = (p) => h(p.chi ? P.nomeDi(c, p.chi) : 'Qualcuno'), nuovo = (x) => f.nuovi.includes(x.k) ? '<i class="punto"></i><span class="sr">Non letto</span>' : '';
     return { tit: 'Avvisi', body: L.length ? `<div class="card lista piatta">${L.map(x => { const p = x.p; return p ? `<button class="riga" data-a="proposta" data-id="${p.id}">
       <span class="ico ${p.stato === 'no' ? 'err' : p.stato === 'ok' ? '' : 'v'}">${ic(p.stato === 'ok' ? 'ok' : p.stato === 'no' ? 'x' : 'attesa')}</span>
-      <span class="tx"><span class="t1">${p.stato !== 'attesa' ? chi(p) + (p.stato !== 'ok' ? ' ha rifiutato' : p.tipo === 'pagato' ? ' ha confermato' : ' ha approvato') : p.tipo === 'pagato' && p.mov.da === p.da ? `${h(P.nomeDi(c, p.da))} ha segnato ${P.fmt(p.mov.imp)} a ${h(P.nomeDi(c, p.mov.per[0]))}` : h(P.nomeDi(c, p.da)) + ' ' + COSA[p.tipo]}</span>
-      <span class="t2"><span class="tr">${frecce(cosaProp(c, p))}${p.nota ? ' - ' + h(p.nota) : ''}</span></span></span>${nuovo(x)}</button>`
+      <span class="tx"><span class="t1 va">${p.stato !== 'attesa' ? chi(p) + (p.stato !== 'ok' ? ' ha rifiutato' : p.tipo === 'pagato' ? ' ha confermato' : ' ha approvato') : p.tipo === 'pagato' && p.mov.da === p.da ? `${h(P.nomeDi(c, p.da))} ha segnato ${P.fmt(p.mov.imp)} a ${h(P.nomeDi(c, p.mov.per[0]))}` : h(P.nomeDi(c, p.da)) + ' ' + COSA[p.tipo]}</span>
+      <span class="t2"><span class="tr va">${frecce(cosaProp(c, p))}${p.nota ? ' - ' + h(p.nota) : ''}</span></span></span>${nuovo(x)}</button>`
       : `<div class="riga log"><span class="ico">${ic(IC[P.tipoVoce(x.l.x)])}</span><span class="tx"><span class="lx">${h(x.l.a)} ${frecce(x.l.x)}</span><span class="t2"><span>${quando(x.t)}</span></span></span>${nuovo(x)}</div>`; }).join('')}</div>` : '<div class="vuoto"><p>Nessun avviso</p></div>' };
   },
 
@@ -726,9 +731,10 @@ function aggiornaPrev() {
   ultimoPrev = P.testoVeloce(f.txt || '', P.persone(c), P.haCassa(c), { conto: c.valuta, note: Object.keys(c.cambi || {}) });
   c.cambi = { ...c.cambi };
   for (const a of ultimoPrev) if (a.val && !P.cambioDi(c, a.val)) { const x = f.cambi?.[a.val] || cambioNoto(c0, a.val); if (x) c.cambi[a.val] = { x, u: 0 }; else { a.err = 'manca il cambio ' + a.val; a.manca = a.val; } }
+  for (const a of ultimoPrev) if (!a.err && P.troppo(a.imp, P.cambioDi(c, a.val))) a.err = 'importo troppo alto';
   const n = ultimoPrev.filter(a => !a.err).length, b = $('#addv');
   $('.prev').innerHTML = ultimoPrev.length ? `<div class="card lista piatta">${ultimoPrev.map(a => a.err
-    ? `<div class="riga"><span class="ico err">${ic('avviso')}</span><span class="tx"><span class="t1">${h(a.src)}</span><span class="t2 neg"><span class="tr">${h(a.err)}</span></span></span>${a.nome ? `<button class="chip" data-a="addNome" data-n="${h(a.nome)}" aria-label="Aggiungi ${h(a.nome)} al conto">${ic('piu')}${h(a.nome)}</button>` : a.manca ? `<button class="chip" data-a="cambio" data-v="${h(a.manca)}" data-n="bozza">${ic('cambio')}Cambio</button>` : ''}</div>`
+    ? `<div class="riga"><span class="ico err">${ic('avviso')}</span><span class="tx"><span class="t1">${h(a.src)}</span><span class="t2 neg"><span class="tr va">${h(a.err)}</span></span></span>${a.nome ? `<button class="chip" data-a="addNome" data-n="${h(a.nome)}" aria-label="Aggiungi ${h(a.nome)} al conto">${ic('piu')}${h(a.nome)}</button>` : a.manca ? `<button class="chip" data-a="cambio" data-v="${h(a.manca)}" data-n="bozza">${ic('cambio')}Cambio</button>` : ''}</div>`
     : `<div class="riga">${icoMov(a)}${testoRiga(c, a)}<span class="am">${Q(c, a)}</span></div>`).join('')}</div>` : '';
   const verbo = ro(c) ? 'Proponi' : 'Aggiungi';
   b.disabled = !n; b.innerHTML = ic('piu') + (n ? `${verbo} ${n}` : verbo);
@@ -762,11 +768,11 @@ const pacchetto = (conti, altro) => JSON.stringify({ app: 'romana', v: 1, data: 
 function importaTesto(testo) {
   try {
     const d = JSON.parse(testo); if (Array.isArray(d.conti) && d.conti.some(P.troppoNuovo)) return toast(VECCHIA);
-    const L = ['pari', 'romana'].includes(d.app) && Array.isArray(d.conti) ? d.conti.map(P.controlla) : []; // 'pari' era il nome fino alla 0.2
-    if (!L.length || L.includes(null)) throw 0;
-    if (L.length === 1) { chiudiTutti(); return ricevi(L[0], !d.ro?.[L[0].id], d.me?.[L[0].id]); }
+    const T = ['pari', 'romana'].includes(d.app) && Array.isArray(d.conti) ? d.conti.map(P.controlla) : [], L = T.filter(Boolean), no = T.length - L.length; // 'pari' era il nome fino alla 0.2
+    if (!L.length) throw 0;
+    if (T.length === 1) { chiudiTutti(); return ricevi(L[0], !d.ro?.[L[0].id], d.me?.[L[0].id]); }
     L.forEach(inc => { const r = prepara(inc, !d.ro?.[inc.id]); if (!r.vecchio) accogli(r, d.me?.[inc.id]); }); // un backup con più conti si unisce senza anteprima; un conto già rinnovato si salta
-    chiudiTutti(); U.vista = 'conti'; salva(); render(); chiediSpazio(); toast(`Importati ${L.length} conti`);
+    chiudiTutti(); U.vista = 'conti'; salva(); render(); chiediSpazio(); toast((L.length === 1 ? 'Importato 1 conto' : `Importati ${L.length} conti`) + (no ? `, ${no} non leggibil${no === 1 ? 'e' : 'i'}` : ''));
   } catch { toast('File non valido'); }
 }
 const chiediSpazio = () => { try { navigator.storage?.persist?.()?.catch(() => { }); } catch { } };
@@ -797,7 +803,7 @@ const chiusoAvviso = () => C().stato !== 'chiuso' ? toast('Le proposte sono spen
 function usaValuta(v) {
   const f = top(), c = C(); f.val = v === P.sigla(c.valuta) ? undefined : v; f.vals = f.altOn = false; f.altra = ''; f.toccato = true;
   const x = f.val && !P.cambioDi(c, f.val) && cambioNoto(c, f.val); f.x = x ? P.fmtCambio(x) : '';
-  renderFoglio(); if (f.val && !P.cambioDi(c, f.val) && !f.x) $('[data-k=x]')?.focus();
+  renderFoglio(); (f.val && !P.cambioDi(c, f.val) && !f.x ? $('[data-k=x]') : $('[data-a=vals]'))?.focus({ preventScroll: true });
 }
 // chi partecipa firma le sue proposte: chi è lo si chiede al primo tentativo, poi si riprende da lì
 function pronto(c, poi) { if (io(c) || !ro(c)) return true; apri({ t: 'chiSei', poi }); return false; }
@@ -915,8 +921,8 @@ const A = {
   salvaCambio: () => {
     const f = top(), c = C(), x = P.parseCambio(f.x), era = P.cambioDi(c, f.v);
     if (!x) { $('[data-k=x]')?.focus(); return toast(NOCAMBIO); }
-    if (P.movimenti(c).some(m => m.val === f.v && P.converti(m.imp, x) > P.MAX_IMP)) return toast('Con questo cambio un importo è troppo alto');
-    if (f.bozza) { U.fogli.pop(); const g = top(); (g.cambi = g.cambi || {})[f.v] = x; return renderFoglio(); }
+    if (P.movimenti(c).some(m => m.val === f.v && P.troppo(m.imp, x))) return toast('Con questo cambio un importo è troppo alto');
+    if (f.bozza) { U.fogli.pop(); const g = top(); (g.cambi = g.cambi || {})[f.v] = x; renderFoglio(); return ($('.prev [data-a=cambio]') || $('#addv'))?.focus({ preventScroll: true }); }
     chiudi(); if (x !== era) cambia(c, (c, t) => P.segnaCambio(c, f.v, x, t), `ha cambiato il cambio: 1 ${c.valuta} = ${P.fmtCambio(era)} → ${P.fmtCambio(x)} ${f.v}`);
   },
   setDa: (el) => { const f = top(); f.da = el.dataset.id; if (f.tipo === 'versa') f.per = f.per.filter(x => x !== f.da); renderFoglio(); },
@@ -938,11 +944,12 @@ const A = {
   cats: () => { const f = top(); f.cats = !f.cats; renderFoglio(); },
   setCat: (el) => { const f = top(); f.cat = el.dataset.v || undefined; f.cats = false; renderFoglio(); $('.cosa .ico')?.focus({ preventScroll: true }); },
   salvaMov: () => {
+    if (top().altOn && P.sigla(top().altra)) return A.addVal(); // la valuta scritta a mano vale anche senza toccare la spunta
     const f = top(), c = C(), imp = P.parseImporto(f.imp), div = f.per.length > 1 ? f.div : 'uguale';
     if (!imp || imp <= 0) { $('[data-k=imp]')?.focus(); return toast('Importo non valido'); }
     const noto = f.val ? P.cambioDi(c, f.val) : 1, x = noto || P.parseCambio(f.x);
     if (!x) { $('[data-k=x]')?.focus(); return toast((f.x || '').trim() ? NOCAMBIO : 'Manca il cambio'); }
-    if (P.converti(imp, x) > P.MAX_IMP) return toast('Importo troppo alto');
+    if (P.troppo(imp, x)) return toast('Importo troppo alto');
     if (!f.da) return toast('Manca chi paga');
     if (!f.per.length) return toast(f.tipo === 'versa' ? 'Manca a chi' : 'Manca tra chi dividere');
     let quote = null, pesi;
@@ -993,10 +1000,10 @@ const A = {
     f.nuove = [...(f.nuove || []), attese(c).find(x => P.chiaveNome(x.nome) === P.chiaveNome(n)) || { id: P.uid(), nome: n }]; renderFoglio();
   },
   aggiungiVeloce: () => {
-    const c = C(), ok = ultimoPrev.filter(a => !a.err), pn = top().nuove || [], cambi = top().cambi || {};
+    const c = C(), ok = ultimoPrev.filter(a => !a.err), pn = top().nuove || [], cambi = top().cambi || {}, resto = ultimoPrev.filter(a => a.err).map(a => a.src).join('\n');
     if (!ok.length) return;
     const nuovi = [...new Set(ok.map(a => a.val).filter(v => v && !P.cambioDi(c, v)))].map(v => ({ v, x: cambi[v] || cambioNoto(c, v) })), porta = (a) => a.val && { cambio: { v: a.val, x: P.cambioDi(c, a.val) || nuovi.find(k => k.v === a.val).x } };
-    chiudiTutti();
+    if (resto) top().txt = resto; else chiudiTutti(); // quello che non è entrato resta nel foglio, da sistemare
     const nuovo = (a, t) => ({ id: P.uid(), c: t, u: t, tipo: a.tipo, imp: a.imp, val: a.val, da: a.da, desc: a.desc || '', data: oggi(), div: 'uguale', per: a.per, quote: null });
     if (ro(c)) return proponi(c, ok.map(a => portando(c, { tipo: 'nuova', mov: nuovo(a, 0), ...porta(a) }, pn)));
     nuovi.forEach(({ v, x }) => { const t = tempo(c); P.segnaCambio(c, v, x, t); segnaVoce(c, t, 'ha impostato il cambio ' + P.testoCambio(c, v, x)); });
@@ -1030,6 +1037,7 @@ const A = {
     const c = C(), i = +el.dataset.i; if (!pronto(c, () => A.hoPagato(el))) return;
     const p = P.pagamenti(c)[i]; if (!p || P.segnato(c, p)) return;
     proponi(c, [P.pagato(c, p, tempo(c), oggi())]); toast('Segnato: ora mandalo a chi conferma', 'Invia', () => A.inviaProposte());
+    const q = P.segnato(c, p); if (q) $(`main [data-a=proposta][data-id="${CSS.escape(q.id)}"]`)?.focus({ preventScroll: true });
   },
   annullaSegna: (el) => {
     const c = C(), m = c.mov.find(x => x.id === el.dataset.id);
@@ -1249,7 +1257,13 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!ric) { ric = true; location.reload(); } ric = false; });
 }
 for (const id in S.cestino) if (ora() - S.cestino[id].t > 30 * GIORNO) delete S.cestino[id];
-render(); splash(); daLink();
+// un conto che non si riesce a disegnare non deve bloccare gli altri: si riparte dall'elenco, e quello guasto va nel cestino
+try { render(); } catch {
+  U.vista = 'conti'; S.ultimo = null;
+  const guasti = Object.keys(S.conti).filter(id => { try { rigaConto(S.conti[id]); vMov(S.conti[id]); vSaldi(S.conti[id]); return false; } catch { return true; } });
+  guasti.forEach(butta); salva(); render(); if (guasti.length) toast(guasti.length === 1 ? 'Un conto non si apre: l\'ho spostato nel cestino' : `${guasti.length} conti non si aprono: li ho spostati nel cestino`);
+}
+splash(); daLink();
 if (illeggibile) toast('Dati non leggibili: ne ho tenuto una copia');
 })();
 

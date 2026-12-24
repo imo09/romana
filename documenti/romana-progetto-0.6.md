@@ -2,6 +2,8 @@
 
 Sequenza dei lavori dopo la 0.5.1, da sviluppare in una nuova chat con agenti. Lo stato di partenza è in `romana-handoff-0.5.md`. Dove i documenti dicono cose diverse vale questo, anche sui punti 65-72 di `romana-progetto-0.5.md` (valute).
 
+**Stato al 24/12/2026**: fase A fatta, versione 0.6.0 in prova (`romana-handoff-0.6.md`). La fase B aspetta il via dell'autore. Per i punti 11, 16, 61, 62, 66, 75 e 76 valgono le proposte scritte qui [deciso].
+
 ## Decisioni
 
 1. **Link statici**: abbandonati. Un link che porta una copia del conto che non si aggiorna è giudicato pericoloso [deciso].
@@ -24,7 +26,7 @@ Sequenza dei lavori dopo la 0.5.1, da sviluppare in una nuova chat con agenti. L
 12. **Prova della divisione**: il file ricomposto deve superare le prove della 0.5.1 senza modifiche: 164 del motore, 1.462 a schermo, contrasti a 0.
 13. **Accordo scritto**: prima del codice si fissano il formato dei dati e le richieste al servizio (nomi, contenuto, errori). È il disegno comune su cui lavorano gli agenti.
 
-## Fase A - 0.6.0, modifiche all'app
+## Fase A - 0.6.0, modifiche all'app [fatto]
 
 ### A1. Valute
 

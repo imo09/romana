@@ -109,7 +109,7 @@ button.riga:active,.rb:active{background:var(--soft)}
 .riga .t2.neg{color:var(--neg-t)}
 .t2 svg.sp{width:14px;height:14px;stroke-width:2.6}
 .tr{overflow:hidden;text-overflow:ellipsis;min-width:0}
-.tr.va{white-space:normal}
+.riga .va{white-space:normal}
 .riga .t1.vs{display:flex;align-items:center}
 .vs .nm{overflow:hidden;text-overflow:ellipsis;min-width:1.6em}
 .am{font-family:var(--mono);font-size:15px;text-align:right;white-space:nowrap}
@@ -136,7 +136,7 @@ button.riga:active,.rb:active{background:var(--soft)}
 .vuoto p.nota{margin:20px 0 8px}
 .striscia{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:0 10px;font-size:13px;color:var(--soft-t);padding:4px 12px;margin-top:16px;border-radius:12px;background:var(--soft)}
 .striscia span{flex:1;min-width:120px;padding:8px 0}
-.striscia button{min-height:44px;font-weight:600;color:var(--ink);padding:0 6px}
+.striscia button{min-height:44px;min-width:44px;font-weight:600;color:var(--ink);padding:0 6px}
 .striscia button.mute{color:var(--soft-t);font-weight:500}
 .striscia.err{background:var(--neg-bg);color:var(--neg-t);margin:0 0 12px}
 .card+.striscia.err{margin:12px 0 0}.striscia.err.mt{margin-top:12px}

@@ -8,7 +8,7 @@ def rep(a, b, n=1):
     s = s.replace(a, b)
 s = re.sub(r'<meta http-equiv="Content-Security-Policy"[^>]*>\n', '', s, count=1)
 rep("const K = 'pari.v1';", "let K = 'pari.v1';")
-rep('render(); splash(); daLink();', """render(); splash(); daLink();
+rep('splash(); daLink();', """splash(); daLink();
 window.__prova = { apri: (u) => apriLink(cercaLink(u)), tel: (n) => { K = 'pari.v1' + (n > 1 ? '.tel' + n : ''); chiudiTutti(); leggi(); U.vista = S.ultimo && S.conti[S.ultimo] ? 'conto' : 'conti'; U.tab = 'mov'; render(); } };""")
 rep('<div id="app"></div>', '''<div id="prova"></div>
 <style>

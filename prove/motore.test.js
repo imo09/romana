@@ -568,5 +568,31 @@ const valuta = () => { const c = P.nuovoConto('Londra', '€', [{ id: 'a1', nome
   t('Excel: colonne della valuta originale e cambi', X.includes('Importo;Originale;Valuta;Anna') && X.includes('Anna;100,00;80,00;GBP;') && X.includes('Cambi\r\nValuta;Per 1 €\r\nGBP;0,80'));
   const e = P.nuovoConto('E', '€', ['A', 'B']); t('Excel: senza altre valute nessuna colonna in più', !P.csv(e).includes('Originale') && !P.csv(e).includes('Cambi') && !P.testo(e).includes('Cambi'));
 }
+{ // ---- dati scritti da altri: niente entra se poi i saldi non tornano o l'app si blocca
+  const N = [['a', 'Anna'], ['b', 'Bea'], ['c', 'Ciro']], mv = (x = {}) => ({ id: 'm1', c: 10, u: 10, tipo: 'spesa', imp: 1000, da: 'a', per: ['a', 'b'], div: 'uguale', quote: null, desc: 'X', data: '2026-12-01', ...x });
+  const conto = (mov, x = {}) => ({ id: 'k1', v: 4, nome: 'K', valuta: '€', arr: 1, stato: 'aperto', creato: 1, uf: {}, persone: N.map(([id, nome]) => ({ id, nome, u: 1 })), mov, log: [], ...x }), tot = (c) => P.saldi(c).reduce((a, r) => a + r.saldo, 0);
+  const sano = (x, y) => { const c = P.controlla(conto([mv(x)], y)); return !c || (P.sistema(c), tot(c) === 0 && P.perCategoria(c).length > 0 && P.vedi(c).length > 0); };
+  const cambi = { cambi: { USD: { x: 1.1, u: 1 } } };
+  t('ostile: i saldi sommano sempre a zero', [{ div: 'importi', quote: { b: 1 } }, { per: [] }, { per: ['b', 'b'] }, { per: 'b' }, { per: ['b', 'constructor'] }, { da: 'constructor' }, { div: 'importi', quote: { constructor: 1000 } }, { div: 'quote', pesi: { a: 1e308, b: 1e308 } }, { div: 'quote', pesi: { a: 0, b: -3 } }, { div: 'importi', quote: { a: 1e308, b: 1e308 } }, { cat: 'constructor' }, { cat: ['bar'] }, { div: '<b>' }].every(x => sano(x) && sano({ ...x, val: 'USD' }, cambi)));
+  t('ostile: importi in valuta con parti tutte a zero', sano({ val: 'USD', div: 'importi', quote: { a: 0, b: 0 } }, cambi));
+  t('ostile: importo oltre ciò che si conta al centesimo rifiutato', !P.controlla(conto([mv({ imp: 1e17 + 16 })])) && !!P.controlla(conto([mv({ imp: 1e14 })])));
+  t('ostile: la data deve essere un testo e un giorno vero', [['2026-12-01'], '2026-02-31', '2026-99-99', 5, null].every(data => P.controlla(conto([mv({ data })])).mov[0].data === '') && P.controlla(conto([mv()])).mov[0].data === '2026-12-01');
+  t('ostile: chi non è nel conto non può dividere né pagare', !P.controlla(conto([mv({ per: ['a', 'z1'] })])) && !P.controlla(conto([mv({ da: 'z1' })])));
+  t('ostile: la sigla della valuta non porta codice', !/[<>&"']/.test(P.controlla(conto([mv()], { valuta: '<style>' })).valuta) && P.sigla('<!--') === '!--' && !P.controlla(conto([mv({ val: '<b>' })], { cambi: { '<b>': { x: 1, u: 1 } } })));
+  const ch = P.controlla(conto([mv()], { stato: 'chiuso', uf: { stato: 1.5, nome: 1e300, arr: -4 } })); P.spunta(ch, P.pagamenti(ch)[0], 20, '2026-12-02'); t('ostile: ore intere, e dopo una spunta il conto si rilegge', ch.uf.stato === 1 && ch.uf.nome === 1e14 && ch.uf.arr === 0 && !!P.controlla(clona(ch)));
+  const pr = (mov, x = {}) => P.controllaProposte({ id: 'k1', v: 4, prop: [{ id: 'p1', c: 20, u: 20, stato: 'attesa', tipo: 'nuova', da: 'b', mov: mv({ id: 'm9', ...mov }), ...x }] }).prop;
+  t('ostile: proposte con importi o parti impossibili scartate', !pr({ imp: 1e17 + 16 }).length && !pr({ per: [] }).length && pr({ tipo: 'versa', pesi: { b: 1e308 } })[0].mov.pesi.b === undefined);
+  const ap = P.controlla(conto([mv()])); ap.prop = pr({ per: ['a', 'z9'] }); t('proposta con una persona sconosciuta: si può solo rifiutare', P.impatto(ap, ap.prop[0]) === null && P.ostacolo(ap, ap.prop[0]).startsWith('Nomina') && !P.decidi(ap, 'p1', true, 'a', '', 30) && ap.mov.length === 1);
+  const sc = P.controlla(conto([mv()])); sc.prop = pr({}); const cam = P.unisci(sc, { id: 'k1', v: 4, prop: pr({ imp: 99900 }, { u: 25 }) }, true); t('una proposta cambiata dopo si segnala come nuova', cam.pr.nuove === 1 && cam.c.prop[0].mov.imp === 99900 && P.unisci(cam.c, { id: 'k1', prop: cam.c.prop }, true).pr.nuove === 0);
+  // conto riaperto e richiuso con un "ho pagato" ancora in viaggio
+  const giro = () => { const c = P.controlla(conto([mv({ imp: 5000 })], { stato: 'chiuso', uf: { stato: 100 } })); return [c, P.controllaProposte(P.breve('k1', [P.proponi(clona(c), P.pagato(c, P.pagamenti(c)[0], 110, '2026-12-02'), 'b', 110)]))]; };
+  const [g1, l1] = giro(); g1.uf.stato = 200; P.spunta(g1, P.pagamenti(g1)[0], 210, '2026-12-03'); const g2 = P.unisci(g1, l1, true).c, q2 = P.inAttesa(g2)[0]; t('ho pagato: se è già stato spuntato in un\'altra chiusura non conta due volte', !!q2 && P.impatto(g2, q2) === null && !P.decidi(g2, q2.id, true, 'a', '', 300) && P.saldi(g2).every(r => r.saldo === 0));
+  const [h1, l2] = giro(); h1.uf.stato = 200; const h2 = P.unisci(h1, l2, true).c, w = P.inAttesa(h2)[0]; P.decidi(h2, w.id, true, 'a', '', 300); t('ho pagato: confermato dopo aver richiuso, compare fra le spunte', P.fatti(h2).length === 1 && P.saldi(h2).every(r => r.saldo === 0) && w.rif === P.fatti(h2)[0].id);
+  const altroTel = clona(h1); P.spunta(altroTel, P.pagamenti(altroTel)[0], 305, '2026-12-03'); t('ho pagato: confermato e spuntato su due telefoni dopo aver richiuso, conta una volta', P.saldi(P.unisci(altroTel, h2).c).every(r => r.saldo === 0));
+  const [i1, l3] = giro(); i1.uf.stato = 200; i1.mov.push(mv({ id: 'm2', imp: 1000, u: 150 })); const i2 = P.unisci(i1, l3, true).c; t('ho pagato: con un piano diverso si può solo rifiutare', P.ostacolo(i2, P.inAttesa(i2)[0]).startsWith('Questo pagamento'));
+  // valuta del conto e cambi vanno insieme
+  const base = P.controlla(conto([mv()])), usd = { ...clona(base), valuta: 'USD', uf: { valuta: 500 } }, gbp = clona(base); P.segnaCambio(gbp, 'GBP', .8, 300);
+  t('unione: chi ha dei cambi tiene la sua valuta, in ogni ordine', [[usd, gbp], [gbp, usd]].every(([a, b]) => { const c = P.unisci(a, b).c; return c.valuta === '€' && c.cambi.GBP.x === .8; }));
+}
 console.log(`motore: ${ok} controlli passati, ${ko} falliti`);
 process.exit(ko ? 1 : 0);
