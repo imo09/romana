@@ -109,6 +109,7 @@ button.riga:active,.rb:active{background:var(--soft)}
 .riga .t2.neg{color:var(--neg-t)}
 .t2 svg.sp{width:14px;height:14px;stroke-width:2.6}
 .tr{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.tr.va{white-space:normal}
 .riga .t1.vs{display:flex;align-items:center}
 .vs .nm{overflow:hidden;text-overflow:ellipsis;min-width:1.6em}
 .am{font-family:var(--mono);font-size:15px;text-align:right;white-space:nowrap}
@@ -164,6 +165,7 @@ button.riga:active,.rb:active{background:var(--soft)}
 .pari b{font-size:22px;font-weight:600}
 .chk{width:28px;height:28px;margin:0 4px;border-radius:50%;border:2px solid var(--mute);display:grid;place-items:center;flex:none;color:transparent}
 .chk.on{background:var(--pos-t);border-color:var(--pos-t);color:var(--card)}
+.chk.att{color:var(--acct-t);border-color:var(--acct-t)}
 .chk svg.i{width:16px;height:16px;stroke-width:2.6}
 .fatto .t1,.fatto .am{color:var(--mute);text-decoration:line-through}
 
@@ -227,7 +229,11 @@ textarea.in{display:block;min-height:112px;resize:none;line-height:1.5}
 textarea.alta{min-height:min(44dvh,360px)}
 .imp{display:flex;align-items:baseline;gap:8px;border-bottom:2px solid var(--orlo);margin-top:16px}
 .imp input{flex:1;min-width:0;border:0;background:none;padding:4px 0;font-family:var(--ui);font-weight:500;font-variant-numeric:tabular-nums;font-size:40px;line-height:1.2;letter-spacing:-.03em;outline:none}
-.imp span{color:var(--mute);font-size:22px;font-weight:500}
+.imp button{align-self:center;display:flex;align-items:center;gap:4px;min-height:44px;padding:0 2px 0 8px;margin-right:-2px;border-radius:12px;color:var(--mute);font-size:22px;font-weight:500;white-space:nowrap}
+.imp button svg{width:18px;height:18px;transition:transform .2s var(--mor)}.imp button svg.su{transform:rotate(180deg)}
+.conv{display:flex;align-items:center;flex-wrap:wrap;gap:0 8px;min-height:44px;font-size:13px;color:var(--mute)}
+.conv #conv{font-size:16px;color:var(--ink)}
+.quota.cam{gap:8px}.quota.cam .in{flex:1;width:auto;min-width:0}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chips .in{flex:1;min-width:140px;min-height:44px}
 .chip{min-height:44px;min-width:44px;justify-content:center;padding:0 14px;border-radius:22px;border:1px solid var(--orlo);background:var(--bg);font-weight:500;display:inline-flex;align-items:center;gap:8px;max-width:100%}
@@ -243,11 +249,11 @@ textarea.alta{min-height:min(44dvh,360px)}
 .quota .av{width:28px;height:28px;font-size:13px}
 .quota>.nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .quota .in{width:112px;min-height:44px;padding:8px 12px;text-align:right}
-.pz{color:var(--mute);font-size:15px}
+.quota .pz{display:block;overflow:hidden;text-overflow:ellipsis;color:var(--mute);font-size:12px;letter-spacing:-.03em}
 .conta{display:flex;align-items:center;border-radius:12px;background:var(--bg);border:1px solid var(--orlo)}
 .conta button{width:44px;height:44px;display:grid;place-items:center;border-radius:12px}
 .conta button[disabled]{opacity:.3}
-.conta b{font:400 16px var(--mono);min-width:20px;text-align:center}
+.conta input{width:44px;height:44px;padding:0;border:0;background:none;font:400 16px var(--mono);text-align:center;outline-offset:-2px}
 .resto{font-size:13px;text-align:right;min-height:24px;padding-top:6px}
 .resto:empty{display:none}
 .resto svg.i{width:16px;height:16px;vertical-align:-3px}

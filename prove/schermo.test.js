@@ -1,10 +1,11 @@
-// prove in Chromium di romana 0.5.1: misure di telefono e computer, chiaro e scuro
+// prove in Chromium di romana 0.6.0: misure di telefono e computer, chiaro e scuro
 const { chromium } = require('playwright');
 const FILE = 'file://' + process.argv[2], FOTO = process.argv[3];
 const b64u = (s) => Buffer.from(s, 'utf8').toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 let ok = 0, ko = 0; const t = (nome, cond, extra = '') => { if (cond) ok++; else { ko++; console.log('NO  ' + nome, extra); } };
 const MISURE = [[390, 844], [360, 640], [320, 568], [1280, 800]].filter(([w]) => !process.env.LARGHEZZA || process.env.LARGHEZZA.split(',').includes(String(w))); // LARGHEZZA=390 per un giro breve
+const TEMI = [false, true].filter(s => !process.env.TEMA || process.env.TEMA === (s ? 'scuro' : 'chiaro')), fa = (b) => !process.env.BLOCCO || process.env.BLOCCO.split(',').includes(b); // BLOCCO: 03, 05, casi
 
 function contiDoppi() { // due telefoni: stessa base, ognuno aggiunge "Marta"
   const p = (id, nome, u) => ({ id, nome, u }), m = (id, t, da, imp, desc, per, altro = {}) => ({ id, c: t, u: t, tipo: 'spesa', imp, da, desc, data: '2026-12-21', div: 'uguale', per, quote: null, ...altro });
@@ -17,7 +18,7 @@ function contiDoppi() { // due telefoni: stessa base, ognuno aggiunge "Marta"
 
 (async () => {
   const br = await chromium.launch({ channel: 'chrome' });
-  for (const scuro of [false, true]) for (const [w, h] of MISURE) {
+  if (fa('03')) for (const scuro of TEMI) for (const [w, h] of MISURE) {
     const et = `${w}x${h} ${scuro ? 'scuro' : 'chiaro'}`;
     const cx = await br.newContext({ viewport: { width: w, height: h }, colorScheme: scuro ? 'dark' : 'light', deviceScaleFactor: w > 1000 ? 1 : 2, hasTouch: w < 1000 });
     const p = await cx.newPage(); const err = [];
@@ -153,7 +154,7 @@ function contiDoppi() { // due telefoni: stessa base, ognuno aggiunge "Marta"
     await p.goBack(); await p.waitForTimeout(350);
     t(`${et}: icona cambiata dall'elenco`, (await ico()).includes('M10 2v15'));
     await tocca('[data-a=imp]'); await p.waitForTimeout(250); await p.click('[data-a=foglio][data-v=chi]'); await p.waitForTimeout(300);
-    t(`${et}: informazioni`, await p.evaluate(() => document.querySelector('.chi .wm').textContent === 'romana' && document.querySelector('.chi .mono').textContent === '0.5.1'));
+    t(`${et}: informazioni`, await p.evaluate(() => document.querySelector('.chi .wm').textContent === 'romana' && document.querySelector('.chi .mono').textContent === '0.6.0'));
     await foto('10-informazioni'); await p.goBack(); await p.waitForTimeout(300);
     await p.click('[data-a=foglio][data-v=guida]'); await p.waitForTimeout(300); await largo('guida');
     t(`${et}: la Guida non parla più di "pari" come app`, !(await p.evaluate(() => document.querySelector('.corpo').textContent)).includes('usi pari'));
@@ -168,7 +169,7 @@ function contiDoppi() { // due telefoni: stessa base, ognuno aggiunge "Marta"
   }
   // ================= 0.5.0: i sette lavori =================
   // due telefoni: Anna crea il conto e ha il link di modifica, Marta apre il link "partecipa" e propone
-  for (const scuro of [false, true]) for (const [w, h] of MISURE) {
+  if (fa('05')) for (const scuro of TEMI) for (const [w, h] of MISURE) {
     const et = `${w}x${h} ${scuro ? 'scuro' : 'chiaro'} 0.5`;
     const telefono = async () => {
       const cx = await br.newContext({ viewport: { width: w, height: h }, colorScheme: scuro ? 'dark' : 'light', deviceScaleFactor: w > 1000 ? 1 : 2, hasTouch: w < 1000, reducedMotion: 'reduce' });
@@ -394,7 +395,7 @@ function contiDoppi() { // due telefoni: stessa base, ognuno aggiunge "Marta"
     await B.apriLink('x#p=j' + b64u(JSON.stringify({ id: 'nonho1', prop: [{ id: 'p1', tipo: 'elimina', rif: 'm1' }] }))); t(`${et}: proposte senza il conto`, (await B.toast()) === 'Sono solo proposte: apri prima il conto');
     for (const [n, x] of [['Anna', A], ['Marta', B], ['Luca', L], ['Pia', M]]) { t(`${et}: nessun errore (${n})`, x.err.length === 0, x.err); await x.cx.close(); }
   }
-  { // ================= compatibilità: quello che la 0.3.2 ha salvato e condiviso si apre nella 0.5.0 senza perdere nulla =================
+  if (fa('casi')) { // ================= compatibilità: quello che la 0.3.2 ha salvato e condiviso si apre nella 0.5.0 senza perdere nulla =================
     const V032 = 'file://' + (process.argv[4] || require('path').join(__dirname, 'riferimento', 'romana-0.3.2.html'));
     const nuovo = async (url) => { const cx = await br.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' }); await cx.addInitScript(() => { Object.defineProperty(navigator, 'share', { value: async (d) => { window.__sh = d; }, configurable: true }); }); const p = await cx.newPage(); const err = []; p.on('pageerror', e => err.push(e.message)); await p.goto(url); await p.waitForTimeout(350); return { p, cx, err }; };
     const tocca = async (p, sel, ms = 300) => { await p.click(sel); await p.waitForTimeout(ms); };
@@ -431,7 +432,7 @@ function contiDoppi() { // due telefoni: stessa base, ognuno aggiunge "Marta"
     t('compatibilità: nessun errore', !v0.err.length && !a.err.length && !b.err.length && !c.err.length, JSON.stringify([v0.err, a.err, b.err, c.err]));
     for (const x of [v0, a, b, c]) await x.cx.close();
   }
-  { // ================= 0.5.0, casi a parte (una misura sola): chi partecipa ritira e a conto chiuso non propone; Cassa in rosso; file, cestino e chi non ha detto chi è =================
+  if (fa('casi')) { // ================= 0.5.0, casi a parte (una misura sola): chi partecipa ritira e a conto chiuso non propone; Cassa in rosso; file, cestino e chi non ha detto chi è =================
     const cx = await br.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' }); const p = await cx.newPage(); const err = []; p.on('pageerror', e => err.push(e.message));
     await p.goto(FILE); await p.waitForTimeout(300);
     const metti = (stato) => p.evaluate((stato) => {
@@ -493,7 +494,7 @@ function contiDoppi() { // due telefoni: stessa base, ognuno aggiunge "Marta"
     t('casi a parte: nessun errore', err.length === 0, err); await cx.close();
   }
   // senza animazioni: "riduci movimento"
-  { const cx = await br.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' }); const p = await cx.newPage(); await p.goto(FILE); await p.waitForTimeout(300);
+  if (fa('casi')) { const cx = await br.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' }); const p = await cx.newPage(); await p.goto(FILE); await p.waitForTimeout(300);
     t('riduci movimento: nessuno splash', await p.evaluate(() => !document.querySelector('#splash'))); await cx.close(); }
   await br.close();
   console.log(`schermo: ${ok} controlli passati, ${ko} falliti`);

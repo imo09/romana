@@ -82,6 +82,18 @@ const misura = () => {
     await t('[data-a=condividi]'); await guarda('condividi, chi partecipa'); await esc(); await t('[data-a=contoMenu]'); await guarda('conto, chi partecipa'); await esc();
     await prepara('m1', { noprop: true }); await guarda('proposte spente, chi partecipa');
     await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(350); await t('[data-a=esempio]:not([data-v])'); await t('[data-a=contoMenu]'); await t('[data-a=togCassa]'); await p.fill('[data-k=quota]', '50'); await t('[data-a=ingTog]'); await guarda('accendi la Cassa'); await p.evaluate(() => { document.querySelector('.corpo').scrollTop = 9999; }); await guarda('accendi la Cassa, effetto'); await esc(); await esc();
+    // 0.6.0: altre valute, percentuali, pagamenti segnati
+    const valute = (me, chiuso) => prepara(me).then(() => p.evaluate((chiuso) => {
+      const S = JSON.parse(localStorage.getItem('pari.v1')), c = Object.values(S.conti)[0], t = Date.now() - 1e5;
+      P.segnaCambio(c, 'GBP', .83, t); Object.assign(c.mov[4], { val: 'GBP', div: 'quote', pesi: { a1: 50, b1: 30, m1: 20 }, u: t });
+      if (chiuso) { c.stato = 'chiuso'; c.uf.stato = t; P.rifiutaTutte(c, 'a1', '', t); P.proponi(c, P.pagato(c, P.pagamenti(c)[0], t + 1, c.mov[4].data), P.pagamenti(c)[0].da === 'cassa' ? 'm1' : P.pagamenti(c)[0].da, t + 1); }
+      localStorage.setItem('pari.v1', JSON.stringify(S));
+    }, chiuso)).then(() => p.reload()).then(() => p.waitForTimeout(350));
+    await valute('a1'); await t('[data-a=nuovoMov]'); await p.fill('[data-k=imp]', '80'); await t('[data-a=vals]'); await t('[data-a=altraVal]'); await guarda('scelta della valuta'); await t('[data-a=setVal][data-v=USD]'); await p.fill('[data-k=x]', '1,08'); await guarda('spesa con cambio nuovo'); await esc(); await p.waitForTimeout(300);
+    await t('main [data-a=mov]:has-text("GBP")'); await guarda('spesa in altra valuta, a quote'); await t('.conv [data-a=cambio]'); await p.fill('[data-k=x]', '0,9'); await guarda('cambio con effetto'); await esc(); await esc();
+    await t('[data-a=veloce]'); await p.fill('[data-k=txt]', 'Anna 30 usd benzina'); await guarda('testo veloce, manca il cambio'); await esc(); await t('[data-a=contoMenu]'); await p.evaluate(() => document.querySelector('[data-ch=valuta]').scrollIntoView()); await guarda('conto con i cambi'); await esc();
+    await valute('a1', true); await t('[data-a=tab][data-v=saldi]'); await guarda('pagamento da confermare'); await t('[data-a=avvisi]'); await guarda('avvisi con un pagamento'); await t('.foglio [data-a=proposta] >> nth=0'); await guarda('foglio del pagamento'); await esc(); await esc();
+    await valute('m1', true); await t('[data-a=tab][data-v=saldi]'); await guarda('pagamento segnato, chi partecipa');
     await cx.close();
   }
   await br.close(); console.log(`contrasti: ${schermate} schermate guardate, ${tot} punti sotto soglia`); process.exit(0);
