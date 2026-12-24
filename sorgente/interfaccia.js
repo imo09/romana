@@ -1,6 +1,6 @@
 // romana - interfaccia
 (() => {
-const VER = '0.8.0';
+const VER = '0.8.1';
 const $ = (s, r = document) => r.querySelector(s);
 const h = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ora = () => Date.now(), GIORNO = 864e5;
@@ -160,6 +160,7 @@ function salva() {
 }
 function segnaVoce(c, t, x, q) { c.log.push({ id: P.uid(), t, a: autore(c), p: io(c)?.id, x, ...(q && { q }) }); } // q: la proposta di cui parla la voce
 function cambia(c, fn, x, q) {
+  if (ro(c)) return toast('Qui puoi solo proporre'); // il conto lo cambia solo chi ha il link di modifica
   const t = tempo(c); fn(c, t); segnaVoce(c, t, x, q);
   salva(); render();
 }
@@ -515,6 +516,7 @@ const F = {
     piede: `<button class="btn acc" data-a="creaConto">${ic('ok')}Crea</button>` }),
 
   linkNo: (f) => ({ tit: 'Il link non si apre', body: `<p class="spiega">${{ chiave: 'Questo link è stato rinnovato: chiedi quello nuovo a chi te l\'ha mandato.', assente: 'Questo conto non è più online: chiedi un link nuovo a chi te l\'ha mandato.', vecchio: 'Questo link è di una versione vecchia di romana: chiedine uno nuovo a chi te l\'ha mandato.', vecchia: 'Il conto usa una versione più nuova di romana: chiudi l\'app, riaprila con la rete e riprova.' }[f.e] || 'Il link è incompleto o rovinato: copialo di nuovo dalla chat.'}</p>`, piede: `<button class="btn acc" data-a="chiudi">${ic('ok')}Ho capito</button>` }),
+  giaModifica: () => ({ tit: 'Qui modifichi già', info: 'condividi', body: '<p class="spiega">Hai aperto il link "Partecipa", ma in questo browser c\'è già il link di modifica dello stesso conto. Resta quello, in tutte le schede.</p><p class="spiega">Chi riceve solo "Partecipa" legge e propone. Per provarlo apri il link su un altro telefono o in una finestra in incognito.</p>', piede: `<button class="btn acc" data-a="chiudi">${ic('ok')}Ho capito</button>` }),
   apriLink: (f) => ({ tit: 'Apri link', info: 'link', body: `${f.nota ? `<div class="striscia">${ic('attesa')}<span>${h(f.nota)}. Il link è qui sotto: tocca Apri.</span></div>` : ''}<textarea class="in" data-k="txt" placeholder="Incolla qui il link" aria-label="Link" spellcheck="false" autocapitalize="off">${h(f.txt)}</textarea>`,
     piede: `<div class="fila">${navigator.clipboard?.readText ? `<button class="btn ghost" data-a="incolla">${ic('incolla')}Incolla</button>` : ''}<button class="btn acc" data-a="apriTesto">${ic('ok')}Apri</button></div>` }),
 

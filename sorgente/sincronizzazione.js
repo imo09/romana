@@ -207,7 +207,9 @@ async function apriMio(id, m, r, mod, k) {
   const torna = riprendi(id), q = S.rete[id], era = q.km;
   const vai = () => {
     if (!noto) { if (mod) q.km = k; else { delete q.km; delete q.att; } q.kp = kp || (mod ? q.kp : k); q.ver = q.np = 0; q.h = ''; delete q.st; }
-    delete S.ro[id]; mostraConto(id); tuttiSubito(); sincro(id, true); toast(!era && q.km ? 'Ora puoi modificare questo conto' : torna ? 'Conto ripristinato' : 'Conto già aperto');
+    delete S.ro[id]; mostraConto(id); tuttiSubito(); sincro(id, true);
+    if (!mod && q.km) return apri({ t: 'giaModifica' }); // il link "partecipa" dove c'è già quello di modifica: i permessi sono del telefono, non della scheda
+    toast(!era && q.km ? 'Ora puoi modificare questo conto' : torna ? 'Conto ripristinato' : 'Conto già aperto');
   };
   const perse = !noto && !mod && era ? mancanti(S.conti[id], c) : 0; if (!perse) { vai(); return true; }
   mostraConto(id); apri({ t: 'conferma', tit: 'Ora partecipi', testo: `Con questo link leggi e proponi: la copia online prende il posto della tua e ${perdi(perse)}. Per tenerle chiedi il link di modifica nuovo, oppure salvane prima una copia da Condividi, File.`, ok: 'Continua', neg: true, azione: vai });
