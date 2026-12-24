@@ -1,6 +1,6 @@
 const { chromium } = require('playwright');
 (async () => {
-  const b = await chromium.launch({ channel: 'chrome' });
+  const b = require('./rete.js').isola(await chromium.launch({ channel: 'chrome' }));
   const p = await b.newPage({ viewport: { width: 300, height: 360 }, deviceScaleFactor: 1 });
   await p.goto('file://' + process.argv[2]);
   // fermo l'animazione ai tempi scelti

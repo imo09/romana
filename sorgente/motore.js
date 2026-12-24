@@ -54,6 +54,8 @@ const P = (() => {
     const x = Math.round(parseFloat(s) * 1e8) / 1e8;
     return cambioOk(x) ? x : NaN;
   }
+  // cambio di riferimento: i tassi della Banca centrale europea sono rispetto all'euro, qui rispetto alla valuta del conto. Zero se manca
+  const cambioBCE = (b, conto, v) => { const di = (k) => { k = sigla(k); return k === '€' ? 1 : b?.x && Object.hasOwn(b.x, k) ? +b.x[k] : 0; }, x = di(v) / di(conto); return cambioOk(x) ? +x.toPrecision(5) : 0; };
   function fmtCambio(x) { // da due a otto decimali, solo quelli che servono
     const [i, d] = x.toFixed(8).split('.');
     return i.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + d.replace(/0+$/, '').padEnd(2, '0');
@@ -352,9 +354,15 @@ const P = (() => {
     return (a >>> 0).toString(36) + '.' + (b >>> 0).toString(36) + '.' + s.length.toString(36);
   }
   // l'ora più recente scritta nel conto: una modifica nuova viene sempre dopo, anche con orologi diversi
-  const ultimaOra = (c) => [c.persone, c.mov, c.prop || [], c.log].reduce((a, L) => L.reduce((b, x) => Math.max(b, x.u || 0, x.t || 0), a), Math.max(c.creato || 0, ...Object.values(c.uf || {}), ...Object.values(c.cambi || {}).map(x => x.u || 0)));
+  const ultimaOra = (c) => [c.persone, c.mov, c.prop || [], c.log].reduce((a, L) => L.reduce((b, x) => Math.max(b, x.u || 0, x.fu || 0, x.t || 0), a), Math.max(c.creato || 0, ...Object.values(c.uf || {}), ...Object.values(c.cambi || {}).map(x => x.u || 0)));
   // fra due copie della stessa cosa vince la più recente; a pari ora vince la stessa su ogni telefono. Una proposta approvata è già nei conti: non torna rifiutata
   const vince = (x, y) => (y.stato === 'ok') !== (x.stato === 'ok') ? x.stato === 'ok' : (x.u || 0) !== (y.u || 0) ? (x.u || 0) > (y.u || 0) : canonico(x) > canonico(y);
+  // la foto di un movimento ha la sua ora (fu): chi cambia la descrizione non riporta indietro la foto, e viceversa
+  const insieme = (x, y) => {
+    const nudo = ({ foto, fu, ...m }) => m, f = (m) => canonico([m.foto || '']), w = vince(nudo(x), nudo(y)) ? x : y, l = w === x ? y : x, d = (l.fu || 0) - (w.fu || 0);
+    if (!(d > 0 || (!d && f(l) > f(w)))) return { ...w };
+    const z = nudo(w); if (l.foto) z.foto = l.foto; if (l.fu) z.fu = l.fu; return z;
+  };
   function unisci(loc, inc) {
     const pr = { nuove: 0, ok: 0, no: 0 }; // proposte arrivate in attesa, proposte che risultano decise
     if (!loc) { const c = JSON.parse(JSON.stringify(inc)); c.log = c.log || []; const s = sistema(c); return { c, nuovi: c.mov.filter(m => !m.del).length, agg: 0, uniti: s.uniti, pr }; }
@@ -373,7 +381,8 @@ const P = (() => {
       for (const x of inc[key] || []) {
         const y = map.get(x.id);
         if (!y) { map.set(x.id, { ...x }); if (key === 'mov' && !x.del) nuovi++; }
-        else if (vince(x, y)) { map.set(x.id, { ...x }); if (key === 'mov') agg++; }
+        else if (key === 'mov') { const z = insieme(x, y); if (canonico(z) !== canonico(y)) { map.set(x.id, z); agg++; } }
+        else if (vince(x, y)) map.set(x.id, { ...x });
       }
       if (key !== 'prop' || map.size) c[key] = [...map.values()];
     }
@@ -407,7 +416,7 @@ const P = (() => {
       const p = (loc.prop || []).find(x => x.id === id), q = (c.prop || []).find(x => x.id === id); if (!p) continue;
       if (!q) { if (p.del || p.stato === 'attesa') (c.prop = c.prop || []).push(JSON.parse(JSON.stringify(p))); }
       else if (q.del || q.stato === 'ok') continue;
-      else if (p.del) q.del = true;
+      else if (p.del) { q.del = true; q.u = Math.max(p.u || 0, (q.u || 0) + 1); } // il ritiro deve ancora partire: conta come una modifica nuova
       else if (q.stato === 'attesa' && p.stato === 'attesa' && p.u > q.u) c.prop[c.prop.indexOf(q)] = JSON.parse(JSON.stringify(p));
     }
     return c;
@@ -468,8 +477,9 @@ const P = (() => {
       if (y.div === 'importi' && y.quote && Object.entries(y.quote).reduce((a, [k, v]) => a + (spesa && k === CASSA ? NaN : v), 0) !== m.imp) { y.div = 'uguale'; y.quote = null; }
       if (!m.val || (x.valuta && m.val === sigla(valuta))) { if (m.val === undefined) delete y.val; else y.val = null; } // null in una modifica proposta: si torna alla valuta del conto
       if (m.cat && !(typeof m.cat === 'string' && Object.hasOwn(CAT, m.cat))) delete y.cat;
+      if (m.fu !== undefined) { y.fu = num(m.fu); if (!y.fu) delete y.fu; }
+      if (!idOk(m.foto) && m.foto !== null) delete y.foto; // null in una modifica proposta: la foto si toglie
       delete y.ok; if (!idOk(y.aut)) delete y.aut; // ok: la vecchia spunta a mano, non serve più
-      if (m.foto !== undefined && m.foto !== null && !idOk(m.foto)) delete y.foto;
       if (m.pr && typeof m.pr === 'object') { y.pr = { c: num(m.pr.c), u: num(m.pr.u) }; for (const k of ['da', 'chi']) if (idOk(m.pr[k])) y.pr[k] = m.pr[k]; } else delete y.pr;
       return y;
     };
@@ -502,7 +512,7 @@ const P = (() => {
     delete k.ex; // i link rinnovati della 0.5 e della 0.6: ora li gestisce il servizio
     if (prop.length) k.prop = prop; else delete k.prop;
     // un id conta una volta sola, e la stessa su ogni telefono
-    for (const n of ['persone', 'mov', 'prop', 'log']) if (k[n] && new Set(k[n].map(y => y.id)).size < k[n].length) { const m = new Map(); for (const y of k[n]) { const z = m.get(y.id); if (!z || vince(y, z)) m.set(y.id, y); } k[n] = [...m.values()]; }
+    for (const n of ['persone', 'mov', 'prop', 'log']) if (k[n] && new Set(k[n].map(y => y.id)).size < k[n].length) { const m = new Map(); for (const y of k[n]) { const z = m.get(y.id); m.set(y.id, !z ? y : n === 'mov' ? insieme(y, z) : vince(y, z) ? y : z); } k[n] = [...m.values()]; }
     return k;
   }
   // una proposta arrivata dalla cassetta: torna pulita, o null
@@ -567,8 +577,8 @@ const P = (() => {
       m = JSON.parse(JSON.stringify(m)); if (alias.size) sposta(m, alias);
       const pr = { c: p.c, u: t }; if (p.da) pr.da = p.da; if (chi) pr.chi = chi;
       if (!m.val || sigla(m.val) === sigla(c.valuta)) m.val = undefined;
-      if (p.tipo === 'modifica') { const o = Object.assign(riferito(c, p), m, { u: t, pr }); if (!o.val) delete o.val; }
-      else if (!c.mov.some(x => x.id === m.id)) c.mov.push({ ...m, c: p.c || t, u: t, ...(p.da && { aut: p.da }), pr });
+      if (p.tipo === 'modifica') { const o = riferito(c, p), era = o.foto || ''; Object.assign(o, m, { u: t, pr }); if (!o.val) delete o.val; if (!o.foto) delete o.foto; if ((o.foto || '') !== era) o.fu = t; }
+      else if (!c.mov.some(x => x.id === m.id)) c.mov.push({ ...m, c: p.c || t, u: t, ...(m.foto && { fu: t }), ...(p.da && { aut: p.da }), pr });
     }
     sistema(c); // se la proposta usa una persona tolta, o la Cassa spenta, tornano attive
     return true;
@@ -655,6 +665,7 @@ const P = (() => {
     if ((a.div || 'uguale') === (b.div || 'uguale') && parti(a) !== parti(b)) L.push(b.div === 'quote' ? 'quote cambiate' : 'parti cambiate');
     dif('data', dataIt(a.data), dataIt(b.data));
     if ((a.cat || '') !== (b.cat || '')) L.push('icona cambiata');
+    if ((a.foto || '') !== (b.foto || '')) L.push(!a.foto ? 'foto aggiunta' : b.foto ? 'foto cambiata' : 'foto tolta');
     return L.join('; ');
   }
   // tipo di una voce del registro, ricavato dal testo: vale anche per le voci della 0.1
@@ -884,7 +895,7 @@ ${note || '[scrivi o incolla qui le tue note]'}`;
     return c;
   }
 
-  return { VALUTE, troppo, ostacolo, sigla, cambioDi, segnaCambio, nelConto, valore, originale, parseCambio, fmtCambio, testoCambio, inverso, valutaFissa, cambiUsati, percentuali, converti, pagato, segnato, daRifiutare, CASSA, VD, VISTA, haCassa, cassa, passabili, accendi, spegni, vietato, vedi, proposte, inAttesa, movProposto, conPersone, proponi, decidi, rifiutaTutte, impatto, confronto, novita, versione, troppoNuovo, controllaProposta, canonico, forma, ultimaOra, cassetta, partecipa, CAT, categoria, catDi, perCategoria, chiaveNome, canonica, sistema, entrabili, entra, esci, perTesto, perData, differenze, tipoVoce, parlato, controlla, fatti, pagamenti, spunta, estratto, esempio, uid, parseImporto, fmt, fmtV, persone, movimenti, nomeDi, usata, quoteDi, saldi, totaleSpese, pareggio, unisci,
+  return { VALUTE, troppo, ostacolo, sigla, cambioDi, segnaCambio, nelConto, valore, originale, parseCambio, cambioBCE, fmtCambio, testoCambio, inverso, valutaFissa, cambiUsati, percentuali, converti, pagato, segnato, daRifiutare, CASSA, VD, VISTA, haCassa, cassa, passabili, accendi, spegni, vietato, vedi, proposte, inAttesa, movProposto, conPersone, proponi, decidi, rifiutaTutte, impatto, confronto, novita, versione, troppoNuovo, controllaProposta, canonico, forma, ultimaOra, cassetta, partecipa, CAT, categoria, catDi, perCategoria, chiaveNome, canonica, sistema, entrabili, entra, esci, perTesto, perData, differenze, tipoVoce, parlato, controlla, fatti, pagamenti, spunta, estratto, esempio, uid, parseImporto, fmt, fmtV, persone, movimenti, nomeDi, usata, quoteDi, saldi, totaleSpese, pareggio, unisci,
     testoVeloce, prompt, testo, csv, nuovoConto, dataIt };
 })();
 if (typeof module !== 'undefined') module.exports = P;

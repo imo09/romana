@@ -8,7 +8,8 @@
   "d1_databases": [{ "binding": "DB", "database_name": "romana", "database_id": "68ba9d7e-eef1-498e-85ff-aa94b1800bab" }],
   "ratelimits": [
     { "name": "FRENO", "namespace_id": "7001", "simple": { "limit": 300, "period": 60 } },
-    { "name": "FRENO_NUOVI", "namespace_id": "7002", "simple": { "limit": 10, "period": 60 } }
+    { "name": "FRENO_NUOVI", "namespace_id": "7002", "simple": { "limit": 10, "period": 60 } },
+    { "name": "FRENO_FOTO", "namespace_id": "7003", "simple": { "limit": 30, "period": 60 } }
   ],
   "triggers": { "crons": ["17 17 * * *"] }
 }

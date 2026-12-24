@@ -617,8 +617,26 @@ const valuta = () => { const c = P.nuovoConto('Londra', '€', [{ id: 'a1', nome
   t('cassetta: non decide e non riapre', v([sp('a', 20, { stato: 'ok' })]).a.stato === 'attesa' && v([sp('b', 20)]).b.stato === 'no' && !v([sp('z', 20, { stato: 'ok' })]).z && !v([sp('z', 20, { del: true })]).z);
   t('cassetta: l\'ora non è nel futuro, chi decide non lo sceglie chi propone', (() => { const z = v([sp('z', 5000, { chi: 'a1', nota: 'Approvata' })]).z; return z.u === 1000 && !z.chi && z.nota === ''; })());
   t('cassetta: più vecchia di quella che c\'è, non entra', v([sp('a', 5, { rif: 's2' })]).a.rif === 's1' && v([sp('a', 15, { rif: 's2' })]).a.rif === 's2');
+{ const rit = contoRuoli(), qua = contoRuoli(); rit.prop = [sp('r', 80)]; qua.prop = [sp('r', 40, { del: true })]; const z = P.partecipa(rit, qua, ['r']).prop[0]; t('un ritiro fatto prima di sapere l\'ultima ora parte lo stesso', z.del && z.u > 80, z); }
   const mio = contoRuoli(); mio.nome = 'Cambiato qui'; mio.prop = [sp('a', 20, { rif: 's2' }), sp('b', 30, { del: true }), sp('d', 30), sp('n', 40), sp('altrui', 50)]; const w = P.partecipa(c, mio, ['a', 'b', 'd', 'n']), y = Object.fromEntries(w.prop.map(p => [p.id, p]));
   t('chi partecipa: vale il conto online, più le sue proposte', w.nome === c.nome && y.a.rif === 's2' && y.b.del && y.d.stato === 'ok' && y.n.stato === 'attesa' && !y.altrui);
+}
+
+{ // ---- foto e cambi di riferimento (0.8.0)
+  { // foto e resto del movimento si uniscono ognuno con la sua ora, in qualunque ordine
+    const b = contoRuoli(), con = (x) => { const k = clona(b); Object.assign(k.mov.find(m => m.id === 's1'), x); return k; }, L = [{ u: 50 }, { u: 50, foto: 'f1', fu: 60 }, { u: 90, desc: 'Nuova' }, { u: 50, foto: 'f2', fu: 80 }, { u: 50, fu: 95 }, { u: 50, foto: 'f3', fu: 80 }, { u: 90, foto: 'f1', fu: 60, desc: 'Altra' }].map(con);
+    const uni = (...x) => { let k = clona(x[0]); for (const y of x.slice(1)) k = P.unisci(k, clona(y)).c; return k; }, s1 = (k) => k.mov.find(m => m.id === 's1');
+    let bene = true; for (const x of L) for (const y of L) for (const z of L) { const w = P.forma(uni(x, y, z)); if (w !== P.forma(uni(z, y, x)) || w !== P.forma(uni(y, x, z)) || w !== P.forma(uni(x, uni(y, z))) || w !== P.forma(uni(uni(x, y, z), y))) bene = false; }
+    t('foto: unione uguale in ogni ordine', bene); const r = s1(uni(L[1], L[2])), q = s1(uni(L[4], L[6])); t('foto: cambiare la descrizione non la tocca, e toglierla resta', r.foto === 'f1' && r.desc === 'Nuova' && !q.foto && q.desc === 'Altra', [r, q]);
+    const d = clona(L[2]); s1(d).fu = 'x'; t('foto: ora strana', s1(P.controlla(d)).fu === undefined && s1(P.controlla(clona(L[1]))).fu === 60);
+    const e = clona(L[1]), { id, c: _c, u, foto, fu, ...solo } = clona(s1(e)); e.prop = [P.controllaProposta(P.proponi(clona(e), { id: 'pd', tipo: 'modifica', rif: 's1', mov: { ...solo, desc: 'Detta' } }, 'm1', 100))]; s1(e).foto = 'f9'; s1(e).fu = 120; P.decidi(e, 'pd', true, 'm1', '', 200); t('foto: una proposta che non ne parla la lascia', s1(e).foto === 'f9' && s1(e).fu === 120 && s1(e).desc === 'Detta', s1(e));
+  }
+  const c = contoRuoli(), s = c.mov.find(m => m.id === 's1'), pul = (x) => P.controlla(clona({ ...c, mov: c.mov.map(m => m.id === 's1' ? { ...m, foto: x } : m) })).mov.find(m => m.id === 's1').foto;
+  t('foto: il codice resta, uno strano si toglie', pul('f1') === 'f1' && [{ a: 1 }, '<b>', '', 7, '__proto__'].every(x => pul(x) === undefined), [pul({ a: 1 }), pul('<b>')]);
+  const dif = (a, b) => P.differenze(c, { ...s, foto: a }, { ...s, foto: b }); t('foto: le differenze lo dicono', [[undefined, 'f1', 'aggiunta'], ['f1', 'f2', 'cambiata'], ['f1', undefined, 'tolta']].every(([a, b, x]) => dif(a, b).includes(x)) && dif('f1', 'f1') === '', [dif(undefined, 'f1'), dif('f1', 'f1')]);
+  s.foto = 'f1'; const { id, c: _c, u, ...campi } = clona(s), p = P.controllaProposta(P.proponi(clona(c), { id: 'pf', tipo: 'modifica', rif: 's1', mov: { ...campi, foto: null } }, 'm1', 100)); t('foto: una proposta può toglierla', p.mov.foto === null); const d = clona(c); d.prop = [p]; P.decidi(d, 'pf', true, 'a1', '', 200); t('foto: approvata, sparisce il campo', !('foto' in d.mov.find(m => m.id === 's1')));
+  const b = { data: '2026-12-23', x: { USD: 1.0834, GBP: .8312, JPY: 163.5 } }; t('cambio BCE: dalla valuta del conto', P.cambioBCE(b, '€', 'USD') === 1.0834 && P.cambioBCE(b, 'USD', 'EUR') === .92302 && P.cambioBCE(b, 'GBP', 'JPY') === 196.7, [P.cambioBCE(b, 'USD', 'EUR'), P.cambioBCE(b, 'GBP', 'JPY')]);
+  t('cambio BCE: senza dati, o con dati strani, niente', [P.cambioBCE(null, '€', 'USD'), P.cambioBCE(b, '€', 'XYZ'), P.cambioBCE(b, 'XYZ', 'USD'), P.cambioBCE({ x: { USD: 'x' } }, '€', 'USD'), P.cambioBCE(b, '€', 'constructor')].every(x => !x));
 }
 
 console.log(`motore: ${ok} controlli passati, ${ko} falliti`);

@@ -48,6 +48,7 @@ t('cassetta piena', (await f('PUT', `/c/${d.cod}/p/i200`, d.kp, { dati: 'A' })).
 t('nascita guasta', (await f('POST', '/c', '', { cod: 'corto', dati: 'A', hm: H('a'), hp: H('b') })).s === 400 && (await f('POST', '/c', '', { cod: b(16), dati: 'A', hm: H('a'), hp: H('a') })).s === 400);
 // foto
 t('foto di chi partecipa', (await f('PUT', P + '/f/f1', kp2, { dati: 'FOTO' })).s === 204 && (await f('GET', P + '/f/f1', km2)).dati === 'FOTO');
+t('elenco dei codici delle foto', (await f('GET', P + '/f', kp2)).f.join() === 'f1' && (await f('GET', P + '/f')).s === 401 && (await f('GET', `/c/${d.cod}/f`, d.km)).f.length === 0 && (await f('PUT', P + '/f', km2, { dati: 'A' })).s === 404);
 t('una foto non si sostituisce', (await f('PUT', P + '/f/f1', kp2, { dati: 'ALTRA' })).s === 204 && (await f('GET', P + '/f/f1', kp2)).dati === 'FOTO');
 t('foto senza chiave', (await f('GET', P + '/f/f1')).s === 401 && (await f('GET', `/c/${d.cod}/f/f1`, d.km)).s === 404);
 t('la toglie solo chi modifica', (await f('DELETE', P + '/f/f1', kp2)).s === 403 && (await f('DELETE', P + '/f/f1', km2)).s === 204 && (await f('GET', P + '/f/f1', km2)).s === 404);
@@ -64,6 +65,7 @@ s.q.exec('UPDATE cambi SET t = 0'); globalThis.fetch = async () => new Response(
 // frequenza, conti fermi, guasto dell'archivio
 s.env.FRENO = { limit: async () => ({ success: false }) }; r = await f('GET', P, km2); t('troppe richieste', r.s === 429 && r.h.get('retry-after') === '60'); delete s.env.FRENO;
 s.env.FRENO_NUOVI = { limit: async () => ({ success: false }) }; t('troppi conti nuovi', (await nuovo()).r.s === 429 && (await f('GET', P, km2)).s === 200); delete s.env.FRENO_NUOVI;
+s.env.FRENO_FOTO = { limit: async () => ({ success: false }) }; t('troppe foto insieme', (await f('PUT', P + '/f/f9', km2, { dati: 'A' })).s === 429 && (await f('GET', P + '/f', km2)).s === 200); delete s.env.FRENO_FOTO;
 const gg = (n) => Date.now() - n * 864e5;
 s.q.prepare('UPDATE conti SET visto = ? WHERE cod = ?').run(gg(731), d.cod); s.q.prepare('UPDATE conti SET visto = ? WHERE cod = ?').run(gg(700), c.cod);
 await s.giornaliero(); t('scade dopo 24 mesi', (await f('GET', '/c/' + d.cod, d.km)).s === 404 && !s.q.prepare('SELECT count(*) n FROM prop WHERE cod = ?').get(d.cod).n && !s.q.prepare('SELECT count(*) n FROM foto WHERE cod = ?').get(d.cod).n);

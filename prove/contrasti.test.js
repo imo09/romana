@@ -25,7 +25,7 @@ const misura = () => {
   return out;
 };
 (async () => {
-  const br = await chromium.launch({ channel: 'chrome' }); let tot = 0, schermate = 0;
+  const br = require('./rete.js').isola(await chromium.launch({ channel: 'chrome' })); let tot = 0, schermate = 0;
   for (const scuro of [true, false]) {
     if (SOLO && SOLO !== (scuro ? 'scuro' : 'chiaro')) continue;
     const cx = await br.newContext({ viewport: { width: 390, height: 844 }, colorScheme: scuro ? 'dark' : 'light', reducedMotion: 'reduce' }); const p = await cx.newPage(); await cx.route('https://romana.nautargo.workers.dev/**', r => r.abort());
@@ -72,7 +72,7 @@ const misura = () => {
     await t('main [data-a=altri]'); await guarda('tutti i movimenti del giorno'); await t('main [data-a=mov]:has(svg.sp)'); await p.evaluate(() => document.querySelector('.foglio [data-a=origine]').scrollIntoView()); await guarda('movimento nato da una proposta'); await t('.foglio [data-a=origine]'); await guarda('provenienza'); await esc(); await esc();
     await t('[data-a=tab][data-v=saldi]'); await guarda('saldi con cassa in rosso'); await t('[data-a=estratto][data-id=cassa]'); await guarda('foglio della Cassa'); await esc(); await t('[data-a=chiudiMovimenti]'); await guarda('chiusura con proposte'); await esc();
     await t('[data-a=contoMenu]'); await guarda('conto con proposte e link'); await t('[data-a=foglio][data-v=rinnova]'); await guarda('rinnova i link'); await esc(); await t('[data-a=togliOnline]'); await guarda('togli dall\'online'); await esc(); await t('[data-a=togProp]'); await guarda('proposte spente'); await t('[data-a=registro]'); await guarda('registro con approvazioni'); await esc(); await esc();
-    await t('[data-a=condividi]'); await guarda('condividi, chi modifica'); await esc();
+    await t('[data-a=condividi]'); await guarda('condividi, chi modifica'); await t('[data-a=qr]'); await guarda('codice QR'); await esc(); await esc();
     await rete({ sp: Date.now() - 9e5 }); await p.waitForTimeout(900); await guarda('non ancora aggiornato'); await rete({ st: 'chiave' }); await guarda('link rinnovato da altri'); await rete({ st: 'assente' }); await guarda('non è più online'); await rete({ st: 'vecchia' }); await guarda('versione più nuova'); await prepara('a1');
     await arriva(); await guarda('anteprima all\'arrivo'); await p.evaluate(() => { document.querySelector('.corpo').scrollTop = 9999; }); await guarda('anteprima, in fondo'); await esc();
     await t('[data-a=conti]'); await t('[data-a=nuovoConto]'); await p.fill('[data-k=np]', 'Anna'); await t('[data-a=addP]'); await t('[data-a=modo]'); await p.fill('[data-k=quota]', '50'); await guarda('nuovo conto con Cassa'); await p.fill('[data-k=quota]', 'x'); await guarda('quota non valida'); await esc(); await p.waitForTimeout(300);
@@ -93,6 +93,10 @@ const misura = () => {
     await valute('a1'); await t('[data-a=nuovoMov]'); await p.fill('[data-k=imp]', '80'); await t('[data-a=vals]'); await t('[data-a=altraVal]'); await guarda('scelta della valuta'); await t('[data-a=setVal][data-v=USD]'); await p.fill('[data-k=x]', '1,08'); await guarda('spesa con cambio nuovo'); await esc(); await p.waitForTimeout(300);
     await t('main [data-a=mov]:has-text("GBP")'); await guarda('spesa in altra valuta, a quote'); await t('.conv [data-a=cambio]'); await p.fill('[data-k=x]', '0,9'); await guarda('cambio con effetto'); await esc(); await esc();
     await t('[data-a=veloce]'); await p.fill('[data-k=txt]', 'Anna 30 usd benzina'); await guarda('testo veloce, manca il cambio'); await esc(); await t('[data-a=contoMenu]'); await p.evaluate(() => document.querySelector('[data-ch=valuta]').scrollIntoView()); await guarda('conto con i cambi'); await esc();
+    // 0.8.0: foto e cambio BCE
+    await prepara('a1'); await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('pari.v1')), c = Object.values(S.conti)[0]; c.mov.filter(m => m.tipo === 'spesa').forEach((m, i) => { m.foto = 'f' + i; }); S.bce = { data: '2026-12-23', x: { USD: 1.0834, GBP: .8312 }, t: Date.now() }; localStorage.setItem('pari.v1', JSON.stringify(S)); }); await p.reload(); await p.waitForTimeout(350); await guarda('elenco con le foto');
+    await t('main [data-a=mov]:has(.sr:text("Con foto"))'); await p.evaluate(() => document.querySelector('[data-a=vediFoto]').scrollIntoView()); await guarda('spesa con foto'); await t('[data-a=vediFoto]'); await p.waitForTimeout(400); await guarda('foto che non si scarica'); await esc(); await esc();
+    await t('[data-a=nuovoMov]'); await p.fill('[data-k=imp]', '10'); await t('[data-a=vals]'); await t('[data-a=setVal][data-v=USD]'); await guarda('cambio BCE proposto'); await esc(); await p.waitForTimeout(300);
     await valute('a1', true); await t('[data-a=tab][data-v=saldi]'); await guarda('pagamento da confermare'); await t('[data-a=avvisi]'); await guarda('avvisi con un pagamento'); await t('.foglio [data-a=proposta] >> nth=0'); await guarda('foglio del pagamento'); await esc(); await esc();
     await valute('m1', true); await t('[data-a=tab][data-v=saldi]'); await guarda('pagamento segnato, chi partecipa');
     await cx.close();
