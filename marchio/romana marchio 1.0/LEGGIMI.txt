@@ -1,0 +1,33 @@
+romana - marchio 1.0 (variante 27a)
+23/12/2026
+
+COSA C'È
+1. svg: disegni vettoriali, si ingrandiscono senza perdere qualità. Sono gli originali da usare quando si può.
+2. png: le stesse versioni come immagini con fondo trasparente.
+3. icone app: le quattro icone, con gli stessi nomi di quelle dell'app, più icona.svg per la scheda del browser.
+4. sorgente/marchio.json: tracciati, misure e colori per chi scrive il codice. I tre archi sono anche separati, per le animazioni.
+
+QUALE VERSIONE
+5. "fondo chiaro" va su sfondi chiari, "fondo scuro" su sfondi scuri.
+6. Testa dell'app: "marchio e scritta accanto", senza riquadro.
+7. Avvio, copertine, stampa: "marchio e scritta sotto".
+8. In spazi molto piccoli: solo il marchio o l'icona. Provate a schermo: scritta accanto fino a 104 px di larghezza, scritta sotto fino a 48 px.
+
+COSTRUZIONE
+9. Marchio: 32,00 x 28,00. Due barre uguali 32,00 x 13,00, separate da 2,00, tutti gli angoli a raggio 1,20.
+10. Archi, da sinistra (larghezza x altezza): 6,40 x 5,40 - 11,40 x 10,00 - 4,00 x 8,00.
+11. Fianchi 2,90, pilastri 2,20.
+12. Scritta sotto: larga 32,00 come il marchio, a 4,60 di distanza.
+13. Scritta accanto: alta 13,00 come la barra con gli archi e allineata a quella, a 7,00 di distanza.
+14. Icona: griglia 48,00 x 48,00, angoli a raggio 12,00. icon-180 e icon-maskable-512 sono quadrate perché gli angoli li arrotonda il telefono; nella maskable il segno è ridotto a 0,82.
+
+COLORI
+15. Ottone #E8A867, barra sopra.
+16. Inchiostro #2A241E, barra sotto e scritta su fondo chiaro, fondo dell'icona.
+17. Carta #F1EADC, barra sotto e scritta su fondo scuro. Nell'icona #F3EEE2.
+
+DA NON FARE
+18. Non deformare, non cambiare lo spazio fra le barre, non avvicinare la scritta sotto: sembrerebbe una terza barra.
+
+CARATTERE
+19. La scritta è un disegno, non serve installare nulla. Deriva da Quattrocento Bold (licenza SIL Open Font License 1.1), con grazie tolte, curve e spazi ridisegnati.
