@@ -1,7 +1,7 @@
 // romana - motore: calcoli puri, nessun accesso al DOM
 const P = (() => {
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-  const CASSA = 'cassa', VD = 4; // id fisso della Cassa: due telefoni che la accendono ne ottengono una sola. VD: versione dei dati che questa app conosce
+  const CASSA = 'cassa', VD = 6; // id fisso della Cassa: due telefoni che la accendono ne ottengono una sola. VD: versione dei dati che questa app conosce
 
   // ---------- importi (sempre in centesimi interi) ----------
   function parseImporto(s) {
@@ -72,7 +72,7 @@ const P = (() => {
   const contati = (c) => movimenti(c).map(m => nelConto(c, m)); // gli stessi, con gli importi nella valuta del conto
   const perData = (a, b) => (a.data || '').localeCompare(b.data || '') || (a.c || 0) - (b.c || 0);
   const nomeDi = (c, id) => (c.persone.find(p => p.id === id) || (c.prop || []).find(p => p.tipo === 'persona' && p.per.id === id)?.per || { nome: '?' }).nome; // chi propone sé stesso ha un nome prima di entrare
-  const usata = (c, pid) => movimenti(c).some(m => m.da === pid || (m.per || []).includes(pid) || (m.quote && m.quote[pid]));
+  const usata = (c, pid) => [...movimenti(c), ...regole(c).map(r => r.m)].some(m => m.da === pid || (m.per || []).includes(pid) || (m.quote && m.quote[pid]));
 
   function hash(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; }
 
@@ -242,12 +242,13 @@ const P = (() => {
   }
   function sistema(c) {
     const uniti = [], tornati = [], voci = [];
-    const voce = (id, t, x) => { if (!c.log.some(l => l.id === id) && !voci.some(l => l.id === id)) voci.push({ id, t, a: 'romana', x }); };
+    const voce = (id, t, k, v) => { if (!c.log.some(l => l.id === id) && !voci.some(l => l.id === id)) voci.push({ id, t, a: 'romana', x: frase(k, v), k, v }); };
     for (let giro = 0; giro < 4; giro++) {
       let mosso = false;
       const alias = new Map();
       for (const p of c.persone) if (p.in) { const k = canonica(c, p.id); if (k !== p.id) alias.set(p.id, k); }
       if (alias.size) for (const m of c.mov) if (sposta(m, alias)) { m.u = (m.u || 0) + 1; mosso = true; }
+      if (alias.size) for (const x of c.ric || []) if (sposta(x.m, alias)) { x.u = (x.u || 0) + 1; mosso = true; }
       if (alias.size) for (const p of c.prop || []) { // anche le proposte seguono la persona rimasta
         let via = p.mov && p.mov.da ? sposta(p.mov, alias) : false;
         if (alias.has(p.da)) { p.da = alias.get(p.da); via = true; }
@@ -255,20 +256,21 @@ const P = (() => {
       }
       for (const p of c.persone) if (p.del && !p.in && c.mov.some(m => !m.del && tocca(m, p.id))) {
         p.del = false; p.u = (p.u || 0) + 1; mosso = true; tornati.push(p.nome);
-        voce('ri-' + p.id + '-' + p.u, p.u, p.id === CASSA ? 'ha riacceso la Cassa: ha dei movimenti' : `ha rimesso ${p.nome} tra le persone: ha dei movimenti`);
+        voce('ri-' + p.id + '-' + p.u, p.u, ...(p.id === CASSA ? ['casTorna', {}] : ['torna', { chi: p.nome }]));
       }
       const g = new Map();
       for (const p of c.persone) if (!p.del && p.id !== CASSA) { const k = chiaveNome(p.nome); g.has(k) ? g.get(k).push(p) : g.set(k, [p]); }
       for (const L of g.values()) if (L.length > 1) {
         L.sort(perId);
         const t = Math.max(...L.map(p => p.u || 0)) + 1;
-        for (const p of L.slice(1)) { p.del = true; p.in = L[0].id; p.u = t; voce('un-' + p.id + '-' + t, t, `ha unito due persone con lo stesso nome: ${L[0].nome}`); }
+        for (const p of L.slice(1)) { p.del = true; p.in = L[0].id; p.u = t; voce('un-' + p.id + '-' + t, t, 'uni', { chi: L[0].nome }); }
         uniti.push(L[0].nome); mosso = true;
       }
       if (!mosso) break;
     }
     // un pagamento che risulta già spuntato è confermato, chiunque l'abbia spuntato
     for (const p of c.prop || []) if (!p.del && p.stato === 'attesa' && p.tipo === 'pagato' && c.mov.some(m => m.id === p.mov.id && !m.del)) { p.stato = 'ok'; p.rif = p.mov.id; p.nota = ''; delete p.mov; p.u = (p.u || 0) + 1; }
+    sfoltisci(c);
     if (c.stato === 'chiuso') rifiutaTutte(c); // una proposta arrivata a conto chiuso è già rifiutata, su ogni telefono allo stesso modo
     if (voci.length) c.log = [...c.log, ...voci].sort((a, b) => a.t - b.t);
     return { uniti, tornati };
@@ -295,7 +297,7 @@ const P = (() => {
     const k = c.persone.find(p => p.id === CASSA), prima = { versati: [], spese: [] };
     if (!k) c.persone.push({ id: CASSA, nome: 'Cassa', u: t }); else if (k.del) { k.del = false; k.u = t; }
     for (const p of persone(c)) if (quote[p.id] > 0) {
-      const m = { id: uid(), c: t, u: t, tipo: 'versa', imp: quote[p.id], da: p.id, per: [CASSA], div: 'uguale', quote: null, desc: 'Quota iniziale', data };
+      const m = { id: uid(), c: t, u: t, tipo: 'versa', imp: quote[p.id], da: p.id, per: [CASSA], div: 'uguale', quote: null, desc: FISSI.quota, data };
       if (aut) m.aut = aut; c.mov.push(m); prima.versati.push(m.id);
     }
     for (const m of passabili(c)) if (ids.includes(m.id)) { prima.spese.push([m.id, m.da]); m.da = CASSA; m.u = t; }
@@ -329,14 +331,128 @@ const P = (() => {
     return G.sort((a, b) => v.per === 'giorno' ? b.k.localeCompare(a.k) : b.tot - a.tot);
   }
 
-  // dove sono andati i soldi: spese sommate per categoria, dalla più grande
-  function perCategoria(c) {
-    const r = {};
-    for (const m of contati(c)) if (m.tipo !== 'versa') {
-      const x = catDi(m), k = CAT[x] ? x : 'altro';
-      r[k] = r[k] || { k, nome: CAT[k][0], tot: 0, n: 0 }; r[k].tot += m.imp; r[k].n++;
+  // ---------- analisi dei costi ----------
+  // date come testo "aaaa-mm-gg": i conti si fanno a mezzanotte UTC, così l'ora legale non sposta i giorni
+  const msDi = (s) => Date.parse(s + 'T00:00:00Z'), piuG = (s, n) => new Date(msDi(s) + n * 864e5).toISOString().slice(0, 10), nM = (s) => +s.slice(0, 4) * 12 + +s.slice(5, 7) - 1;
+  const piuM = (s, n) => { const k = nM(s) + n, y = Math.floor(k / 12), m = k - y * 12, due = (x) => String(x).padStart(2, '0'); return `${y}-${due(m + 1)}-${due(Math.min(+s.slice(8), new Date(Date.UTC(y, m + 1, 0)).getUTCDate()))}`; }; // il 31 diventa l'ultimo del mese
+  // i mesi a cui si riferisce una spesa, se non è quello della data: cp = { da: 'aaaa-mm', n }
+  const cpOk = (x) => !!x && typeof x === 'object' && /^\d{4}-(0[1-9]|1[0-2])$/.test(x.da) && !!datata(x.da + '-01') && Number.isInteger(x.n) && x.n > 0 && x.n <= 24;
+  const testoCp = (x) => { const k = nM(x.da), f = (j) => [MESI[12 + j % 12], Math.floor(j / 12)], a = f(k), b = f(k + x.n - 1); return x.n === 1 ? a.join(' ') : `${a[1] === b[1] ? a[0] : a.join(' ')} - ${b.join(' ')}`; };
+  // una spesa divisa sui mesi che copre: stesso giorno di ogni mese, e le parti rifanno il totale al centesimo
+  const suiMesi = (m, q) => Array.from({ length: m.cp.n }, (_, i) => ({ d: piuM(m.cp.da + '-' + ((datata(m.data) || '').slice(8) || '01'), i), q: q.map(([id, x]) => [id, Math.floor(x * (i + 1) / m.cp.n) - Math.floor(x * i / m.cp.n)]).filter(y => y[1]) }));
+  const iniM = (s) => s.slice(0, 8) + '01', iniA = (s) => s.slice(0, 4) + '-01-01', lunedi = (s) => piuG(s, -((new Date(msDi(s)).getUTCDay() + 6) % 7));
+  const datata = (s) => s >= '1970' && s < '2200' ? s : ''; // una data fuori da qui è un errore: la spesa conta solo in "Tutto", senza una colonna
+  // per ogni passo: da dove parte la colonna di un giorno, la colonna dopo, quante ce ne sono, quante se ne disegnano al massimo e quante si leggono bene
+  const PASSI = {
+    giorno: [(s) => s, (s) => piuG(s, 1), (a, b) => (msDi(b) - msDi(a)) / 864e5 + 1, 31, 16],
+    settimana: [lunedi, (s) => piuG(s, 7), (a, b) => (msDi(lunedi(b)) - msDi(lunedi(a))) / 6048e5 + 1, 27, 10],
+    mese: [iniM, (s) => piuM(s, 1), (a, b) => nM(b) - nM(a) + 1, 60, 24],
+    anno: [iniA, (s) => piuM(s, 12), (a, b) => b.slice(0, 4) - a.slice(0, 4) + 1, 300, 300]
+  };
+  const chiaveCat = (m) => { const k = catDi(m); return Object.hasOwn(CAT, k) ? k : 'altro'; };
+  // le spese di un periodo, con quanti filtri si vuole insieme: categorie, persone, una colonna del grafico.
+  // Una spesa che copre più mesi si divide su quelli, se non si chiede di contarla tutta alla sua data (comp: 'data').
+  // v: per (mese, anno, tutto, date), rif (un giorno del mese o dell'anno), da e a, passo, sel (colonna scelta), cat, chi, mis: con delle persone conta la loro parte, oppure quello che hanno pagato
+  function analisi(c, v, oggi) {
+    const S = contati(c).filter(m => m.tipo !== 'versa'), cat = v.cat || [], chi = v.chi || [], pagato = v.mis === 'pagato', diviso = (m) => v.comp !== 'data' && cpOk(m.cp);
+    const D = S.flatMap(m => diviso(m) ? suiMesi(m, []).map(y => y.d) : [datata(m.data)]).filter(Boolean).sort(), prima = D[0] || oggi, ultima = D[D.length - 1] || oggi, fine = ultima > oggi ? ultima : oggi;
+    const per = v.per || (PASSI.giorno[2](prima, ultima) > 45 ? 'anno' : 'tutto'), rif = datata(v.rif || '') || D.filter(d => d <= oggi).pop() || prima, n = { mese: 1, anno: 12 }[per];
+    let da = prima, a = ultima;
+    if (n) { da = n === 1 ? iniM(rif) : iniA(rif); a = piuG(piuM(da, n), -1); }
+    else if (per === 'date') { da = datata(v.da || '') || prima; a = datata(v.a || '') || ultima; if (da > a) [da, a] = [a, da]; }
+    // quanto conta ogni spesa con questi filtri, diviso fra le persone
+    const righe = [];
+    for (const m of S) {
+      const k = chiaveCat(m); if (cat.length && !cat.includes(k)) continue;
+      const q = Object.entries(pagato ? { [m.da]: m.imp } : quoteDi(m)).filter(([id, x]) => x && (!chi.length || chi.includes(id))), x = q.reduce((s, y) => s + y[1], 0);
+      if (x) for (const y of diviso(m) ? suiMesi(m, q) : [{ d: datata(m.data), q }]) { const z = y.q.reduce((s, w) => s + w[1], 0); if (z) righe.push({ m, k, q: y.q, x: z, d: y.d }); }
     }
-    return Object.values(r).sort((a, b) => b.tot - a.tot || a.nome.localeCompare(b.nome));
+    const somma = (L) => L.reduce((s, r) => s + r.x, 0), fra = (x, y) => righe.filter(r => r.d && r.d >= x && r.d <= y), T = per === 'tutto' ? righe : fra(da, a);
+    const passi = Object.keys(PASSI).filter(p => { const k = PASSI[p][2](da, a); return k > 1 && k <= PASSI[p][3]; }), di = { mese: 'settimana', anno: 'mese' }[per];
+    const passo = passi.includes(v.passo) ? v.passo : passi.includes(di) ? di : passi.find(p => PASSI[p][2](da, a) <= PASSI[p][4]) || passi[passi.length - 1] || '';
+    const col = new Map(); if (passo) for (let k = PASSI[passo][0](da); k <= a; k = PASSI[passo][1](k)) { const dopo = piuG(PASSI[passo][1](k), -1); col.set(k, { k, da: k < da ? da : k, a: dopo > a ? a : dopo, tot: 0 }); }
+    if (passo) for (const r of T) if (r.d) col.get(PASSI[passo][0](r.d)).tot += r.x;
+    const sel = col.has(v.sel) ? v.sel : '', R = sel ? fra(col.get(sel).da, col.get(sel).a) : T, tot = somma(R);
+    // le voci di una distribuzione, dalla più alta: totale, quante spese (una divisa su più mesi conta una volta) e quanto in ogni colonna del grafico
+    const raccogli = (voci, nome) => {
+      const g = new Map(), prendi = (k) => g.get(k) || g.set(k, { k, nome: nome(k), tot: 0, viste: new Set(), col: new Map() }).get(k);
+      for (const r of R) for (const [k, x] of voci(r)) { const y = prendi(k); y.tot += x; y.viste.add(r.m.id); }
+      if (passo) for (const r of T) if (r.d) for (const [k, x] of voci(r)) { const y = g.get(k), j = PASSI[passo][0](r.d); if (y) y.col.set(j, (y.col.get(j) || 0) + x); }
+      return [...g.values()].map(({ viste, col: q, ...y }) => ({ ...y, n: viste.size, col: [...col.keys()].map(j => q.get(j) || 0) })).sort((x, y) => y.tot - x.tot || x.nome.localeCompare(y.nome));
+    };
+    const una = new Map(); for (const r of R) { const y = una.get(r.m.id); if (y) y.x += r.x; else una.set(r.m.id, { ...r }); }
+    // il periodo prima; se quello guardato è ancora in corso, si confrontano gli stessi giorni
+    let conf = null;
+    if (n && !sel && da <= oggi) { const corso = oggi < a, x = piuM(da, -n), y = corso ? piuM(oggi, -n) : piuG(da, -1), era = somma(fra(x, y)); if (era && x >= iniM(prima)) conf = { era, ora: corso ? somma(fra(da, oggi)) : tot, da: x, corso }; }
+    const m0 = da > prima ? da : prima, m1 = a < fine ? a : fine, mesi = m0 <= m1 ? nM(m1) - nM(m0) + 1 : 0;
+    return { per, rif, da, a, passi, passo, col: [...col.values()], sel, tot, n: una.size, conf, cp: S.some(m => cpOk(m.cp)), mesi, media: !sel && mesi > 1 ? Math.round(tot / mesi) : 0, indietro: !!n && da > prima, avanti: !!n && a < fine, senza: T.filter(r => !r.d).length,
+      cat: raccogli(r => [[r.k, r.x]], k => CAT[k][0]), chi: raccogli(r => r.q, k => nomeDi(c, k)),
+      righe: [...una.values()].sort((x, y) => perData(y.m, x.m)) };
+  }
+  // spese che tornano: stessa descrizione (senza numeri e nomi dei mesi) in almeno tre mesi diversi, circa una volta al mese o meno.
+  // manca: di solito a questo punto c'è già
+  const MESI = 'gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre gen feb mar apr mag giu lug ago set ott nov dic'.split(' ');
+  const chiaveDesc = (s) => (piega(s || '').match(/\p{L}+/gu) || []).filter(w => !MESI.includes(w)).join(' ');
+  function ricorrenti(c, oggi) { // quelle che entrano già da sole non ci sono
+    const g = new Map(), sole = new Set(regole(c).map(r => chiaveDesc(r.m.desc)));
+    for (const m of movimenti(c)) { const d = m.tipo !== 'versa' && datata(m.data); if (!d || d > oggi) continue; const k = chiaveDesc(m.desc); if (k && !sole.has(k)) g.has(k) ? g.get(k).push(m) : g.set(k, [m]); }
+    const out = [];
+    for (const L of g.values()) {
+      const mesi = [...new Set(L.map(m => nM(m.data)))].sort((x, y) => x - y); if (mesi.length < 3 || L.length > mesi.length * 1.5) continue;
+      const salti = mesi.slice(1).map((x, i) => x - mesi[i]).sort((x, y) => x - y), ogni = salti[salti.length >> 1], da = nM(oggi) - mesi[mesi.length - 1]; if (da > ogni * 2) continue; // finita
+      const m = L.sort(perData)[L.length - 1]; out.push({ m, ogni, media: Math.round(L.reduce((s, x) => s + valore(c, x), 0) / L.length), manca: da >= ogni && piuM(m.data, ogni) <= oggi });
+    }
+    return out.sort((x, y) => y.manca - x.manca || y.media - x.media || perId(x.m, y.m));
+  }
+
+  // ---------- ricorrenti che entrano da sole ----------
+  // una regola: ogni quanti mesi (ogni), da quando (dal, la prima volta), il giorno del mese (g), il movimento da ripetere (m)
+  // e, se copre dei mesi, quanti (n) e a partire da quale rispetto a quello della data (s: -1 è il mese prima)
+  const OGNI = [1, 2, 3, 4, 6, 12], RIPETE = ['tipo', 'imp', 'val', 'da', 'desc', 'div', 'per', 'quote', 'pesi', 'cat'];
+  const regole = (c) => (c.ric || []).filter(r => !r.del);
+  const alGiorno = (mese, g) => piuM(mese + '-' + String(g).padStart(2, '0'), 0); // il 31 diventa l'ultimo del mese
+  const idRic = (r, d) => `rc-${r.id}-${d.slice(0, 4)}${d.slice(5, 7)}`;
+  const volte = (r, da, a) => { const L = []; for (let i = Math.max(0, Math.ceil((nM(da) - nM(r.dal)) / r.ogni)); ; i++) { const d = alGiorno(piuM(iniM(r.dal), i * r.ogni).slice(0, 7), r.g); if (d > a) return L; if (d >= da && d >= r.dal) L.push(d); } };
+  // la prossima volta che tocca, saltando quelle già entrate
+  const prossima = (c, r, oggi) => volte(r, oggi > r.dal ? oggi : r.dal, piuM(oggi > r.dal ? oggi : r.dal, r.ogni * 3)).find(d => !c.mov.some(m => m.id === idRic(r, d))) || '';
+  // il movimento di una regola per quella data, o niente se non si può: manca chi paga, una parte scritta a mano, il cambio
+  function daRegola(c, r, d) {
+    const m = JSON.parse(JSON.stringify(r.m)), ci = (id) => c.persone.some(p => p.id === id && !p.del);
+    if (!ci(m.da) || !cambioDi(c, m.val)) return null;
+    if (m.div === 'importi' ? !Object.keys(quoteDi(m)).every(ci) : !(m.per = m.per.filter(ci)).length) return null;
+    // le ore vengono dai dati: due telefoni che la inseriscono insieme scrivono la stessa cosa. u è l'ora della regola: se le regole sono due versioni, vale il movimento della più recente
+    return { ...m, id: idRic(r, d), c: Math.max(msDi(d), r.u || 0), u: r.u || 0, data: d, rc: r.id, ...(r.aut && { aut: r.aut }), ...(r.cp && m.tipo !== 'versa' && { cp: { da: piuM(iniM(d), r.cp.s).slice(0, 7), n: r.cp.n } }) };
+  }
+  // mette nel conto quello che tocca fino a oggi, e lo scrive nel Registro. Ogni volta ha il suo id: non entra due volte, e una eliminata non torna.
+  // Non si recupera più di due anni, e oltre 100 regole le altre non entrano: un conto guasto non deve bloccare il telefono. Torna i movimenti nuovi
+  const MAXRIC = 100;
+  function inserisci(c, oggi) {
+    const nuovi = []; if (c.stato === 'chiuso' || !(c.ric || []).length) return nuovi;
+    const ci = new Set(c.mov.map(m => m.id));
+    for (const r of regole(c).sort(perId).slice(0, MAXRIC)) if (!r.ferma) for (const d of volte(r, piuM(oggi, -24), oggi)) {
+      if (ci.has(idRic(r, d))) continue;
+      const m = daRegola(c, r, d); if (!m) break;
+      const v = { m: istanza(c, m) }; ci.add(m.id); c.mov.push(m); nuovi.push(m); c.log.push({ id: m.id, t: m.c, a: 'romana', x: frase('auto', v), k: 'auto', v });
+    }
+    if (nuovi.length) c.log.sort((a, b) => a.t - b.t || perId(a, b));
+    return nuovi;
+  }
+  // unendo due copie: quello che una copia rimasta indietro ha inserito dopo che la regola era cambiata, e nessuno ha toccato, segue la regola nuova o esce.
+  // Il giorno di margine è per i fusi orari
+  function riallinea(c) {
+    for (const r of c.ric || []) { const k = `rc-${r.id}-`;
+      c.mov.forEach((m, i) => {
+        if (m.del || !m.id.startsWith(k) || !((m.u || 0) < (r.u || 0)) || !datata(m.data) || m.id !== idRic(r, m.data) || m.c !== msDi(m.data) || m.c <= r.u + 864e5) return;
+        const n = !r.del && !r.ferma && volte(r, m.data, m.data).length ? daRegola(c, r, m.data) : null;
+        c.mov[i] = n ? { ...n, ...(m.foto && { foto: m.foto }), ...(m.fu && { fu: m.fu }) } : { ...m, del: true, u: r.u };
+      }); }
+  }
+  // una regola nata da un movimento: la prossima volta è la prima dopo di lui, da oggi in poi
+  function regolaDa(m, ogni, oggi, t) {
+    const d = datata(m.data) || oggi, r = { id: uid(), c: t, u: t, ogni, g: +d.slice(8), m: Object.fromEntries(RIPETE.filter(k => m[k] !== undefined && m[k] !== null).map(k => [k, JSON.parse(JSON.stringify(m[k]))])) };
+    if (m.cp) r.cp = { n: m.cp.n, s: nM(m.cp.da) - nM(d) };
+    let i = 1; while (alGiorno(piuM(iniM(d), i * ogni).slice(0, 7), r.g) < oggi) i++;
+    r.dal = alGiorno(piuM(iniM(d), i * ogni).slice(0, 7), r.g); return r;
   }
 
   // ---------- unione di due copie dello stesso conto ----------
@@ -348,13 +464,14 @@ const P = (() => {
     const y = { id: c.id, creato: c.creato, cambi: c.cambi || {}, uf: {} }, per = (L) => [...(L || [])].sort(perId);
     for (const k of CAMPI) { y[k] = c[k]; y.uf[k] = (c.uf || {})[k] || 0; }
     for (const k of ['persone', 'mov', 'prop', 'log']) y[k] = per(c[k]);
+    if (c.ric?.length) y.ric = per(c.ric);
     const s = canonico(y); let a = 0xdeadbeef, b = 0x41c6ce57;
     for (let i = 0; i < s.length; i++) { const ch = s.charCodeAt(i); a = Math.imul(a ^ ch, 2654435761); b = Math.imul(b ^ ch, 1597334677); }
     a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
     return (a >>> 0).toString(36) + '.' + (b >>> 0).toString(36) + '.' + s.length.toString(36);
   }
   // l'ora più recente scritta nel conto: una modifica nuova viene sempre dopo, anche con orologi diversi
-  const ultimaOra = (c) => [c.persone, c.mov, c.prop || [], c.log].reduce((a, L) => L.reduce((b, x) => Math.max(b, x.u || 0, x.fu || 0, x.t || 0), a), Math.max(c.creato || 0, ...Object.values(c.uf || {}), ...Object.values(c.cambi || {}).map(x => x.u || 0)));
+  const ultimaOra = (c) => [c.persone, c.mov, c.prop || [], c.ric || [], c.log].reduce((a, L) => L.reduce((b, x) => Math.max(b, x.u || 0, x.fu || 0, x.t || 0), a), Math.max(c.creato || 0, ...Object.values(c.uf || {}), ...Object.values(c.cambi || {}).map(x => x.u || 0)));
   // fra due copie della stessa cosa vince la più recente; a pari ora vince la stessa su ogni telefono. Una proposta approvata è già nei conti: non torna rifiutata
   const vince = (x, y) => (y.stato === 'ok') !== (x.stato === 'ok') ? x.stato === 'ok' : (x.u || 0) !== (y.u || 0) ? (x.u || 0) > (y.u || 0) : canonico(x) > canonico(y);
   // la foto di un movimento ha la sua ora (fu): chi cambia la descrizione non riporta indietro la foto, e viceversa
@@ -362,6 +479,11 @@ const P = (() => {
     const nudo = ({ foto, fu, ...m }) => m, f = (m) => canonico([m.foto || '']), w = vince(nudo(x), nudo(y)) ? x : y, l = w === x ? y : x, d = (l.fu || 0) - (w.fu || 0);
     if (!(d > 0 || (!d && f(l) > f(w)))) return { ...w };
     const z = nudo(w); if (l.foto) z.foto = l.foto; if (l.fu) z.fu = l.fu; return z;
+  };
+  // il segno del telefono di una proposta non si perde se una delle due copie è passata da un'app che non lo conosce
+  const conSegno = (x, y) => {
+    const nudo = ({ fk, ...p }) => p, a = nudo(x), b = nudo(y), w = vince(a, b) ? x : y, l = w === x ? y : x, fk = canonico(a) === canonico(b) && x.fk && y.fk ? (x.fk > y.fk ? x.fk : y.fk) : w.fk || l.fk;
+    return fk ? { ...w, fk } : w;
   };
   function unisci(loc, inc) {
     const pr = { nuove: 0, ok: 0, no: 0 }; // proposte arrivate in attesa, proposte che risultano decise
@@ -376,36 +498,55 @@ const P = (() => {
       if (ti > (c.uf[k] || 0) || (ti === (c.uf[k] || 0) && canonico(inc[k]) > canonico(c[k]))) { c[k] = inc[k]; c.uf[k] = ti; }
     }
     for (const [v, x] of Object.entries(inc.cambi || {})) { const y = c.cambi && Object.hasOwn(c.cambi, v) && c.cambi[v]; if (!y || ultimoCambio(x, y) > 0) segnaCambio(c, v, x.x, x.u); }
-    for (const key of ['persone', 'mov', 'prop']) { // le proposte si uniscono come i movimenti: per id, vince la più recente
+    for (const key of ['persone', 'mov', 'prop', 'ric']) { // le proposte si uniscono come i movimenti: per id, vince la più recente
       const map = new Map((c[key] || []).map(x => [x.id, x]));
       for (const x of inc[key] || []) {
         const y = map.get(x.id);
         if (!y) { map.set(x.id, { ...x }); if (key === 'mov' && !x.del) nuovi++; }
         else if (key === 'mov') { const z = insieme(x, y); if (canonico(z) !== canonico(y)) { map.set(x.id, z); agg++; } }
-        else if (vince(x, y)) map.set(x.id, { ...x });
+        else map.set(x.id, key === 'prop' ? conSegno(x, y) : vince(x, y) ? { ...x } : y);
       }
-      if (key !== 'prop' || map.size) c[key] = [...map.values()];
+      if (['persone', 'mov'].includes(key) || map.size) c[key] = [...map.values()];
     }
     const lm = new Map(c.log.map(l => [l.id, l]));
     (inc.log || []).forEach(l => { const y = lm.get(l.id); if (!y || canonico(l) > canonico(y)) lm.set(l.id, l); });
     c.log = [...lm.values()].sort((a, b) => a.t - b.t || perId(a, b));
-    const { uniti } = sistema(c);
+    const { uniti } = sistema(c); riallinea(c);
     for (const p of c.prop || []) if (!p.del) {
       const y = (loc.prop || []).find(x => x.id === p.id);
       if (p.stato === 'attesa' ? !y || y.stato !== 'attesa' || JSON.stringify([y.mov, y.per, y.rif]) !== JSON.stringify([p.mov, p.per, p.rif]) : (y ? y.stato === 'attesa' : (inc.prop || []).some(x => x.id === p.id && x.stato === 'attesa'))) pr[p.stato === 'attesa' ? 'nuove' : p.stato]++;
     }
     return { c, nuovi, agg, uniti, pr };
   }
+  // le proposte già decise non devono riempire il conto: restano le più recenti, le stesse su ogni telefono. Quelle in attesa non si toccano
+  const DECISE = 500, PESO_DECISE = 100000, ATTESA = 300, PESO_ATTESA = 150000; // quante e quanti caratteri
+  function sfoltisci(c) {
+    if (!(c.prop || []).some(p => p.del || p.stato !== 'attesa')) return c;
+    let n = 0, peso = 0; const via = new Set();
+    for (const p of c.prop.filter(p => p.del || p.stato !== 'attesa').sort((a, b) => (b.u || 0) - (a.u || 0) || perId(a, b))) {
+      if (++n > DECISE) { via.add(p.id); continue; }
+      const k = JSON.stringify(p).length; if (peso + k <= PESO_DECISE || p.del || p.stato === 'ok') { peso += k; continue; }
+      p.del = true; p.u = (p.u || 0) + 1; p.nota = ''; for (const x of ['mov', 'cambio', 'pers']) delete p[x]; // una rifiutata pesante resta come segno: se sparisse, potrebbe tornare in attesa
+      peso += JSON.stringify(p).length;
+    }
+    if (via.size) c.prop = c.prop.filter(p => !via.has(p.id));
+    return c;
+  }
   // le proposte arrivate nella cassetta del servizio, viste da chi modifica. Chi partecipa può solo proporre e ritirare:
-  // ciò che è già deciso non si tocca, e l'ora non può essere nel futuro
-  function cassetta(c, L, adesso) {
+  // ciò che è già deciso non si tocca, e l'ora non può essere nel futuro. Una proposta la cambia o la ritira solo il telefono che l'ha fatta (fk).
+  // In fuori vanno i codici di quelle che per ora non entrano: troppe in attesa insieme
+  function cassetta(c, L, adesso, fuori = []) {
+    const att = inAttesa(c); let n = att.length, peso = att.reduce((s, p) => s + JSON.stringify(p).length, 0);
     for (const x0 of L) {
       const x = { ...x0, c: Math.min(x0.c, adesso), u: Math.min(x0.u, adesso) }, y = (c.prop || []).find(p => p.id === x.id);
       delete x.chi; delete x.nota; x.nota = '';
-      if (!y) { if (x.del || x.stato !== 'attesa' || (c.prop || []).length >= MAX_PROP) continue; if (c.noprop) { x.stato = 'no'; x.nota = 'Proposte spente'; x.u++; } (c.prop = c.prop || []).push(x); }
-      else if (y.del || y.stato === 'ok') continue;
+      if (!y) { if (x.del || x.stato !== 'attesa') continue; if (!c.noprop && (++n > ATTESA || (peso += JSON.stringify(x).length) > PESO_ATTESA)) { fuori.push(x.id); continue; } if (c.noprop) { x.stato = 'no'; x.nota = FISSI.spente; x.u++; } (c.prop = c.prop || []).push(x); }
+      else if (y.del || y.stato === 'ok' || (y.fk && x.fk !== y.fk)) continue;
       else if (x.del) { y.del = true; y.u = Math.max(x.u, y.u + 1); delete y.mov; }
-      else if (y.stato === 'attesa' && x.stato === 'attesa' && x.u > y.u) c.prop[c.prop.indexOf(y)] = x;
+      else if (y.stato === 'attesa' && x.stato === 'attesa' && x.u > y.u) { // anche chi allunga una proposta già entrata resta sotto il tetto
+        const d = JSON.stringify(x).length - JSON.stringify(y).length; if (d > 0 && peso + d > PESO_ATTESA) { fuori.push(x.id); continue; }
+        peso += d; c.prop[c.prop.indexOf(y)] = x;
+      }
     }
     sistema(c); return c;
   }
@@ -450,13 +591,13 @@ const P = (() => {
     if (!!a.noprop !== !!b.noprop) voci.push(b.noprop ? 'Proposte spente' : 'Proposte riaccese');
     if ((a.tiene || '') !== (b.tiene || '')) voci.push(b.tiene ? `La cassa la tiene ${nomeDi(b, b.tiene)}` : 'La cassa resta senza un nome');
     if ((a.icona || '') !== (b.icona || '')) voci.push('Icona del conto cambiata');
+    for (const x of b.ric || []) { const y = regole(a).find(z => z.id === x.id); if (!x.del && !y) voci.push(`Ricorrente: ${etichetta(x.m)}, ${testoOgni(x.ogni)}`); else if (y && x.del) voci.push(`Non più ricorrente: ${etichetta(y.m)}`); else if (y && canonico(x) !== canonico(y)) voci.push(`Ricorrente cambiata: ${etichetta(x.m)}`); }
     return { nuovi, cambiati, tolti, voci };
   }
 
   // controlla un conto ricevuto da un link o da un file: torna una copia pulita, o null se non è un conto
   // chi paga e chi divide devono essere fra le persone del conto (anche tolte)
   const conosce = (c, m) => [m.da, ...(m.per || []), ...Object.keys((m.div === 'importi' && m.quote) || {}).filter(k => m.quote[k])].every(id => c.persone.some(p => p.id === id));
-  const MAX_PROP = 1000; // proposte tenute in un conto, comprese quelle decise
   const idOk = (s) => typeof s === 'string' && !(s in {}) && /^[a-z0-9][\w-]{0,99}$/i.test(s);
   const troppoNuovo = (x) => !!x && x.v > VD; // conto di una versione che questa app non conosce: meglio rifiutarlo che leggerlo male
   function controlla(x) {
@@ -477,6 +618,8 @@ const P = (() => {
       if (y.div === 'importi' && y.quote && Object.entries(y.quote).reduce((a, [k, v]) => a + (spesa && k === CASSA ? NaN : v), 0) !== m.imp) { y.div = 'uguale'; y.quote = null; }
       if (!m.val || (x.valuta && m.val === sigla(valuta))) { if (m.val === undefined) delete y.val; else y.val = null; } // null in una modifica proposta: si torna alla valuta del conto
       if (m.cat && !(typeof m.cat === 'string' && Object.hasOwn(CAT, m.cat))) delete y.cat;
+      if (!cpOk(m.cp) || !spesa) { if (m.cp === null) y.cp = null; else delete y.cp; } else y.cp = { da: m.cp.da, n: m.cp.n }; // null in una modifica proposta: torna il mese della data
+      if (!idOk(m.rc)) delete y.rc;
       if (m.fu !== undefined) { y.fu = num(m.fu); if (!y.fu) delete y.fu; }
       if (!idOk(m.foto) && m.foto !== null) delete y.foto; // null in una modifica proposta: la foto si toglie
       delete y.ok; if (!idOk(y.aut)) delete y.aut; // ok: la vecchia spunta a mano, non serve più
@@ -490,7 +633,7 @@ const P = (() => {
     const uf = {}; for (const k in x.uf || {}) uf[k] = num(x.uf[k]);
     const pagOk = (m) => movOk(m) && idOk(m.id) && m.id.startsWith('pg-') && m.tipo === 'versa' && m.pg === true && !m.val && !m.del && Array.isArray(m.per) && m.per.length === 1 && idOk(m.per[0]) && m.per[0] !== m.da;
     // di una proposta si tiene solo quello che serve: arriva da chi può proporre, non da chi può scrivere
-    const CAMPI = ['id', 'tipo', 'imp', 'val', 'da', 'desc', 'data', 'div', 'per', 'quote', 'pesi', 'cat', 'foto', 'c', 'u'], soli = (m) => Object.fromEntries([...CAMPI, ...(m.pg === true ? ['pg'] : [])].filter(k => m[k] !== undefined).map(k => [k, m[k]]));
+    const CAMPI = ['id', 'tipo', 'imp', 'val', 'da', 'desc', 'data', 'div', 'per', 'quote', 'pesi', 'cat', 'foto', 'cp', 'c', 'u'], soli = (m) => Object.fromEntries([...CAMPI, ...(m.pg === true ? ['pg'] : [])].filter(k => m[k] !== undefined).map(k => [k, m[k]]));
     const TIPI = ['nuova', 'modifica', 'elimina', 'pagato'], persOk = (q) => !!q && idOk(q.id) && q.id !== CASSA && !!chiaveNome(q.nome) && !vietato(q.nome), pers1 = (q) => ({ id: q.id, nome: str(q.nome, 30).trim() });
     const prop = (Array.isArray(x.prop) ? x.prop : []).filter(p => p && idOk(p.id) && (!p.mov || !p.mov.val || valOk(p.mov.val)) && (p.tipo === 'persona' ? persOk(p.per) : p.del ? TIPI.includes(p.tipo) : p.stato === 'ok' ? TIPI.includes(p.tipo) && idOk(p.rif) : p.tipo === 'nuova' ? movOk(p.mov) && idOk(p.mov.id) : p.tipo === 'pagato' ? pagOk(p.mov) : idOk(p.rif) && (p.tipo === 'elimina' || (p.tipo === 'modifica' && movOk(p.mov)))))
       .map(p => {
@@ -498,25 +641,33 @@ const P = (() => {
         if (p.tipo === 'persona') y.per = pers1(p.per); else if (idOk(p.rif)) y.rif = p.rif;
         if (y.stato !== 'ok' && !p.del && ['nuova', 'modifica', 'pagato'].includes(p.tipo)) { y.mov = mov1(soli(p.mov)); if (p.tipo !== 'pagato') delete y.mov.pg; if (y.mov.val && p.cambio && p.cambio.v === y.mov.val && cambioOk(p.cambio.x)) y.cambio = { v: y.mov.val, x: p.cambio.x }; const L = (Array.isArray(p.pers) ? p.pers : []).filter(persOk).map(pers1); if (L.length) y.pers = L; }
         for (const k of ['da', 'chi']) if (idOk(p[k])) y[k] = p[k];
+        if (/^[0-9a-f]{32}$/.test(p.fk)) y.fk = p.fk; // impronta del telefono che l'ha mandata
         if (p.del) y.del = true;
         return y;
+      });
+    const ric = (Array.isArray(x.ric) ? x.ric : []).filter(r => r && idOk(r.id) && r.id.length <= 60 && OGNI.includes(r.ogni) && datata(giorno(r.dal)) && Number.isInteger(r.g) && r.g > 0 && r.g < 32 && movOk(r.m) && conosce(x, r.m) && (!r.m.val || valOk(r.m.val)))
+      .map(r => {
+        const m = mov1(Object.fromEntries(RIPETE.filter(k => r.m[k] !== undefined && r.m[k] !== null).map(k => [k, r.m[k]]))); for (const k of ['c', 'u', 'data']) delete m[k];
+        const y = { id: r.id, c: num(r.c), u: num(r.u), ogni: r.ogni, g: r.g, dal: r.dal, m }; if (r.cp && Number.isInteger(r.cp.n) && r.cp.n > 0 && r.cp.n <= 24 && Number.isInteger(r.cp.s) && Math.abs(r.cp.s) <= 36) y.cp = { n: r.cp.n, s: r.cp.s };
+        if (idOk(r.aut)) y.aut = r.aut; for (const k of ['ferma', 'del']) if (r[k]) y[k] = true; return y;
       });
     const k = { ...x, v: x.v > 1 ? x.v : 1, uf, nome: str(x.nome, 60) || 'Conto', valuta, arr: [1, 10, 50, 100].includes(x.arr) ? x.arr : 1,
       stato: x.stato === 'chiuso' ? 'chiuso' : 'aperto', creato: num(x.creato),
       persone: x.persone.map(p => { const y = { ...p, nome: p.id === CASSA ? 'Cassa' : str(p.nome, 30) || '?', u: num(p.u) }; if (!idOk(y.in)) delete y.in; delete y.ap; return y; }),
       mov: x.mov.map(mov1),
-      log: (Array.isArray(x.log) ? x.log : []).filter(l => l && idOk(l.id)).map(l => { const y = { ...l, t: num(l.t), a: str(l.a, 30), x: str(l.x, 600) }; if (!idOk(y.q)) delete y.q; return y; }) };
+      log: (Array.isArray(x.log) ? x.log : []).filter(l => l && idOk(l.id)).map(l => { const y = { ...l, t: num(l.t), a: str(l.a, 30), x: str(l.x, 600) }; if (!idOk(y.q)) delete y.q; if (!(typeof y.k === 'string' && y.k.length <= 20 && y.v && typeof y.v === 'object' && JSON.stringify(y.v).length <= 6000)) { delete y.k; delete y.v; } return y; }) };
     if (!idOk(k.tiene)) delete k.tiene;
     if (x.noprop) k.noprop = true; else delete k.noprop;
     if (Object.keys(cambi).length) k.cambi = cambi; else delete k.cambi;
     delete k.ex; // i link rinnovati della 0.5 e della 0.6: ora li gestisce il servizio
     if (prop.length) k.prop = prop; else delete k.prop;
+    if (ric.length) k.ric = ric; else delete k.ric;
     // un id conta una volta sola, e la stessa su ogni telefono
-    for (const n of ['persone', 'mov', 'prop', 'log']) if (k[n] && new Set(k[n].map(y => y.id)).size < k[n].length) { const m = new Map(); for (const y of k[n]) { const z = m.get(y.id); m.set(y.id, !z ? y : n === 'mov' ? insieme(y, z) : vince(y, z) ? y : z); } k[n] = [...m.values()]; }
+    for (const n of ['persone', 'mov', 'prop', 'ric', 'log']) if (k[n] && new Set(k[n].map(y => y.id)).size < k[n].length) { const m = new Map(); for (const y of k[n]) { const z = m.get(y.id); m.set(y.id, !z ? y : n === 'mov' ? insieme(y, z) : vince(y, z) ? y : z); } k[n] = [...m.values()]; }
     return k;
   }
   // una proposta arrivata dalla cassetta: torna pulita, o null
-  const controllaProposta = (p) => { const k = controlla({ id: 'x', mov: [], persone: [], prop: [p] }), y = k && k.prop ? k.prop[0] : null; return y && JSON.stringify(y).length <= 12000 ? y : null; }; // più grande di così non è una spesa
+  const controllaProposta = (p) => { const k = controlla({ id: 'x', mov: [], persone: [], prop: [p] }), y = k && k.prop ? k.prop[0] : null; return y && JSON.stringify(y).length <= 12000 && !(y.tipo === 'nuova' && y.mov && y.mov.id.startsWith('rc-')) ? y : null; }; // più grande di così non è una spesa. Gli id rc- sono delle ricorrenti: occupandone uno, quella vera non entrerebbe
 
   // ---------- proposte con approvazione ----------
   // una proposta resta in attesa e non entra nei saldi; chi approva la applica ai movimenti, oppure la rifiuta
@@ -577,7 +728,7 @@ const P = (() => {
       m = JSON.parse(JSON.stringify(m)); if (alias.size) sposta(m, alias);
       const pr = { c: p.c, u: t }; if (p.da) pr.da = p.da; if (chi) pr.chi = chi;
       if (!m.val || sigla(m.val) === sigla(c.valuta)) m.val = undefined;
-      if (p.tipo === 'modifica') { const o = riferito(c, p), era = o.foto || ''; Object.assign(o, m, { u: t, pr }); if (!o.val) delete o.val; if (!o.foto) delete o.foto; if ((o.foto || '') !== era) o.fu = t; }
+      if (p.tipo === 'modifica') { const o = riferito(c, p), era = o.foto || ''; Object.assign(o, m, { u: t, pr }); if (!o.val) delete o.val; if (!o.cp) delete o.cp; if (!o.foto) delete o.foto; if ((o.foto || '') !== era) o.fu = t; }
       else if (!c.mov.some(x => x.id === m.id)) c.mov.push({ ...m, c: p.c || t, u: t, ...(m.foto && { fu: t }), ...(p.da && { aut: p.da }), pr });
     }
     sistema(c); // se la proposta usa una persona tolta, o la Cassa spenta, tornano attive
@@ -595,9 +746,9 @@ const P = (() => {
   }
   // chiudendo il conto le proposte in attesa si rifiutano, tranne i pagamenti segnati come fatti: torna quante sono
   const daRifiutare = (c) => inAttesa(c).filter(p => p.tipo !== 'pagato');
-  function rifiutaTutte(c, chi, t) {
+  function rifiutaTutte(c, chi, t, nota = FISSI.chiuso) {
     const L = daRifiutare(c);
-    for (const p of L) { p.stato = 'no'; p.nota = 'Conto chiuso'; p.u = t || (p.u || 0) + 1; if (chi) p.chi = chi; }
+    for (const p of L) { p.stato = 'no'; p.nota = nota; p.u = t || (p.u || 0) + 1; if (chi) p.chi = chi; }
     return L.length;
   }
   // l'effetto di una proposta prima di decidere: il conto come sarebbe, e il confronto con quello di adesso
@@ -606,8 +757,12 @@ const P = (() => {
     if (!applica(d, JSON.parse(JSON.stringify(p)), null, (p.u || 0) + 1)) return null;
     return { ...confronto(c, d), dopo: d, dif: p.tipo === 'modifica' ? differenze(conPersone(c, p), o, m) : '', entra: persone(d).filter(x => !persone(c).some(y => y.id === x.id)).map(x => x.nome) };
   }
-  // versione dei dati: 4 con altre valute o pagamenti segnati da chi partecipa; 3 con proposte o proposte spente; 2 con la sola Cassa; 1 per tutto il resto
-  const versione = (c) => c.cambi || c.mov.some(m => m.val) || (c.prop || []).some(p => p.tipo === 'pagato' || (p.mov && p.mov.val)) ? 4 : c.noprop || (c.prop || []).length || c.mov.some(m => m.pr) ? 3 : haCassa(c) ? 2 : 1;
+  // una proposta che dice di essere di una persona: 'altro' se non arriva da un telefono da cui ne è già stata approvata una, 'dubbio' se non ce ne sono di approvate ma ne arrivano da telefoni diversi
+  const estranea = (c, p) => { const L = p.da ? proposte(c).filter(x => x.id !== p.id && x.da === p.da && x.fk) : [], ok = L.filter(x => x.stato === 'ok'); return ok.length ? (ok.some(x => x.fk === p.fk) ? '' : 'altro') : L.some(x => x.fk !== p.fk) ? 'dubbio' : ''; };
+  // versione dei dati: 6 con delle ricorrenti che entrano da sole, o una proposta che dice i mesi coperti; 5 con una categoria della casa scelta a mano, che le versioni prima butterebbero; 4 con altre valute o pagamenti segnati da chi partecipa; 3 con proposte o proposte spente; 2 con la sola Cassa; 1 per tutto il resto
+  const nuovaCat = (m) => !!m && !!m.cat && DELLA_CASA.includes(m.cat);
+  const versioneProp = (p) => p.mov && p.mov.cp !== undefined ? 6 : nuovaCat(p.mov) ? 5 : 4;
+  const versione = (c) => c.ric?.length || (c.prop || []).some(p => p.mov && p.mov.cp !== undefined) ? 6 : c.mov.some(nuovaCat) || (c.prop || []).some(p => nuovaCat(p.mov)) ? 5 : c.cambi || c.mov.some(m => m.val) || (c.prop || []).some(p => p.tipo === 'pagato' || (p.mov && p.mov.val)) ? 4 : c.noprop || (c.prop || []).length || c.mov.some(m => m.pr) ? 3 : haCassa(c) ? 2 : 1;
 
   // ---------- categorie ----------
   // nome a schermo, parole chiave, parole deboli (valgono solo se non c'è altro)
@@ -628,9 +783,22 @@ const P = (() => {
     acquisti: ['Acquisti', 'vestiti scarpe maglietta magliette libro libri souvenir abbigliamento negozio', 'acquisto acquisti shopping'],
     regalo: ['Regalo', 'regalo regali bomboniera fiori compleanno'],
     salute: ['Salute', 'farmacia farmaci medicina medicine medico dottore dentista cerotti'],
-    casa: ['Casa', 'affitto bolletta bollette condominio luce gas internet pulizie detersivo detersivi mobili arredamento idraulico elettricista', 'casa'],
+    affitto: ['Affitto', 'affitto affitti mutuo caparra locazione', 'canone'],
+    condominio: ['Condominio', 'condominio condominiale condominiali ascensore portineria'],
+    bollette: ['Bollette', 'utenza utenze', 'bolletta bollette'],
+    luce: ['Luce', 'luce elettricita elettrica corrente', 'enel'],
+    gas: ['Gas', 'gas riscaldamento teleriscaldamento'],
+    acqua: ['Acqua', 'acquedotto idrica idrico'],
+    internet: ['Internet', 'internet wifi fibra adsl modem telefono telefonia'],
+    pulizie: ['Pulizie', 'pulizie pulizia detersivo detersivi lavanderia'],
+    riparazioni: ['Riparazioni', 'idraulico elettricista caldaia manutenzione riparazione riparazioni fabbro imbianchino muratore tecnico spurgo'],
+    arredo: ['Arredo', 'mobili mobile arredamento arredo lavatrice lavastoviglie frigorifero materasso divano lampada ikea'],
+    tasse: ['Tasse', 'tari tasse tassa imu rifiuti rai bollo'],
+    abbonamenti: ['Abbonamenti', 'abbonamento abbonamenti netflix spotify disney dazn'],
+    casa: ['Casa', '', 'casa'],
     altro: ['Altro', '']
   };
+  const DELLA_CASA = ['affitto', 'condominio', 'bollette', 'luce', 'gas', 'acqua', 'internet', 'pulizie', 'riparazioni', 'arredo', 'tasse', 'abbonamenti'];
   const FORTI = {}, DEBOLI = {};
   for (const k in CAT) { CAT[k][1].split(' ').forEach(w => FORTI[w] = k); (CAT[k][2] || '').split(' ').forEach(w => DEBOLI[w] = k); }
   delete FORTI['']; delete DEBOLI[''];
@@ -638,6 +806,7 @@ const P = (() => {
   function categoria(desc) {
     const w = piega(desc || '').match(/[a-z]+/g) || [];
     const trova = (M) => { const x = w.find(y => Object.hasOwn(M, y)); return x && M[x]; };
+    if (w.includes('acqua') && w.some(x => ['bolletta', 'bollette', 'utenza'].includes(x))) return 'acqua'; // da sola è una bottiglia
     return trova(FORTI) || trova(DEBOLI) || 'altro';
   }
   const catDi = (m) => m.cat || categoria(m.desc);
@@ -649,31 +818,75 @@ const P = (() => {
     if (!fuori.length) return '';
     return fuori.length < per.length ? 'tranne ' + n(fuori) : 'per ' + n(per);
   }
-  function differenze(c, a, b) {
-    const L = [], v = b.tipo === 'versa';
-    const dif = (et, x, y, coda = '') => { if (x !== y) L.push(`${et} ${x || '-'} → ${y || '-'}${coda}`); };
-    const div = { uguale: 'uguale', quote: 'a quote', importi: 'a importi' };
-    const chi = (m) => m.div === 'importi' && m.quote ? Object.keys(m.quote).filter(k => m.quote[k]) : m.per || [];
-    const tra = (m) => m.tipo === 'versa' ? chi(m).map(k => nomeDi(c, k)).join(', ') : perTesto(c, chi(m)) || 'tutti';
-    const parti = (m) => JSON.stringify(Object.entries((m.div === 'importi' ? m.quote : m.div === 'quote' ? m.pesi : null) || {}).sort());
-    dif('tipo', a.tipo === 'versa' ? 'versamento' : 'spesa', v ? 'versamento' : 'spesa');
-    dif(v ? 'nota' : 'descrizione', a.desc || '', b.desc || '');
-    if ((a.val || '') === (b.val || '')) dif('importo', fmt(a.imp), fmt(b.imp), ' ' + (b.val || c.valuta || '€')); else dif('importo', originale(c, a), originale(c, b));
-    dif(v ? 'da' : 'pagato da', nomeDi(c, a.da), nomeDi(c, b.da));
-    dif(v ? 'a' : 'divisa', tra(a), tra(b));
-    dif('divisione', div[a.div || 'uguale'], div[b.div || 'uguale']);
-    if ((a.div || 'uguale') === (b.div || 'uguale') && parti(a) !== parti(b)) L.push(b.div === 'quote' ? 'quote cambiate' : 'parti cambiate');
-    dif('data', dataIt(a.data), dataIt(b.data));
-    if ((a.cat || '') !== (b.cat || '')) L.push('icona cambiata');
-    if ((a.foto || '') !== (b.foto || '')) L.push(!a.foto ? 'foto aggiunta' : b.foto ? 'foto cambiata' : 'foto tolta');
-    return L.join('; ');
+  // cosa cambia fra due versioni di un movimento, come dati: k dice il campo, a e b il prima e il dopo. La frase la scrive testoDif
+  function differenzeV(c, a, b) {
+    const L = [], v = b.tipo === 'versa' ? 1 : 0, uguali = (x, y) => canonico(x) === canonico(y);
+    const dif = (k, x, y, altro) => { if (!uguali(x, y)) L.push({ k, a: x, b: y, ...altro }); };
+    const chi = (m) => m.div === 'importi' && m.quote ? Object.keys(m.quote).filter(k => m.quote[k]) : m.per || [], nomi = (L) => L.map(k => nomeDi(c, k));
+    const tra = (m) => { const per = chi(m), fuori = persone(c).filter(p => !per.includes(p.id)); return m.tipo === 'versa' ? { a: nomi(per) } : !fuori.length ? {} : fuori.length < per.length ? { no: fuori.map(p => p.nome) } : { per: nomi(per) }; };
+    const parti = (m) => Object.entries((m.div === 'importi' ? m.quote : m.div === 'quote' ? m.pesi : null) || {}).sort(), div = (m) => m.div || 'uguale';
+    dif('tipo', a.tipo === 'versa' ? 1 : 0, v); dif('desc', a.desc || '', b.desc || '', { v });
+    if ((a.val || '') === (b.val || '')) dif('imp', a.imp, b.imp, { val: b.val || c.valuta || '€' }); else L.push({ k: 'imp', a: a.imp, b: b.imp, va: a.val || c.valuta, vb: b.val || c.valuta });
+    dif('da', nomeDi(c, a.da), nomeDi(c, b.da), { v }); dif('tra', tra(a), tra(b), { v }); dif('div', div(a), div(b));
+    if (div(a) === div(b) && !uguali(parti(a), parti(b))) L.push({ k: b.div === 'quote' ? 'quote' : 'parti' });
+    dif('data', a.data || '', b.data || ''); dif('cp', a.cp || 0, b.cp || 0);
+    if ((a.cat || '') !== (b.cat || '')) L.push({ k: 'cat' });
+    if ((a.foto || '') !== (b.foto || '')) L.push({ k: 'foto', a: a.foto ? 1 : 0, b: b.foto ? 1 : 0 });
+    return L;
   }
-  // tipo di una voce del registro, ricavato dal testo: vale anche per le voci della 0.1
+  const differenze = (c, a, b) => testoDif(differenzeV(c, a, b));
+
+  // ---------- Registro: ogni voce è un codice (k) con i suoi valori (v) ----------
+  // La frase in italiano si scrive qui, e solo qui; resta anche nella voce (x) per le app fino alla 0.9.0, che leggono quella.
+  // Nei valori ci sono nomi, descrizioni, importi in centesimi e date: niente parole dell'app
+  const FISSI = { quota: 'Quota iniziale', chiuso: 'Conto chiuso', spente: 'Proposte spente', insieme: 'Rifiutate tutte insieme' }; // testi dell'app scritti nei dati come note o descrizioni
+  const fisso = (x) => Object.keys(FISSI).find(k => FISSI[k] === x) || '';
+  const testoOgni = (n) => n === 1 ? 'ogni mese' : n === 12 ? 'ogni anno' : `ogni ${n} mesi`;
+  const istanza = (c, m) => ({ ...(m.tipo === 'versa' ? { a: Object.keys(quoteDi(m)).map(k => nomeDi(c, k)) } : { d: m.desc || '' }), i: m.imp, val: m.val || c.valuta, da: nomeDi(c, m.da) });
+  const testoIst = (m) => m.a ? `${m.da} → ${m.a.join(', ')} ${fmtV(m.i, m.val)}` : `${m.d || 'Spesa'} ${fmtV(m.i, m.val)} (${m.da})`;
+  function testoDif(L) {
+    const D = { uguale: 'uguale', quote: 'a quote', importi: 'a importi' }, tra = (x) => x.a ? x.a.join(', ') : x.no ? 'tranne ' + x.no.join(', ') : x.per ? 'per ' + x.per.join(', ') : 'tutti';
+    const da = (et, x, y, coda = '') => `${et} ${x || '-'} → ${y || '-'}${coda}`;
+    return L.map(x => ({
+      tipo: () => da('tipo', x.a ? 'versamento' : 'spesa', x.b ? 'versamento' : 'spesa'), desc: () => da(x.v ? 'nota' : 'descrizione', x.a, x.b),
+      imp: () => x.val ? da('importo', fmt(x.a), fmt(x.b), ' ' + x.val) : da('importo', fmtV(x.a, x.va), fmtV(x.b, x.vb)), da: () => da(x.v ? 'da' : 'pagato da', x.a, x.b), tra: () => da(x.v ? 'a' : 'divisa', tra(x.a), tra(x.b)),
+      div: () => da('divisione', D[x.a], D[x.b]), quote: () => 'quote cambiate', parti: () => 'parti cambiate', data: () => da('data', dataIt(x.a), dataIt(x.b)), cp: () => da('mesi coperti', x.a && testoCp(x.a), x.b && testoCp(x.b)),
+      cat: () => 'icona cambiata', foto: () => !x.a ? 'foto aggiunta' : x.b ? 'foto cambiata' : 'foto tolta', ogni: () => da('si ripete', testoOgni(x.a), testoOgni(x.b)), dal: () => da('prossima', dataIt(x.a), dataIt(x.b)), cps: () => 'mesi coperti spostati', cpn: () => da('mesi coperti', x.a && String(x.a), x.b && String(x.b))
+    })[x.k]()).join('; ');
+  }
+  // cosa chiede una proposta
+  const testoCosa = (w) => w.t === 'persona' ? 'la persona ' + w.chi : w.t === 'niente' ? 'un movimento che non c\'è più' : w.t === 'modifica' ? `modifica di ${w.s ? 'un versamento' : w.d || 'Spesa'}${w.dif && w.dif.length ? ': ' + testoDif(w.dif) : ''}` : ({ elimina: 'eliminazione di ', pagato: 'pagamento ' }[w.t] || '') + testoIst(w.m);
+  const nSpese = (n) => n === 1 ? '1 spesa' : n + ' spese', nProp = (n) => n === 1 ? '1 proposta' : n + ' proposte', nota = (v) => v.n ? ' - ' + v.n : '';
+  const conCambio = (x) => `1 ${x.c} = ${fmtCambio(x.x)} ${x.v}`, conCoda = (v) => v.x ? ` - cambio ${conCambio(v.x)}` : '', elenco = (v) => v.L.slice(0, 6).map(x => x || 'Spesa').join(', ') + (v.n > 6 ? ` e altre ${v.n - 6}` : '');
+  // codice: [tipo, frase]. Il tipo decide l'icona
+  const FRASI = {
+    crea: ['conto', () => 'ha creato il conto'], copia: ['conto', v => `ha creato questo conto da una copia di "${v.d}"`],
+    agg: ['aggiunta', v => 'ha aggiunto ' + testoIst(v.m) + conCoda(v)], auto: ['ripete', v => 'ha aggiunto da sola ' + testoIst(v.m)],
+    mod: ['modifica', v => `ha modificato ${v.s ? 'il versamento' : v.d || 'Spesa'}: ${testoDif(v.dif)}${conCoda(v)}`], eli: ['eliminazione', v => 'ha eliminato ' + testoIst(v.m)], rip: ['ripristino', v => 'ha ripristinato ' + testoIst(v.m)],
+    ric: ['ripete', v => `ha reso ricorrente ${testoIst(v.m)}, ${testoOgni(v.o)}`], ricMod: ['ripete', v => `ha modificato la ricorrente ${v.d || 'Spesa'}: ${testoDif(v.dif)}`], ricVia: ['ripete', v => `ha tolto la ricorrente ${v.d || 'Spesa'}`], ricFerma: ['ripete', v => `ha sospeso la ricorrente ${v.d || 'Spesa'}`], ricVa: ['ripete', v => `ha ripreso la ricorrente ${v.d || 'Spesa'}`],
+    pSi: ['approvazione', v => `ha approvato la proposta di ${v.da}: ${testoCosa(v.w)}`], pNo: ['rifiuto', v => `ha rifiutato la proposta di ${v.da}: ${testoCosa(v.w)}${nota(v)}`], pTutte: ['rifiuto', v => `ha rifiutato ${nProp(v.n)} in sospeso`],
+    gSi: ['pareggio', v => 'ha confermato il ' + testoCosa(v.w) + nota(v)], gNo: ['rifiuto', v => 'ha rifiutato il ' + testoCosa(v.w) + nota(v)],
+    cam: ['conto', v => 'ha impostato il cambio ' + conCambio(v)], camMod: ['conto', v => `ha cambiato il cambio: 1 ${v.c} = ${fmtCambio(v.e)} → ${fmtCambio(v.x)} ${v.v}`],
+    entra: ['persone', v => `ha fatto entrare ${v.chi} in ${nSpese(v.n)} già segnate: ${elenco(v)}`], esce: ['persone', v => `ha tolto ${v.chi} da ${nSpese(v.n)} già segnate`], fuori: ['persone', v => `ha lasciato ${v.chi} fuori dalle spese già segnate`],
+    sp: ['pareggio', v => 'ha segnato come fatto ' + testoIst(v.m)], spNo: ['ripristino', v => 'ha tolto la spunta a ' + testoIst(v.m)],
+    chiu: ['chiusura', v => 'ha chiuso i movimenti' + (v.n ? ` e rifiutato ${nProp(v.n)} in sospeso` : '')], apr: ['riapertura', () => 'ha riaperto i movimenti'],
+    ico: ['conto', () => 'ha cambiato l\'icona del conto'], nome: ['conto', v => 'ha rinominato il conto in ' + v.a], val: ['conto', v => 'ha impostato la valuta ' + v.a], arr: ['conto', v => 'ha impostato l\'arrotondamento a ' + fmt(v.a)],
+    prop: ['conto', v => v.on ? 'ha riacceso le proposte' : 'ha spento le proposte'],
+    via: ['persone', v => 'ha tolto ' + v.chi], per: ['persone', v => 'ha aggiunto la persona ' + v.chi], nomeP: ['persone', v => `ha rinominato ${v.da} in ${v.a}`], uni: ['persone', v => `ha unito due persone con lo stesso nome: ${v.chi}`], torna: ['persone', v => `ha rimesso ${v.chi} tra le persone: ha dei movimenti`],
+    casTorna: ['cassa', () => 'ha riacceso la Cassa: ha dei movimenti'], casNo: ['cassa', () => 'ha spento la Cassa'], casInd: ['cassa', () => 'ha spento la Cassa e rimesso le spese com\'erano'],
+    cas: ['cassa', v => { const L = [v.i && `${fmtV(v.i, v.val)} versati`, v.n && `${v.n === 1 ? '1 spesa passata' : v.n + ' spese passate'} alla Cassa (${elenco(v)})`].filter(Boolean).join(', '); return 'ha acceso la Cassa' + (L && ': ' + L); }],
+    tiene: ['cassa', v => v.chi ? `ha affidato la cassa a ${v.chi}` : 'ha lasciato la cassa senza un nome'],
+    link: ['link', v => v.m ? 'ha rinnovato i link' : 'ha rinnovato il link "partecipa"']
+  };
+  const frase = (k, v) => FRASI[k][1](v);
+  // come si legge una voce: dal codice, se questa app lo conosce e i valori tornano; altrimenti dal testo
+  const testoVoce = (l) => { if (l.k && Object.hasOwn(FRASI, l.k)) try { const x = frase(l.k, l.v || {}); if (!/undefined|NaN|\[object/.test(x)) return x.slice(0, 600); } catch { } return l.x || ''; };
+  // tipo di una voce, dal codice o dal testo: vale anche per le voci della 0.1
   const VOCI = [['ha aggiunto la persona', 'persone'], ['ha aggiunto', 'aggiunta'], ['ha modificato', 'modifica'], ['ha eliminato', 'eliminazione'],
     ['ha ripristinato', 'ripristino'], ['ha chiuso', 'chiusura'], ['ha riaperto', 'riapertura'], ['ha segnato', 'pareggio'], ['ha confermato', 'pareggio'], ['ha tolto la spunta', 'ripristino'],
     ['ha approvato', 'approvazione'], ['ha rifiutato', 'rifiuto'], ['ha acceso la Cassa', 'cassa'], ['ha spento la Cassa', 'cassa'], ['ha riacceso la Cassa', 'cassa'], ['ha affidato la cassa', 'cassa'], ['ha rinnovato', 'link'],
     ['ha tolto', 'persone'], ['ha rinominato il conto', 'conto'], ['ha rinominato', 'persone'], ['ha unito', 'persone'], ['ha rimesso', 'persone'], ['ha fatto entrare', 'persone'], ['ha lasciato', 'persone']];
-  const tipoVoce = (x) => (VOCI.find(v => x.startsWith(v[0])) || [0, 'conto'])[1];
+  const tipoVoce = (l) => typeof l === 'object' ? (Object.hasOwn(FRASI, l.k || '') ? FRASI[l.k][0] : tipoVoce(l.x || '')) : (VOCI.find(v => l.startsWith(v[0])) || [0, 'conto'])[1];
 
   // ---------- testo veloce ----------
   // parlato: "15 euro e 80" e "15 virgola 80" diventano 15,80; vale anche per dollari, sterline e franchi
@@ -851,13 +1064,13 @@ ${note || '[scrivi o incolla qui le tue note]'}`;
   function csv(c) {
     const q = (s) => { if (/^[=+@-]/.test(s)) s = "'" + s; return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
     const n = (x) => x ? fmt(x) : '-';
-    const pers = persone(c), R = [], k = cassa(c), col = (x) => k ? [x] : [], usate = cambiUsati(c), est = (...x) => usate.length ? x : []; // le colonne della valuta originale ci sono solo se servono
+    const pers = persone(c), R = [], k = cassa(c), col = (x) => k ? [x] : [], usate = cambiUsati(c), mesi = (x) => movimenti(c).some(m => cpOk(m.cp)) ? [x] : [], est = (...x) => usate.length ? x : []; // le colonne della valuta originale ci sono solo se servono
     R.push(['Movimenti']);
-    R.push(['Data', 'Tipo', 'Descrizione', 'Pagato da', 'Importo', ...est('Originale', 'Valuta'), ...pers.map(p => q(p.nome)), ...col('Cassa')]);
+    R.push(['Data', 'Tipo', 'Descrizione', 'Pagato da', 'Importo', ...est('Originale', 'Valuta'), ...pers.map(p => q(p.nome)), ...col('Cassa'), ...mesi('Mesi coperti')]);
     const mv = movimenti(c).sort(perData);
     for (const m0 of mv) {
       const m = nelConto(c, m0), qq = quoteDi(m);
-      R.push([dataIt(m.data), m.tipo === 'versa' ? 'Versamento' : 'Spesa', q(m.desc || ''), q(nomeDi(c, m.da)), n(m.imp), ...est(m.val ? n(m0.imp) : '-', m.val ? q(m.val) : '-'), ...pers.map(p => n(qq[p.id] || 0)), ...col(n(qq[CASSA] || 0))]);
+      R.push([dataIt(m.data), m.tipo === 'versa' ? 'Versamento' : 'Spesa', q(m.desc || ''), q(nomeDi(c, m.da)), n(m.imp), ...est(m.val ? n(m0.imp) : '-', m.val ? q(m.val) : '-'), ...pers.map(p => n(qq[p.id] || 0)), ...col(n(qq[CASSA] || 0)), ...mesi(cpOk(m.cp) ? testoCp(m.cp) : '-')]);
     }
     R.push(['', '', 'Totale spese', '', n(totaleSpese(c))]);
     R.push([]);
@@ -887,7 +1100,7 @@ ${note || '[scrivi o incolla qui le tue note]'}`;
   function esempio(oggi, ieri, conCassa) {
     const c = nuovoConto(conCassa ? 'Montagna di esempio' : 'Gita di esempio', '€', ['Anna', 'Luca', 'Sara', 'Paolo'], conCassa);
     const [a, l, s, p] = c.persone.map(x => x.id), tutti = [a, l, s, p];
-    (conCassa ? [...tutti.map(x => ['versa', x, 6000, 'Quota iniziale', [CASSA], ieri]), ['spesa', CASSA, 8400, 'Spesa al supermercato', tutti, ieri], ['spesa', CASSA, 5200, 'Benzina', tutti, ieri],
+    (conCassa ? [...tutti.map(x => ['versa', x, 6000, FISSI.quota, [CASSA], ieri]), ['spesa', CASSA, 8400, 'Spesa al supermercato', tutti, ieri], ['spesa', CASSA, 5200, 'Benzina', tutti, ieri],
       ['spesa', l, 2400, 'Rifugio', tutti, oggi], ['spesa', CASSA, 4800, 'Cena', tutti, oggi]]
       : [['spesa', l, 4000, 'Benzina', tutti, ieri], ['spesa', s, 1240, 'Casello', tutti, ieri], ['spesa', a, 9600, 'Cena', tutti, ieri],
         ['spesa', p, 2700, 'Aperitivo', [a, l, p], oggi], ['spesa', s, 3200, 'Museo', tutti, oggi], ['versa', p, 2000, '', [a], oggi]])
@@ -895,7 +1108,24 @@ ${note || '[scrivi o incolla qui le tue note]'}`;
     return c;
   }
 
-  return { VALUTE, troppo, ostacolo, sigla, cambioDi, segnaCambio, nelConto, valore, originale, parseCambio, cambioBCE, fmtCambio, testoCambio, inverso, valutaFissa, cambiUsati, percentuali, converti, pagato, segnato, daRifiutare, CASSA, VD, VISTA, haCassa, cassa, passabili, accendi, spegni, vietato, vedi, proposte, inAttesa, movProposto, conPersone, proponi, decidi, rifiutaTutte, impatto, confronto, novita, versione, troppoNuovo, controllaProposta, canonico, forma, ultimaOra, cassetta, partecipa, CAT, categoria, catDi, perCategoria, chiaveNome, canonica, sistema, entrabili, entra, esci, perTesto, perData, differenze, tipoVoce, parlato, controlla, fatti, pagamenti, spunta, estratto, esempio, uid, parseImporto, fmt, fmtV, persone, movimenti, nomeDi, usata, quoteDi, saldi, totaleSpese, pareggio, unisci,
+  // un appartamento in tre, da un anno e poco più: affitto anticipato da una persona, bollette, imprevisti
+  function esempioCasa(oggi) {
+    const c = nuovoConto('Appartamento di esempio', '€', ['Anna', 'Luca', 'Sara']), [a, l, s] = c.persone.map(x => x.id), tutti = [a, l, s]; c.icona = 'casa'; c.uf.icona = c.creato;
+    const L = [], GAS = [118, 104, 82, 46, 24, 18, 15, 14, 19, 38, 77, 109]; // il gas segue le stagioni
+    for (let i = -13; i <= 0; i++) {
+      const m0 = piuM(iniM(oggi), i), k = +m0.slice(5, 7), g = (d) => piuG(m0, d - 1), sp = (d, da, imp, desc, cp) => L.push(['spesa', da, imp, desc, tutti, g(d), cp]);
+      sp(1, a, 90000, 'Affitto'); L.push(['versa', l, 30000, 'Affitto', [a], g(2)], ['versa', s, 30000, 'Affitto', [a], g(3)]);
+      sp(5, l, 2790, 'Internet'); sp(8, s, 6240 + (k * 731) % 1900, 'Supermercato'); sp(21, l, 5480 + (k * 977) % 2300, 'Supermercato'); sp(27, a, 1799, 'Netflix');
+      const due = { da: piuM(m0, -1).slice(0, 7), n: 2 }; // le bollette coprono due mesi: quello prima e questo
+      if (k % 2) sp(12, s, 7150 + (k * 613) % 2400, 'Bolletta luce', due); else sp(14, l, (GAS[k - 1] + GAS[(k + 10) % 12]) * 100, 'Bolletta gas', due);
+      if (k % 3 === 0) sp(18, a, 13500, 'Condominio'); if (k === 6) sp(16, s, 18600, 'Tari'); if (i === -9) sp(11, l, 12000, 'Idraulico'); if (i === -4) sp(24, s, 38900, 'Lavatrice');
+    }
+    L.filter(x => x[5] <= oggi).forEach(([tipo, da, imp, desc, per, data, cp], i) => c.mov.push({ id: uid() + i, c: c.creato + i, u: c.creato + i, tipo, imp, da, desc, data, div: 'uguale', per: [...per], quote: null, ...(cp && { cp }) }));
+    c.ric = ['Internet', 'Netflix'].map(d => { const m = c.mov.filter(m => m.desc === d).pop(), r = regolaDa(m, 1, oggi, c.creato); m.rc = r.id; return r; }); // queste entrano da sole
+    return c;
+  }
+
+  return { differenzeV, testoDif, testoCosa, istanza, testoIst, testoOgni, frase, testoVoce, FRASI, FISSI, fisso, OGNI, RIPETE, cpOk, testoCp, regole, prossima, daRegola, regolaDa, inserisci, MAXRIC, idRic, sfoltisci, analisi, ricorrenti, piuM, DELLA_CASA, versioneProp, estranea, esempioCasa, VALUTE, troppo, ostacolo, sigla, cambioDi, segnaCambio, nelConto, valore, originale, parseCambio, cambioBCE, fmtCambio, testoCambio, inverso, valutaFissa, cambiUsati, percentuali, converti, pagato, segnato, daRifiutare, CASSA, VD, VISTA, haCassa, cassa, passabili, accendi, spegni, vietato, vedi, proposte, inAttesa, movProposto, conPersone, proponi, decidi, rifiutaTutte, impatto, confronto, novita, versione, troppoNuovo, controllaProposta, canonico, forma, ultimaOra, cassetta, partecipa, CAT, categoria, catDi, chiaveNome, canonica, sistema, entrabili, entra, esci, perTesto, perData, differenze, tipoVoce, parlato, controlla, fatti, pagamenti, spunta, estratto, esempio, uid, parseImporto, fmt, fmtV, persone, movimenti, nomeDi, usata, quoteDi, saldi, totaleSpese, pareggio, unisci,
     testoVeloce, prompt, testo, csv, nuovoConto, dataIt };
 })();
 if (typeof module !== 'undefined') module.exports = P;
