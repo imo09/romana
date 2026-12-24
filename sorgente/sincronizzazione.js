@@ -16,17 +16,21 @@ async function passa(u8, flusso) {
 const chiaveAes = (kc, uso) => crypto.subtle.importKey('raw', unb64u(kc), 'AES-GCM', false, [uso]);
 const legato = (dove) => new TextEncoder().encode(dove); // il contenuto vale solo per quel conto o per quella proposta
 async function cifra(r, x, dove = r.cod) {
-  let d = new TextEncoder().encode(JSON.stringify(x)), z = 0; if ('CompressionStream' in window) { d = await passa(d, new CompressionStream('deflate-raw')); z = 1; }
+  const d = new TextEncoder().encode(JSON.stringify(x));
+  return 'CompressionStream' in window ? cifraByte(r, await passa(d, new CompressionStream('deflate-raw')), dove, 1) : cifraByte(r, d, dove);
+}
+async function cifraByte(r, d, dove, z = 0) { // z: il contenuto è compresso
   const iv = crypto.getRandomValues(new Uint8Array(12)), chiaro = new Uint8Array(d.length + 1); chiaro[0] = z; chiaro.set(d, 1);
   const c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: legato(dove) }, await chiaveAes(r.kc, 'encrypt'), chiaro)), tutto = new Uint8Array(12 + c.length);
   tutto.set(iv); tutto.set(c, 12); return b64u(tutto);
 }
-async function decifra(r, s, dove = r.cod) {
+async function decifraByte(r, s, dove) {
   try {
     const u = unb64u(s), d = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.subarray(0, 12), additionalData: legato(dove) }, await chiaveAes(r.kc, 'decrypt'), u.subarray(12)));
-    return JSON.parse(new TextDecoder().decode(d[0] ? await passa(d.subarray(1), new DecompressionStream('deflate-raw')) : d.subarray(1)));
+    return d[0] ? await passa(d.subarray(1), new DecompressionStream('deflate-raw')) : d.subarray(1);
   } catch { throw guaio('guasto'); }
 }
+async function decifra(r, s, dove = r.cod) { const d = await decifraByte(r, s, dove); try { return JSON.parse(new TextDecoder().decode(d)); } catch { throw guaio('guasto'); } }
 const guaio = (nome, altro) => Object.assign(new Error(nome), altro);
 async function chiedi(r, metodo, strada = '', x, chiave = r.km || r.kp) {
   let q, y;
@@ -60,7 +64,7 @@ function sincro(id, forza) {
     const era = [r.st, !!g.male].join();
     try {
       do { g.ancora = false; await allinea(id); } while (g.ancora);
-      g.male = g.poi = 0; const x = S.rete[id]; if (x) delete x.st; g.t = ora();
+      g.male = g.poi = 0; const x = S.rete[id]; if (x) delete x.st; g.t = ora(); giroFoto(id);
     } catch (e) {
       const n = e.message === 'richiesta' || e.message === 'ruolo' ? 'guasto' : e.message, x = S.rete[id];
       if (FERMI.includes(n)) { if (x) x.st = n; } else { g.male++; g.poi = ora() + Math.max(e.fra * 1000 || 0, Math.min(3e5, 5000 * 2 ** g.male)); }
@@ -120,7 +124,7 @@ function riscrivi(c, n) {
   const gia = new Set(c.log.map(l => l.id)), nov = n.log.filter(l => !gia.has(l.id)).map(l => l.id);
   if (nov.length) S.nov[c.id] = [...(S.nov[c.id] || []), ...nov].slice(-60);
   for (const k in c) delete c[k]; Object.assign(c, n); if (S.me[c.id]) S.me[c.id] = P.canonica(c, S.me[c.id]);
-  salva(); aggiornaSchermo();
+  FOTO[c.id] = true; salva(); aggiornaSchermo();
 }
 // quando: aprendo, tornando sull'app, dopo ogni modifica, e a intervalli mentre lo schermo è acceso
 let tB, tS, tocco = ora();
@@ -148,6 +152,7 @@ async function mettiOnline(c) { // la prima volta, oppure di nuovo con gli stess
     const n = P.controlla(copiaDi(c)); if (!n) { toast('Questo conto ha dati che non tornano: non può andare online'); return false; }
     const y = await chiedi(r, 'POST', null, { cod: r.cod, dati: await preparaDati(r, n), hm: await impronta(r.km), hp: await impronta(r.kp) });
     if (!S.conti[id]) return false;
+    if (y.ver) for (const x of await Archivio.del(id)) await Archivio.metti({ ...x, su: '' }); FOTO[id] = true; // conto appena nato: le foto risalgono
     delete r.st; S.rete[id] = { ...r, ver: y.ver, np: 0, h: y.ver ? P.forma(n) : '' }; giro(id).male = 0; salva(); sincro(id); return true;
   } catch (e) { toast(perche(e)); return false; }
 }

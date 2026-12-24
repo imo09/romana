@@ -54,6 +54,8 @@ const P = (() => {
     const x = Math.round(parseFloat(s) * 1e8) / 1e8;
     return cambioOk(x) ? x : NaN;
   }
+  // cambio di riferimento: i tassi della Banca centrale europea sono rispetto all'euro, qui rispetto alla valuta del conto. Zero se manca
+  const cambioBCE = (b, conto, v) => { const di = (k) => { k = sigla(k); return k === '€' ? 1 : b?.x && Object.hasOwn(b.x, k) ? +b.x[k] : 0; }, x = di(v) / di(conto); return cambioOk(x) ? +x.toPrecision(5) : 0; };
   function fmtCambio(x) { // da due a otto decimali, solo quelli che servono
     const [i, d] = x.toFixed(8).split('.');
     return i.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + d.replace(/0+$/, '').padEnd(2, '0');
@@ -467,6 +469,7 @@ const P = (() => {
       if (y.div === 'importi' && y.quote && Object.entries(y.quote).reduce((a, [k, v]) => a + (spesa && k === CASSA ? NaN : v), 0) !== m.imp) { y.div = 'uguale'; y.quote = null; }
       if (!m.val || (x.valuta && m.val === sigla(valuta))) { if (m.val === undefined) delete y.val; else y.val = null; } // null in una modifica proposta: si torna alla valuta del conto
       if (m.cat && !(typeof m.cat === 'string' && Object.hasOwn(CAT, m.cat))) delete y.cat;
+      if (!idOk(m.foto) && m.foto !== null) delete y.foto; // null in una modifica proposta: la foto si toglie
       delete y.ok; if (!idOk(y.aut)) delete y.aut; // ok: la vecchia spunta a mano, non serve più
       if (m.pr && typeof m.pr === 'object') { y.pr = { c: num(m.pr.c), u: num(m.pr.u) }; for (const k of ['da', 'chi']) if (idOk(m.pr[k])) y.pr[k] = m.pr[k]; } else delete y.pr;
       return y;
@@ -563,7 +566,7 @@ const P = (() => {
       m = JSON.parse(JSON.stringify(m)); if (alias.size) sposta(m, alias);
       const pr = { c: p.c, u: t }; if (p.da) pr.da = p.da; if (chi) pr.chi = chi;
       if (!m.val || sigla(m.val) === sigla(c.valuta)) m.val = undefined;
-      if (p.tipo === 'modifica') { const o = Object.assign(riferito(c, p), m, { u: t, pr }); if (!o.val) delete o.val; }
+      if (p.tipo === 'modifica') { const o = Object.assign(riferito(c, p), m, { u: t, pr }); if (!o.val) delete o.val; if (!o.foto) delete o.foto; }
       else if (!c.mov.some(x => x.id === m.id)) c.mov.push({ ...m, c: p.c || t, u: t, ...(p.da && { aut: p.da }), pr });
     }
     sistema(c); // se la proposta usa una persona tolta, o la Cassa spenta, tornano attive
@@ -651,6 +654,7 @@ const P = (() => {
     if ((a.div || 'uguale') === (b.div || 'uguale') && parti(a) !== parti(b)) L.push(b.div === 'quote' ? 'quote cambiate' : 'parti cambiate');
     dif('data', dataIt(a.data), dataIt(b.data));
     if ((a.cat || '') !== (b.cat || '')) L.push('icona cambiata');
+    if ((a.foto || '') !== (b.foto || '')) L.push(!a.foto ? 'foto aggiunta' : b.foto ? 'foto cambiata' : 'foto tolta');
     return L.join('; ');
   }
   // tipo di una voce del registro, ricavato dal testo: vale anche per le voci della 0.1
@@ -880,7 +884,7 @@ ${note || '[scrivi o incolla qui le tue note]'}`;
     return c;
   }
 
-  return { VALUTE, troppo, ostacolo, sigla, cambioDi, segnaCambio, nelConto, valore, originale, parseCambio, fmtCambio, testoCambio, inverso, valutaFissa, cambiUsati, percentuali, converti, pagato, segnato, daRifiutare, CASSA, VD, VISTA, haCassa, cassa, passabili, accendi, spegni, vietato, vedi, proposte, inAttesa, movProposto, conPersone, proponi, decidi, rifiutaTutte, impatto, confronto, novita, versione, troppoNuovo, controllaProposta, canonico, forma, ultimaOra, cassetta, partecipa, CAT, categoria, catDi, perCategoria, chiaveNome, canonica, sistema, entrabili, entra, esci, perTesto, perData, differenze, tipoVoce, parlato, controlla, fatti, pagamenti, spunta, estratto, esempio, uid, parseImporto, fmt, fmtV, persone, movimenti, nomeDi, usata, quoteDi, saldi, totaleSpese, pareggio, unisci,
+  return { VALUTE, troppo, ostacolo, sigla, cambioDi, segnaCambio, nelConto, valore, originale, parseCambio, cambioBCE, fmtCambio, testoCambio, inverso, valutaFissa, cambiUsati, percentuali, converti, pagato, segnato, daRifiutare, CASSA, VD, VISTA, haCassa, cassa, passabili, accendi, spegni, vietato, vedi, proposte, inAttesa, movProposto, conPersone, proponi, decidi, rifiutaTutte, impatto, confronto, novita, versione, troppoNuovo, controllaProposta, canonico, forma, ultimaOra, cassetta, partecipa, CAT, categoria, catDi, perCategoria, chiaveNome, canonica, sistema, entrabili, entra, esci, perTesto, perData, differenze, tipoVoce, parlato, controlla, fatti, pagamenti, spunta, estratto, esempio, uid, parseImporto, fmt, fmtV, persone, movimenti, nomeDi, usata, quoteDi, saldi, totaleSpese, pareggio, unisci,
     testoVeloce, prompt, testo, csv, nuovoConto, dataIt };
 })();
 if (typeof module !== 'undefined') module.exports = P;
