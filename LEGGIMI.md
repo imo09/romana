@@ -7,7 +7,8 @@
 3. **prove/riferimento/pari-0.2.0.html**: la versione 0.2.0, usata come confronto dalle prove del motore.
 4. **prove/riferimento/romana-0.3.2.html**: la versione 0.3.2, usata dalle prove a schermo per la compatibilità.
 5. **marchio/romana marchio 1.0/**: disegni, icone e misure del marchio in uso.
-6. **Ramo**: si lavora su `sviluppo`; ciò che entra in `main` va online su romana.nautargo.com.
+6. **documenti/**: `romana-progetto-0.6.md` (piano dei prossimi lavori) e `romana-handoff-0.5.md` (stato della 0.5.1). Dove dicono cose diverse vale il piano.
+7. **Ramo**: si lavora su `sviluppo`; ciò che entra in `main` va online su romana.nautargo.com.
 
 ## Come si lanciano le prove
 
