@@ -393,9 +393,9 @@ const P = (() => {
     for (const x0 of L) {
       const x = { ...x0, c: Math.min(x0.c, adesso), u: Math.min(x0.u, adesso) }, y = (c.prop || []).find(p => p.id === x.id);
       delete x.chi; delete x.nota; x.nota = '';
-      if (!y) { if (x.del || x.stato !== 'attesa') continue; if (c.noprop) { x.stato = 'no'; x.nota = 'Proposte spente'; x.u++; } (c.prop = c.prop || []).push(x); }
+      if (!y) { if (x.del || x.stato !== 'attesa' || (c.prop || []).length >= MAX_PROP) continue; if (c.noprop) { x.stato = 'no'; x.nota = 'Proposte spente'; x.u++; } (c.prop = c.prop || []).push(x); }
       else if (y.del || y.stato === 'ok') continue;
-      else if (x.del) { y.del = true; y.u = Math.max(x.u, y.u + 1); }
+      else if (x.del) { y.del = true; y.u = Math.max(x.u, y.u + 1); delete y.mov; }
       else if (y.stato === 'attesa' && x.stato === 'attesa' && x.u > y.u) c.prop[c.prop.indexOf(y)] = x;
     }
     sistema(c); return c;
@@ -447,6 +447,7 @@ const P = (() => {
   // controlla un conto ricevuto da un link o da un file: torna una copia pulita, o null se non è un conto
   // chi paga e chi divide devono essere fra le persone del conto (anche tolte)
   const conosce = (c, m) => [m.da, ...(m.per || []), ...Object.keys((m.div === 'importi' && m.quote) || {}).filter(k => m.quote[k])].every(id => c.persone.some(p => p.id === id));
+  const MAX_PROP = 1000; // proposte tenute in un conto, comprese quelle decise
   const idOk = (s) => typeof s === 'string' && !(s in {}) && /^[a-z0-9][\w-]{0,99}$/i.test(s);
   const troppoNuovo = (x) => !!x && x.v > VD; // conto di una versione che questa app non conosce: meglio rifiutarlo che leggerlo male
   function controlla(x) {
@@ -468,6 +469,7 @@ const P = (() => {
       if (!m.val || (x.valuta && m.val === sigla(valuta))) { if (m.val === undefined) delete y.val; else y.val = null; } // null in una modifica proposta: si torna alla valuta del conto
       if (m.cat && !(typeof m.cat === 'string' && Object.hasOwn(CAT, m.cat))) delete y.cat;
       delete y.ok; if (!idOk(y.aut)) delete y.aut; // ok: la vecchia spunta a mano, non serve più
+      if (m.foto !== undefined && m.foto !== null && !idOk(m.foto)) delete y.foto;
       if (m.pr && typeof m.pr === 'object') { y.pr = { c: num(m.pr.c), u: num(m.pr.u) }; for (const k of ['da', 'chi']) if (idOk(m.pr[k])) y.pr[k] = m.pr[k]; } else delete y.pr;
       return y;
     };
@@ -477,12 +479,14 @@ const P = (() => {
     if (!x.mov.every(m => conosce(x, m))) return null; // nomina una persona che nel conto non c'è
     const uf = {}; for (const k in x.uf || {}) uf[k] = num(x.uf[k]);
     const pagOk = (m) => movOk(m) && idOk(m.id) && m.id.startsWith('pg-') && m.tipo === 'versa' && m.pg === true && !m.val && !m.del && Array.isArray(m.per) && m.per.length === 1 && idOk(m.per[0]) && m.per[0] !== m.da;
+    // di una proposta si tiene solo quello che serve: arriva da chi può proporre, non da chi può scrivere
+    const CAMPI = ['id', 'tipo', 'imp', 'val', 'da', 'desc', 'data', 'div', 'per', 'quote', 'pesi', 'cat', 'foto', 'c', 'u'], soli = (m) => Object.fromEntries([...CAMPI, ...(m.pg === true ? ['pg'] : [])].filter(k => m[k] !== undefined).map(k => [k, m[k]]));
     const TIPI = ['nuova', 'modifica', 'elimina', 'pagato'], persOk = (q) => !!q && idOk(q.id) && q.id !== CASSA && !!chiaveNome(q.nome) && !vietato(q.nome), pers1 = (q) => ({ id: q.id, nome: str(q.nome, 30).trim() });
-    const prop = (Array.isArray(x.prop) ? x.prop : []).filter(p => p && idOk(p.id) && (!p.mov || !p.mov.val || valOk(p.mov.val)) && (p.tipo === 'persona' ? persOk(p.per) : p.stato === 'ok' ? TIPI.includes(p.tipo) && idOk(p.rif) : p.tipo === 'nuova' ? movOk(p.mov) && idOk(p.mov.id) : p.tipo === 'pagato' ? pagOk(p.mov) : idOk(p.rif) && (p.tipo === 'elimina' || (p.tipo === 'modifica' && movOk(p.mov)))))
+    const prop = (Array.isArray(x.prop) ? x.prop : []).filter(p => p && idOk(p.id) && (!p.mov || !p.mov.val || valOk(p.mov.val)) && (p.tipo === 'persona' ? persOk(p.per) : p.del ? TIPI.includes(p.tipo) : p.stato === 'ok' ? TIPI.includes(p.tipo) && idOk(p.rif) : p.tipo === 'nuova' ? movOk(p.mov) && idOk(p.mov.id) : p.tipo === 'pagato' ? pagOk(p.mov) : idOk(p.rif) && (p.tipo === 'elimina' || (p.tipo === 'modifica' && movOk(p.mov)))))
       .map(p => {
         const y = { id: p.id, c: num(p.c), u: num(p.u), tipo: p.tipo, stato: ['ok', 'no'].includes(p.stato) ? p.stato : 'attesa', nota: str(p.nota, 120) };
         if (p.tipo === 'persona') y.per = pers1(p.per); else if (idOk(p.rif)) y.rif = p.rif;
-        if (y.stato !== 'ok' && ['nuova', 'modifica', 'pagato'].includes(p.tipo)) { y.mov = mov1(p.mov); if (y.mov.val && p.cambio && p.cambio.v === y.mov.val && cambioOk(p.cambio.x)) y.cambio = { v: y.mov.val, x: p.cambio.x }; const L = (Array.isArray(p.pers) ? p.pers : []).filter(persOk).map(pers1); if (L.length) y.pers = L; }
+        if (y.stato !== 'ok' && !p.del && ['nuova', 'modifica', 'pagato'].includes(p.tipo)) { y.mov = mov1(soli(p.mov)); if (p.tipo !== 'pagato') delete y.mov.pg; if (y.mov.val && p.cambio && p.cambio.v === y.mov.val && cambioOk(p.cambio.x)) y.cambio = { v: y.mov.val, x: p.cambio.x }; const L = (Array.isArray(p.pers) ? p.pers : []).filter(persOk).map(pers1); if (L.length) y.pers = L; }
         for (const k of ['da', 'chi']) if (idOk(p[k])) y[k] = p[k];
         if (p.del) y.del = true;
         return y;
@@ -502,7 +506,7 @@ const P = (() => {
     return k;
   }
   // una proposta arrivata dalla cassetta: torna pulita, o null
-  const controllaProposta = (p) => { const k = controlla({ id: 'x', mov: [], persone: [], prop: [p] }); return k && k.prop ? k.prop[0] : null; };
+  const controllaProposta = (p) => { const k = controlla({ id: 'x', mov: [], persone: [], prop: [p] }), y = k && k.prop ? k.prop[0] : null; return y && JSON.stringify(y).length <= 12000 ? y : null; }; // più grande di così non è una spesa
 
   // ---------- proposte con approvazione ----------
   // una proposta resta in attesa e non entra nei saldi; chi approva la applica ai movimenti, oppure la rifiuta

@@ -761,9 +761,9 @@ const P = (() => {
     for (const x0 of L) {
       const x = { ...x0, c: Math.min(x0.c, adesso), u: Math.min(x0.u, adesso) }, y = (c.prop || []).find(p => p.id === x.id);
       delete x.chi; delete x.nota; x.nota = '';
-      if (!y) { if (x.del || x.stato !== 'attesa') continue; if (c.noprop) { x.stato = 'no'; x.nota = 'Proposte spente'; x.u++; } (c.prop = c.prop || []).push(x); }
+      if (!y) { if (x.del || x.stato !== 'attesa' || (c.prop || []).length >= MAX_PROP) continue; if (c.noprop) { x.stato = 'no'; x.nota = 'Proposte spente'; x.u++; } (c.prop = c.prop || []).push(x); }
       else if (y.del || y.stato === 'ok') continue;
-      else if (x.del) { y.del = true; y.u = Math.max(x.u, y.u + 1); }
+      else if (x.del) { y.del = true; y.u = Math.max(x.u, y.u + 1); delete y.mov; }
       else if (y.stato === 'attesa' && x.stato === 'attesa' && x.u > y.u) c.prop[c.prop.indexOf(y)] = x;
     }
     sistema(c); return c;
@@ -815,6 +815,7 @@ const P = (() => {
   // controlla un conto ricevuto da un link o da un file: torna una copia pulita, o null se non è un conto
   // chi paga e chi divide devono essere fra le persone del conto (anche tolte)
   const conosce = (c, m) => [m.da, ...(m.per || []), ...Object.keys((m.div === 'importi' && m.quote) || {}).filter(k => m.quote[k])].every(id => c.persone.some(p => p.id === id));
+  const MAX_PROP = 1000; // proposte tenute in un conto, comprese quelle decise
   const idOk = (s) => typeof s === 'string' && !(s in {}) && /^[a-z0-9][\w-]{0,99}$/i.test(s);
   const troppoNuovo = (x) => !!x && x.v > VD; // conto di una versione che questa app non conosce: meglio rifiutarlo che leggerlo male
   function controlla(x) {
@@ -836,6 +837,7 @@ const P = (() => {
       if (!m.val || (x.valuta && m.val === sigla(valuta))) { if (m.val === undefined) delete y.val; else y.val = null; } // null in una modifica proposta: si torna alla valuta del conto
       if (m.cat && !(typeof m.cat === 'string' && Object.hasOwn(CAT, m.cat))) delete y.cat;
       delete y.ok; if (!idOk(y.aut)) delete y.aut; // ok: la vecchia spunta a mano, non serve più
+      if (m.foto !== undefined && m.foto !== null && !idOk(m.foto)) delete y.foto;
       if (m.pr && typeof m.pr === 'object') { y.pr = { c: num(m.pr.c), u: num(m.pr.u) }; for (const k of ['da', 'chi']) if (idOk(m.pr[k])) y.pr[k] = m.pr[k]; } else delete y.pr;
       return y;
     };
@@ -845,12 +847,14 @@ const P = (() => {
     if (!x.mov.every(m => conosce(x, m))) return null; // nomina una persona che nel conto non c'è
     const uf = {}; for (const k in x.uf || {}) uf[k] = num(x.uf[k]);
     const pagOk = (m) => movOk(m) && idOk(m.id) && m.id.startsWith('pg-') && m.tipo === 'versa' && m.pg === true && !m.val && !m.del && Array.isArray(m.per) && m.per.length === 1 && idOk(m.per[0]) && m.per[0] !== m.da;
+    // di una proposta si tiene solo quello che serve: arriva da chi può proporre, non da chi può scrivere
+    const CAMPI = ['id', 'tipo', 'imp', 'val', 'da', 'desc', 'data', 'div', 'per', 'quote', 'pesi', 'cat', 'foto', 'c', 'u'], soli = (m) => Object.fromEntries([...CAMPI, ...(m.pg === true ? ['pg'] : [])].filter(k => m[k] !== undefined).map(k => [k, m[k]]));
     const TIPI = ['nuova', 'modifica', 'elimina', 'pagato'], persOk = (q) => !!q && idOk(q.id) && q.id !== CASSA && !!chiaveNome(q.nome) && !vietato(q.nome), pers1 = (q) => ({ id: q.id, nome: str(q.nome, 30).trim() });
-    const prop = (Array.isArray(x.prop) ? x.prop : []).filter(p => p && idOk(p.id) && (!p.mov || !p.mov.val || valOk(p.mov.val)) && (p.tipo === 'persona' ? persOk(p.per) : p.stato === 'ok' ? TIPI.includes(p.tipo) && idOk(p.rif) : p.tipo === 'nuova' ? movOk(p.mov) && idOk(p.mov.id) : p.tipo === 'pagato' ? pagOk(p.mov) : idOk(p.rif) && (p.tipo === 'elimina' || (p.tipo === 'modifica' && movOk(p.mov)))))
+    const prop = (Array.isArray(x.prop) ? x.prop : []).filter(p => p && idOk(p.id) && (!p.mov || !p.mov.val || valOk(p.mov.val)) && (p.tipo === 'persona' ? persOk(p.per) : p.del ? TIPI.includes(p.tipo) : p.stato === 'ok' ? TIPI.includes(p.tipo) && idOk(p.rif) : p.tipo === 'nuova' ? movOk(p.mov) && idOk(p.mov.id) : p.tipo === 'pagato' ? pagOk(p.mov) : idOk(p.rif) && (p.tipo === 'elimina' || (p.tipo === 'modifica' && movOk(p.mov)))))
       .map(p => {
         const y = { id: p.id, c: num(p.c), u: num(p.u), tipo: p.tipo, stato: ['ok', 'no'].includes(p.stato) ? p.stato : 'attesa', nota: str(p.nota, 120) };
         if (p.tipo === 'persona') y.per = pers1(p.per); else if (idOk(p.rif)) y.rif = p.rif;
-        if (y.stato !== 'ok' && ['nuova', 'modifica', 'pagato'].includes(p.tipo)) { y.mov = mov1(p.mov); if (y.mov.val && p.cambio && p.cambio.v === y.mov.val && cambioOk(p.cambio.x)) y.cambio = { v: y.mov.val, x: p.cambio.x }; const L = (Array.isArray(p.pers) ? p.pers : []).filter(persOk).map(pers1); if (L.length) y.pers = L; }
+        if (y.stato !== 'ok' && !p.del && ['nuova', 'modifica', 'pagato'].includes(p.tipo)) { y.mov = mov1(soli(p.mov)); if (p.tipo !== 'pagato') delete y.mov.pg; if (y.mov.val && p.cambio && p.cambio.v === y.mov.val && cambioOk(p.cambio.x)) y.cambio = { v: y.mov.val, x: p.cambio.x }; const L = (Array.isArray(p.pers) ? p.pers : []).filter(persOk).map(pers1); if (L.length) y.pers = L; }
         for (const k of ['da', 'chi']) if (idOk(p[k])) y[k] = p[k];
         if (p.del) y.del = true;
         return y;
@@ -870,7 +874,7 @@ const P = (() => {
     return k;
   }
   // una proposta arrivata dalla cassetta: torna pulita, o null
-  const controllaProposta = (p) => { const k = controlla({ id: 'x', mov: [], persone: [], prop: [p] }); return k && k.prop ? k.prop[0] : null; };
+  const controllaProposta = (p) => { const k = controlla({ id: 'x', mov: [], persone: [], prop: [p] }), y = k && k.prop ? k.prop[0] : null; return y && JSON.stringify(y).length <= 12000 ? y : null; }; // più grande di così non è una spesa
 
   // ---------- proposte con approvazione ----------
   // una proposta resta in attesa e non entra nei saldi; chi approva la applica ai movimenti, oppure la rifiuta
@@ -1435,13 +1439,13 @@ const GUIDA = [
 
 // ---------- stato ----------
 const K = 'pari.v1';
-const base0 = () => ({ conti: {}, me: {}, rete: {}, ro: {}, visti: {}, nov: {}, vista: {}, cestino: {}, backup: 0, promemoria: 0, ultimo: null, imp: { tema: 'auto', splash: true, info: true } });
-let S, illeggibile = false;
+const base0 = () => ({ conti: {}, me: {}, rete: {}, ro: {}, visti: {}, nov: {}, vista: {}, cestino: {}, tent: {}, backup: 0, promemoria: 0, ultimo: null, imp: { tema: 'auto', splash: true, info: true } });
+let S, letto = null, illeggibile = false; // letto: il testo sul telefono come lo si è lasciato, per accorgersi se un'altra scheda lo ha cambiato
 function leggi() {
   const b = base0(); let d = {}, testo = null;
   try { testo = localStorage.getItem(K); d = JSON.parse(testo || '{}') || {}; }
   catch { illeggibile = true; try { localStorage.setItem(K + '.copia', testo); } catch { } }
-  S = Object.assign(b, d); for (const k of ['cond', 'inviato', 'pinv']) delete S[k]; S.imp = Object.assign(base0().imp, S.imp);
+  S = Object.assign(b, d); letto = testo; for (const k of ['cond', 'inviato', 'pinv']) delete S[k]; S.imp = Object.assign(base0().imp, S.imp);
 }
 leggi();
 const U = { giu: {}, tutti: {}, vista: S.ultimo && S.conti[S.ultimo] ? 'conto' : 'conti', tab: 'mov', fogli: [], nonSalva: false };
@@ -1467,10 +1471,31 @@ const Q = (c, m) => P.fmt(P.valore(c, m)); // importo di un movimento nella valu
 const tempo = (c) => Math.max(ora(), P.ultimaOra(c) + 1); // sempre dopo l'ultima modifica, anche con orologi diversi
 const mettiSe = (o, k, v) => { if (v === undefined) delete o[k]; else o[k] = v; };
 
+// l'app aperta due volte: quello che l'altra scheda ha salvato si unisce, non si sovrascrive
+function fondi(testo) {
+  let d, b; try { d = JSON.parse(testo); b = JSON.parse(letto || '{}') || {}; } catch { return; } if (!d || !d.conti) return;
+  const eq = (x, y) => JSON.stringify(x) === JSON.stringify(y), reti = [{ ...S.rete }, d.rete || {}].map(copiaDi), ver = (i, id) => reti[i][id]?.ver || 0;
+  const metti = (k, id, x) => { const o = S[k][id]; if (x === undefined) delete S[k][id]; else if (o && x && typeof o === 'object' && typeof x === 'object' && !Array.isArray(o)) { for (const n in o) delete o[n]; Object.assign(o, x); } else S[k][id] = x; };
+  for (const k of ['conti', 'rete', 'me', 'ro', 'visti', 'nov', 'vista', 'cestino']) for (const id of new Set([...Object.keys(d[k] || {}), ...Object.keys(b[k] || {})])) {
+    const a = S[k][id], y = b[k]?.[id], x = d[k]?.[id]; if (eq(x, y) || eq(x, a)) continue; // lì non è cambiato niente
+    if (eq(a, y)) metti(k, id, x);
+    else if (k === 'conti') {
+      const r = reti[0][id];
+      if (a && x && r && !r.km) metti(k, id, ver(1, id) > ver(0, id) ? P.partecipa(x, a, Object.keys(r.mie || {})) : P.partecipa(a, x, Object.keys(reti[1][id]?.mie || {})));
+      else if (a && x) metti(k, id, P.unisci(a, x).c);
+      else if (x && S.cestino[id]) S.cestino[id].c = P.unisci(S.cestino[id].c, x).c;
+    } else if (k === 'rete' && a && x) { const mie = { ...a.mie, ...x.mie }; if (ver(1, id) > ver(0, id)) metti(k, id, x); if (Object.keys(mie).length) S.rete[id].mie = mie; }
+  }
+  for (const id in S.conti) delete S.cestino[id];
+  for (const k of ['backup', 'promemoria']) S[k] = Math.max(S[k] || 0, d[k] || 0);
+  if (eq(S.imp, b.imp)) S.imp = Object.assign(base0().imp, d.imp);
+  letto = testo;
+}
 function salva() {
+  let disco = null; try { disco = localStorage.getItem(K); } catch { } if (disco && disco !== letto) fondi(disco);
   for (const id in S.conti) S.conti[id].v = P.versione(S.conti[id]);
   let parte = false; for (const id in S.rete) { const r = S.rete[id], x = daMandare(id); if (x) r.sp = parte = true; else delete r.sp; }
-  try { localStorage.setItem(K, JSON.stringify(S)); U.nonSalva = false; } catch { U.nonSalva = true; }
+  try { const s = JSON.stringify(S); localStorage.setItem(K, s); letto = s; U.nonSalva = false; } catch { U.nonSalva = true; }
   if (parte) presto();
 }
 function segnaVoce(c, t, x, q) { c.log.push({ id: P.uid(), t, a: autore(c), p: io(c)?.id, x, ...(q && { q }) }); } // q: la proposta di cui parla la voce
@@ -1654,7 +1679,7 @@ function vProposte(c) {
   return `<div class="sez"><h2>Proposte</h2>${att.length ? `<span class="num">${att.length}</span>` : ''}<span class="sp"></span>${info('proposte')}</div>
     ${no.map(p => `<div class="striscia err">${ic('avviso')}<span>Rifiutata${p.chi ? ' da ' + h(P.nomeDi(c, p.chi)) : ''}: ${frecce(cosaProp(c, p))}${p.nota ? ' - ' + h(p.nota) : ''}</span><button data-a="togliProp" data-id="${p.id}">Togli</button></div>`).join('')}
     ${att.length ? `<div class="card lista">${att.map(p => rigaProp(c, p)).join('')}</div>` : ''}
-    ${ro(c) && att.length && c.noprop ? '<p class="nota">Le proposte sono spente: chi ha il link di modifica non le riceve. Puoi ritirarle.</p>' : ''}`;
+    ${ro(c) && c.noprop && c.stato !== 'chiuso' ? `<p class="nota">Le proposte sono spente: ${att.length ? 'chi ha il link di modifica non le riceve. Puoi ritirarle.' : 'per ora puoi solo leggere.'}</p>` : ''}`;
 }
 
 // vista dell'elenco: resta su questo telefono e non viaggia nei link
@@ -2163,10 +2188,12 @@ function sincro(id, forza) {
       g.male = g.poi = 0; const x = S.rete[id]; if (x) delete x.st; g.t = ora();
     } catch (e) {
       const n = e.message === 'richiesta' || e.message === 'ruolo' ? 'guasto' : e.message, x = S.rete[id];
-      if (FERMI.includes(n)) { if (x) x.st = n; } else { g.male++; g.poi = ora() + Math.max(e.fra * 1000 || 0, Math.min(3e5, 5000 * 2 ** g.male)); }
+      if (FERMI.includes(n)) { if (x) { x.st = n; if (n === 'assente') for (const k in x.mie) x.mie[k] = 0; } } // tolto dall'online con le proposte che aspettavano: se torna, si rimandano
+       else { g.male++; g.poi = ora() + Math.max(e.fra * 1000 || 0, Math.min(3e5, 5000 * 2 ** g.male)); }
     }
     g.corsa = null; const x = S.rete[id]; if (x && [x.st, !!g.male].join() !== era) { salva(); aggiornaSchermo(); }
     else if (['condividi', 'proposta'].includes(top()?.t)) aggiornaSchermo();
+    if (x?.sp && !daMandare(id)) delete x.sp;
     battito(); return !!x && !x.st && !g.male;
   })();
 }
@@ -2184,7 +2211,7 @@ async function allinea(id) {
     }
     if (g) {
       ({ c: rem, kp } = await leggiConto(r, g.dati)); if (rem.id !== id) throw guaio('guasto');
-      for (const q of g.prop || []) {
+      for (const q of (g.prop || []).slice(0, 200)) { // il resto al giro dopo
         let x = null; try { x = await decifra(r, q.dati, cod + '/' + q.id); } catch { }
         if (x && x.v > P.VD) continue; // fatta da una versione più nuova: resta lì per chi la sa leggere
         const p = x && P.controllaProposta(x.p); if (p && p.id === q.id) L.push(p);
@@ -2194,7 +2221,14 @@ async function allinea(id) {
     if (!stessa()) continue;
     let c = S.conti[id];
     if (!mod) {
-      if (rem) { const mie = r.mie || {}; riscrivi(c, P.partecipa(rem, c, Object.keys(mie))); r.ver = g.ver; salva(); for (const k in mie) { const q = (rem.prop || []).find(p => p.id === k); if (q && (q.del || q.stato === 'ok' || (q.stato === 'no' && !(c.prop || []).find(p => p.id === k)?.del))) delete mie[k]; } }
+      if (rem) {
+        const mie = r.mie || {}, n = P.partecipa(rem, c, Object.keys(mie));
+        for (const k in mie) {
+          const q = (rem.prop || []).find(p => p.id === k); if (!q) mie[k] = 0; // consegnata ma non ancora nel conto: si rimanda, chi modifica la riconosce
+          else if (q.del || q.stato === 'ok' || (q.stato === 'no' && !(n.prop || []).find(p => p.id === k)?.del)) delete mie[k];
+        }
+        r.ver = g.ver; riscrivi(c, n); salva();
+      }
       const p = (c.prop || []).find(p => p.id in (r.mie || {}) && p.u > r.mie[p.id]); if (!p) return;
       const u = p.u; await chiedi(r, 'PUT', '/p/' + p.id, { dati: await cifra(r, { v: P.VD, p }, cod + '/' + p.id) });
       if (stessa() && r.mie && p.id in r.mie) { r.mie[p.id] = u; salva(); }
@@ -2231,7 +2265,7 @@ function battito() {
   for (const id in S.rete) { // anche un conto fermo ogni tanto si riprova: può essere tornato online
     const g = giro(id), r = S.rete[id]; if (!S.conti[id]) continue;
     const ogni = r.st ? (id === qui ? 6e4 : 18e5) : id === qui ? (n - tocco > 3e5 ? 6e4 : 1e4) : qui ? 3e5 : 6e4; // il conto aperto ogni 10 secondi; dopo 5 minuti senza toccare nulla, ogni minuto
-    const quando = Math.max(r.sp && !r.st ? 0 : g.ult + ogni, g.poi);
+    const quando = Math.max(g.ult + (r.sp && !r.st ? 2000 : ogni), g.poi); // mai a raffica
     if (quando <= n && !g.corsa) { sincro(id, true); fra = Math.min(fra, ogni); } else fra = Math.min(fra, quando - n);
   }
   tB = setTimeout(battito, Math.max(1000, fra + 20));
@@ -2244,20 +2278,20 @@ const presto = () => { clearTimeout(tS); tS = setTimeout(() => { for (const id i
 const NOPE = { rete: 'Serve la rete: riprova fra poco', troppe: 'Troppe richieste: riprova fra poco', grande: 'Il conto è troppo grande per andare online', chiave: 'Questo link è stato rinnovato: chiedi quello nuovo', assente: 'Questo conto non è più online', vecchia: 'Aggiorna romana per aprire questo conto', guasto: 'Link non valido' };
 const perche = (e) => NOPE[e.message] || 'Il servizio non risponde: riprova fra poco';
 async function mettiOnline(c) { // la prima volta, oppure di nuovo con gli stessi link se il servizio non lo ha più
-  const id = c.id, r = S.rete[id] ? { ...S.rete[id] } : { cod: aCaso(16), kc: aCaso(32), km: aCaso(16), kp: aCaso(16) };
+  const id = c.id, r = S.rete[id] ? { ...S.rete[id] } : S.tent[id] = S.tent[id] || { cod: aCaso(16), kc: aCaso(32), km: aCaso(16), kp: aCaso(16) };
   try {
     const n = P.controlla(copiaDi(c)); if (!n) { toast('Questo conto ha dati che non tornano: non può andare online'); return false; }
-    const y = await chiedi(r, 'POST', null, { cod: r.cod, dati: await preparaDati(r, n), hm: await impronta(r.km), hp: await impronta(r.kp) });
+    salva(); const y = await chiedi(r, 'POST', null, { cod: r.cod, dati: await preparaDati(r, n), hm: await impronta(r.km), hp: await impronta(r.kp) });
     if (!S.conti[id]) return false;
-    delete r.st; S.rete[id] = { ...r, ver: y.ver, np: 0, h: y.ver ? P.forma(n) : '' }; giro(id).male = 0; salva(); sincro(id); return true;
-  } catch (e) { toast(perche(e)); return false; }
+    delete S.tent[id]; delete r.st; S.rete[id] = { ...r, ver: y.ver, np: 0, h: y.ver ? P.forma(n) : '' }; giro(id).male = 0; salva(); sincro(id); return true;
+  } catch (e) { toast(e.message === 'esiste' ? 'Il link è stato rinnovato: può rimetterlo online chi ha quello nuovo' : perche(e)); return false; }
 }
 // quello vecchio smette subito di funzionare. Chi modifica conosce anche il link "partecipa": rinnovando il primo cambiano tutti e due
 async function rinnovaLink(id, tutti) {
   try {
     for (let i = 0; i < 5; i++) {
       if (!await sincro(id)) break;
-      let r = S.rete[id]; const c = S.conti[id], h = P.forma(c), kp = aCaso(16), att = { kp, ...(tutti && { km: aCaso(16) }) };
+      let r = S.rete[id]; const c = S.conti[id], h = P.forma(c), vecchio = r.att && !!r.att.km === !!tutti && r.att, att = vecchio || { kp: aCaso(16), ...(tutti && { km: aCaso(16) }) }, kp = att.kp; // un tentativo rimasto a metà si riprende con le stesse chiavi
       r.att = att; salva();
       try {
         const y = await chiedi(r, 'PUT', '', { ver: r.ver, dati: await preparaDati(r, c, kp), hp: await impronta(kp), ...(tutti && { hm: await impronta(att.km) }) });
@@ -2279,16 +2313,32 @@ const indirizzo = () => location.href.split(/[?#]/)[0];
 const linkDi = (r, m) => `${indirizzo()}#${m}=${r.cod}.${r.kc}.${m === 'm' ? r.km : r.kp}`; // m: modifica, p: partecipa
 const cercaLink = (t) => t.match(/(?:^|#)([mp])=([\w-]{22})\.([\w-]{43})\.([\w-]{20,64})(?![\w-])/) || (/(?:^|#)[evp]=[zj][\w-]{20}/.test(t) ? ['vecchio'] : null);
 function mostraConto(id) { S.ultimo = id; U.vista = 'conto'; U.tab = 'mov'; U.fogli = []; salva(); render(); }
+// il link di un conto che c'è già. La chiave che si ha non si butta mai per una che non funziona, e nessuna modifica sparisce senza dirlo
+async function apriMio(id, m, r, mod, k) {
+  const q0 = S.rete[id] || S.cestino[id].rete, noto = mod ? q0.km === k : q0.km ? q0.st !== 'chiave' : q0.kp === k; let y = null, c = null, kp = '';
+  if (!noto) { // una chiave diversa: prima si prova, poi si cambia
+    try { y = await chiedi(r, 'GET', '?ver=0'); if (!y) throw guaio('servizio'); ({ c, kp } = await leggiConto(r, y.dati)); }
+    catch (e) {
+      if (!FERMI.includes(e.message)) { if (top()?.t === 'apriLink') toast(perche(e)); else apri({ t: 'apriLink', txt: indirizzo() + '#' + m[0].replace(/^#/, ''), nota: perche(e) }); return false; }
+      riprendi(id); mostraConto(id); tuttiSubito(); if (S.rete[id].st) apri({ t: 'linkNo', e: e.message }); else toast(e.message === 'chiave' ? 'Quel link è vecchio: qui resta quello nuovo' : perche(e)); return true;
+    }
+  }
+  const torna = riprendi(id), q = S.rete[id], era = q.km;
+  const vai = () => {
+    if (!noto) { if (mod) q.km = k; else { delete q.km; delete q.att; } q.kp = kp || (mod ? q.kp : k); q.ver = q.np = 0; q.h = ''; delete q.st; }
+    delete S.ro[id]; mostraConto(id); tuttiSubito(); sincro(id, true); toast(!era && q.km ? 'Ora puoi modificare questo conto' : torna ? 'Conto ripristinato' : 'Conto già aperto');
+  };
+  const perse = !noto && !mod && era ? mancanti(S.conti[id], c) : 0; if (!perse) { vai(); return true; }
+  mostraConto(id); apri({ t: 'conferma', tit: 'Ora partecipi', testo: `Con questo link leggi e proponi: la copia online prende il posto della tua e ${perdi(perse)}. Per tenerle chiedi il link di modifica nuovo, oppure salvane prima una copia da Condividi, File.`, ok: 'Continua', neg: true, azione: vai });
+  return true;
+}
+const mancanti = (loc, c) => loc.log.filter(l => l.a !== 'romana' && !c.log.some(x => x.id === l.id)).length;
+const perdi = (n) => `perdi ${n === 1 ? '1 modifica che lì non c\'è' : n + ' modifiche che lì non ci sono'}`;
 async function apriLink(m) {
   if (m[0] === 'vecchio') { apri({ t: 'linkNo', e: 'vecchio' }); return false; }
   const [, tipo, cod, kc, k] = m, mod = tipo === 'm', r = { cod, kc, [mod ? 'km' : 'kp']: k };
   const mio = Object.keys(S.rete).find(id => S.rete[id].cod === cod && S.conti[id]) || Object.keys(S.cestino).find(id => S.cestino[id].rete?.cod === cod);
-  if (mio) { // questo conto c'è già: chi modifica resta tale anche aprendo il link "partecipa"
-    const torna = riprendi(mio), q = S.rete[mio], era = q.km;
-    if (mod) q.km = k; else if (!q.km || q.st === 'chiave') { delete q.km; q.kp = k; }
-    if (q.km !== era || q.st) { delete q.st; q.ver = q.np = 0; } delete S.ro[mio];
-    mostraConto(mio); tuttiSubito(); toast(!era && q.km ? 'Ora puoi modificare questo conto' : torna ? 'Conto ripristinato' : 'Conto già aperto'); return true;
-  }
+  if (mio) return apriMio(mio, m, r, mod, k);
   toast('Apro il conto');
   let c, kp, y;
   try { y = await chiedi(r, 'GET', '?ver=0'); if (!y) throw guaio('servizio'); ({ c, kp } = await leggiConto(r, y.dati)); }
@@ -2299,20 +2349,21 @@ async function apriLink(m) {
   const rete = { ...r, kp: kp || r.kp, ver: 0, np: 0, h: '' }, id = c.id, cest = !S.conti[id] && riprendi(id), loc = S.conti[id];
   if (!mod) rete.kp = k;
   const entra = () => {
-    const l = S.conti[id]; if (!l || !mod) { S.conti[id] = c; if (!l) letti(c); }
+    const l = S.conti[id], porta = l && !mod ? Object.keys(S.rete[id]?.mie || {}) : []; if (!l || !mod) { S.conti[id] = porta.length ? P.partecipa(c, l, porta) : c; if (!l) letti(c); }
+    if (porta.length) rete.mie = Object.fromEntries(porta.map(k => [k, 0])); // le proprie proposte in attesa passano al link nuovo
     if (S.me[id]) S.me[id] = P.canonica(S.conti[id], S.me[id]);
     S.rete[id] = rete; delete S.ro[id]; giro(id).male = giro(id).poi = 0; mostraConto(id); sincro(id); toast('Conto aperto'); chiediSpazio();
     if (mod && !io(C())) apri({ t: 'chiSei' });
   };
   if (!loc || (cest && !mod)) { entra(); return true; }
   // la stessa copia è già qui per altra via (un file, un backup, un altro link): si passa a questa solo se lo si vuole
-  const mancano = loc.log.filter(l => l.a !== 'romana' && !c.log.some(x => x.id === l.id)).length;
+  const mancano = mancanti(loc, c);
   if (!S.rete[id] && !mancano) { entra(); return true; }
-  apri({ t: 'conferma', tit: 'Hai già questo conto', testo: (S.rete[id] ? 'Sul telefono è collegato a un altro link. ' : '') + (mod ? 'Continuando, le due copie si uniscono e da ora vale questo link.' : `Con questo link partecipi: la copia online prende il posto della tua${mancano ? ` e perdi ${mancano === 1 ? '1 modifica che lì non c\'è' : mancano + ' modifiche che lì non ci sono'}` : ''}.`), ok: 'Continua', neg: !mod && !!mancano, azione: entra });
+  apri({ t: 'conferma', tit: 'Hai già questo conto', testo: (S.rete[id] ? 'Sul telefono è collegato a un altro link. ' : '') + (mod ? 'Continuando, le due copie si uniscono e da ora vale questo link.' : `Con questo link partecipi: la copia online prende il posto della tua${mancano ? ` e ${perdi(mancano)}` : ''}.`), ok: 'Continua', neg: !mod && !!mancano, azione: entra });
   return true;
 }
 function daLink() {
-  const m = cercaLink(location.hash), q = new URLSearchParams(location.search), t = [q.get('titolo'), q.get('testo'), q.get('link')].filter(Boolean);
+  const m = cercaLink(location.hash), q = new URLSearchParams(location.hash.startsWith('#?') ? location.hash.slice(1) : location.search), t = [q.get('titolo'), q.get('testo'), q.get('link')].filter(Boolean);
   if (!m && !t.length) return;
   history.replaceState(history.state, '', location.pathname);
   if (m) return apriLink(m);
@@ -2409,6 +2460,13 @@ const nuovoMovDraft = (c, x = {}) => {
   const pers = P.persone(c); // con la Cassa accesa, è lei la scelta di partenza per chi paga una spesa
   return { t: 'mov', nid: P.uid(), tipo: 'spesa', imp: '', da: P.haCassa(c) && (x.tipo || 'spesa') === 'spesa' ? P.CASSA : (io(c) || pers[0])?.id, desc: '', data: oggi(), div: 'uguale', per: pers.map(p => p.id), quote: {}, pesi: {}, focus: '[data-k=imp]', ...x };
 };
+// salvando un movimento già cambiato da altri mentre il foglio era aperto, valgono solo i campi toccati qui
+const COPPIE = [['tipo', 'imp', 'val', 'da', 'div', 'per', 'quote', 'pesi'], ['desc'], ['data'], ['cat']]; // la divisione va con il suo importo
+function soloMiei(orig, campi, m) {
+  const n = (o) => { const imp = o.div === 'importi' && (o.per || []).length > 1, q = Object.fromEntries(Object.entries(o.quote || {}).filter(([, v]) => v)), per = imp ? Object.keys(q).sort() : [...(o.per || [])].sort(), uno = per.length < 2;
+    return { tipo: o.tipo, imp: o.imp, val: o.val || '', da: o.da, desc: o.desc || '', data: o.data || oggi(), div: uno ? 'uguale' : o.div || 'uguale', per, quote: imp ? q : 0, pesi: !uno && o.div === 'quote' ? Object.fromEntries(per.map(k => [k, o.pesi?.[k] || 1])) : 0, cat: o.cat || '' }; };
+  const a = n(orig), b = n(campi); for (const g of COPPIE) if (g.every(k => P.canonico(a[k]) === P.canonico(b[k]))) for (const k of g) campi[k] = m[k];
+}
 const testoMov = (c, m) => m.tipo === 'versa' ? `${P.nomeDi(c, m.da)} → ${Object.keys(P.quoteDi(m)).map(k => P.nomeDi(c, k)).join(', ')} ${P.originale(c, m)}` : `${m.desc || 'Spesa'} ${P.originale(c, m)} (${P.nomeDi(c, m.da)})`;
 const chiusoAvviso = () => C().stato !== 'chiuso' ? toast(C().noprop ? 'Le proposte sono spente' : 'Questa copia non si aggiorna più: chiedi il link nuovo') : ro(C()) ? toast('Conto chiuso') : toast('Conto chiuso', 'Riapri', () => A.riapri());
 function nelFrattempo(c, poi) { // chi sta scrivendo scopre che il conto è stato chiuso: la bozza resta
@@ -2515,7 +2573,7 @@ const A = {
     if (fermo(c)) return m.pr ? apri({ t: 'origine', id: m.id }) : chiusoAvviso(); // chiuso o senza proposte: resta da leggere la provenienza
     if (!pronto(c, () => A.mov(el))) return;
     const quote = {}; for (const k in m.quote || {}) quote[k] = P.fmt(m.quote[k]);
-    apri({ t: 'mov', id: m.id, tipo: m.tipo, imp: P.fmt(m.imp), val: m.val || undefined, da: m.da, desc: m.desc || '', data: m.data || oggi(), div: m.div || 'uguale', per: m.div === 'importi' ? Object.keys(m.quote) : [...(m.per || [])], quote, pesi: { ...m.pesi }, cat: m.cat });
+    apri({ t: 'mov', id: m.id, orig: copiaDi(m), tipo: m.tipo, imp: P.fmt(m.imp), val: m.val || undefined, da: m.da, desc: m.desc || '', data: m.data || oggi(), div: m.div || 'uguale', per: m.div === 'importi' ? Object.keys(m.quote) : [...(m.per || [])], quote, pesi: { ...m.pesi }, cat: m.cat });
   },
   duplica: () => { const { tipo, imp, val, x, da, desc, div, per, quote, pesi, cat } = top(); U.fogli.pop(); apri(nuovoMovDraft(C(), { tipo, imp, val, x, da, desc, div, per, quote, pesi, cat })); },
   tipoMov: (el) => {
@@ -2576,10 +2634,11 @@ const A = {
     }
     if (div === 'quote') { pesi = {}; f.per.forEach(id => { pesi[id] = f.pesi[id] || 1; }); }
     const campi = { tipo: f.tipo, imp, val: f.val, da: f.da, desc: (f.desc || '').trim(), data: f.data || oggi(), div, per: [...f.per], quote, pesi, cat: f.tipo === 'versa' ? undefined : f.cat };
-    const m = f.id && c.mov.find(x => x.id === f.id), dif = m && P.differenze(c, m, { ...m, ...campi }), via = m?.del; // eliminato da altri mentre si scriveva: salvandolo torna
+    const m = f.id && c.mov.find(x => x.id === f.id); if (m && f.orig) soloMiei(f.orig, campi, m);
+    const dif = m && P.differenze(c, m, { ...m, ...campi }), via = m?.del; // eliminato da altri mentre si scriveva: salvandolo torna
     if (via && ro(c)) return toast('Nel frattempo è stato eliminato');
     chiudi(); if (m && !dif && !via) return;
-    if (ro(c)) return proponi(c, [portando(c, { ...(m ? { tipo: 'modifica', rif: m.id, mov: { ...campi, val: f.val || null, pesi: pesi || null, cat: campi.cat || null } } : { tipo: 'nuova', mov: { id: f.nid, ...campi } }), ...(f.val && { cambio: { v: f.val, x } }) }, attese(c, f))]);
+    if (ro(c)) return proponi(c, [portando(c, { ...(m ? { tipo: 'modifica', rif: m.id, mov: { ...campi, val: campi.val || null, pesi: campi.pesi || null, cat: campi.cat || null } } : { tipo: 'nuova', mov: { id: f.nid, ...campi } }), ...(campi.val && campi.val === f.val && { cambio: { v: f.val, x } }) }, attese(c, f))]);
     const con = noto ? '' : ` - cambio ${P.testoCambio(c, f.val, x)}`;
     cambia(c, (c, t) => { if (!noto) P.segnaCambio(c, f.val, x, t); if (m) Object.assign(m, campi, { u: t, ...(via && { del: false }) }); else c.mov.push(firma(c, { id: f.nid, c: t, u: t, ...campi })); },
       via ? 'ha ripristinato ' + testoMov(c, campi) : m ? `ha modificato ${m.tipo === 'versa' ? 'il versamento' : m.desc || 'Spesa'}: ${dif}${con}` : 'ha aggiunto ' + testoMov(c, campi) + con);
@@ -2688,7 +2747,7 @@ const A = {
     const f = top(), c = C(), n = (f.np || '').trim(); if (!n) return $('[data-k=np]')?.focus();
     const no = nomeNo(conAttese(c), n); if (no) return toast(no);
     const id = P.uid(); S.me[c.id] = id; chiudi();
-    if (ro(c)) { proponi(c, [{ tipo: 'persona', per: { id, nome: n } }]); f.poi?.(); }
+    if (ro(c)) { proponi(c, [{ tipo: 'persona', per: { id, nome: n }, da: id }]); f.poi?.(); }
     else { cambia(c, (c, t) => c.persone.push({ id, nome: n, u: t }), 'ha aggiunto la persona ' + n); if (P.entrabili(c, id).length) apri({ t: 'ingresso', id, sel: [] }); }
   },
   me: (el) => { const f = top(); S.me[C().id] = el.dataset.id; salva(); if (el.dataset.chiudi) chiudi(); render(); if (el.dataset.chiudi) f.poi?.(); },
@@ -2843,7 +2902,7 @@ document.addEventListener('keydown', (e) => {
 });
 scuro.addEventListener?.('change', () => render());
 addEventListener('hashchange', daLink);
-addEventListener('storage', (e) => { if (e.key === K) { leggi(); aggiornaSchermo(); } }); // stessa app aperta due volte
+addEventListener('storage', (e) => { if (e.key === K) { if (e.newValue) fondi(e.newValue); else leggi(); aggiornaSchermo(); } }); // stessa app aperta due volte
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { tocco = ora(); return tuttiSubito(); } clearTimeout(tB); for (const id in S.rete) if (S.rete[id].sp) sincro(id); }); // uscendo parte quello che manca, tornando si riguarda tutto
 addEventListener('pageshow', (e) => { if (e.persisted) tuttiSubito(); });
 addEventListener('online', tuttiSubito);

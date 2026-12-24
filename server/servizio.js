@@ -32,12 +32,16 @@ async function entra(db, cod, req) {
 }
 const soloModifica = (c) => { if (c.ruolo !== 'm') throw new Errore(403, 'ruolo'); };
 
+// la versione parte dall'ora: un conto tolto e rimesso non può mai sembrare quello di prima a chi era rimasto indietro
 async function nuovo(db, x, ora) {
   if (!COD.test(x.cod) || !IMPRONTA.test(x.hm) || !IMPRONTA.test(x.hp) || x.hm === x.hp) throw new Errore(400, 'richiesta');
   cifrato(x.dati, MAX_DATI);
   if ((await db.prepare('SELECT count(*) AS n FROM conti WHERE creato > ?').bind(ora - GIORNO).first()).n >= MAX_NUOVI) throw new Errore(429, 'troppe', { 'Retry-After': '3600' });
-  const r = await db.prepare('INSERT INTO conti (cod, ver, dati, hm, hp, np, creato, visto) VALUES (?, 1, ?, ?, ?, 0, ?, ?) ON CONFLICT (cod) DO NOTHING').bind(x.cod, x.dati, x.hm, x.hp, ora, ora).run();
-  if (r.meta.changes) return rispondi(201, { ver: 1 });
+  // un conto tolto lo rimette online solo chi aveva la chiave di modifica valida in quel momento, non chi ne ha una vecchia o solo "partecipa"
+  const r = (await db.batch([
+    db.prepare('INSERT INTO conti (cod, ver, dati, hm, hp, np, creato, visto) SELECT ?1, ?2, ?3, ?4, ?5, 0, ?2, ?2 WHERE NOT EXISTS (SELECT 1 FROM tolti WHERE cod = ?1 AND hm <> ?4) ON CONFLICT (cod) DO NOTHING').bind(x.cod, ora, x.dati, x.hm, x.hp),
+    db.prepare('DELETE FROM tolti WHERE cod = ?1 AND hm = ?2').bind(x.cod, x.hm)]))[0];
+  if (r.meta.changes) return rispondi(201, { ver: ora });
   // c'è già: se la chiave è la stessa, la risposta di prima si era persa per strada
   const c = await db.prepare('SELECT hm FROM conti WHERE cod = ?').bind(x.cod).first();
   if (c && uguali(c.hm, x.hm)) return rispondi(200, { ver: 0 });
@@ -65,15 +69,15 @@ async function salva(db, cod, c, x, ora) {
 async function proponi(db, cod, id, x) {
   if (!ID.test(id)) throw new Errore(400, 'richiesta');
   cifrato(x.dati, MAX_PROP);
-  const k = await db.prepare('SELECT count(*) AS n, sum(id = ?) AS mia FROM prop WHERE cod = ?').bind(id, cod).first();
-  if (k.n >= MAX_CASSETTA && !k.mia) throw new Errore(413, 'grande');
-  await db.batch([db.prepare('UPDATE conti SET np = np + 1 WHERE cod = ?').bind(cod),
-    db.prepare('INSERT INTO prop (cod, id, n, dati) SELECT cod, ?1, np, ?2 FROM conti WHERE cod = ?3 ON CONFLICT (cod, id) DO UPDATE SET n = excluded.n, dati = excluded.dati').bind(id, x.dati, cod)]);
+  const r = (await db.batch([db.prepare('UPDATE conti SET np = np + 1 WHERE cod = ?').bind(cod),
+    db.prepare('INSERT INTO prop (cod, id, n, dati) SELECT cod, ?1, np, ?2 FROM conti WHERE cod = ?3 AND ((SELECT count(*) FROM prop WHERE cod = ?3) < ?4 OR EXISTS (SELECT 1 FROM prop WHERE cod = ?3 AND id = ?1)) ON CONFLICT (cod, id) DO UPDATE SET n = excluded.n, dati = excluded.dati').bind(id, x.dati, cod, MAX_CASSETTA)]))[1];
+  if (!r.meta.changes) throw new Errore(429, 'piena', { 'Retry-After': '60' }); // si svuota appena passa chi modifica
   return rispondi(204);
 }
-async function togli(db, cod, c) {
+async function togli(db, cod, c, ora) {
   soloModifica(c);
-  await db.batch([db.prepare('DELETE FROM prop WHERE cod = ?').bind(cod), db.prepare('DELETE FROM foto WHERE cod = ?').bind(cod), db.prepare('DELETE FROM conti WHERE cod = ? AND hm = ?').bind(cod, c.hm)]);
+  await db.batch([db.prepare('DELETE FROM prop WHERE cod = ?').bind(cod), db.prepare('DELETE FROM foto WHERE cod = ?').bind(cod),
+    db.prepare('INSERT INTO tolti (cod, hm, t) SELECT cod, hm, ?1 FROM conti WHERE cod = ?2 AND hm = ?3 ON CONFLICT (cod) DO UPDATE SET hm = excluded.hm, t = excluded.t').bind(ora, cod, c.hm), db.prepare('DELETE FROM conti WHERE cod = ? AND hm = ?').bind(cod, c.hm)]);
   return rispondi(204);
 }
 // foto degli scontrini: chi partecipa può aggiungerne, nessuno può sostituirne una, solo chi modifica le toglie
@@ -118,7 +122,7 @@ async function smista(req, env, dopo) {
   const c = await entra(db, cod, req);
   if (p.length === 2 && m === 'GET') return leggi(db, cod, c, u.searchParams, ora, dopo);
   if (p.length === 2 && m === 'PUT') return salva(db, cod, c, await corpo(req), ora);
-  if (p.length === 2 && m === 'DELETE') return togli(db, cod, c);
+  if (p.length === 2 && m === 'DELETE') return togli(db, cod, c, ora);
   if (p.length === 4 && p[2] === 'p' && m === 'PUT') return proponi(db, cod, p[3], await corpo(req));
   if (p.length === 4 && p[2] === 'f' && ['GET', 'PUT', 'DELETE'].includes(m)) return foto(db, cod, c, p[3], req);
   throw new Errore(404, 'strada');
@@ -131,7 +135,7 @@ export default {
   },
   async scheduled(ev, env) { // una volta al giorno
     const ora = Date.now(), t = ora - SCADE, suoi = (dove) => env.DB.prepare('DELETE FROM ' + dove + ' WHERE cod IN (SELECT cod FROM conti WHERE visto < ?)').bind(t);
-    await env.DB.batch([suoi('prop'), suoi('foto'), env.DB.prepare('DELETE FROM conti WHERE visto < ?').bind(t)]);
+    await env.DB.batch([suoi('prop'), suoi('foto'), env.DB.prepare('INSERT INTO tolti (cod, hm, t) SELECT cod, hm, ?1 FROM conti WHERE visto < ?2 ON CONFLICT (cod) DO UPDATE SET hm = excluded.hm, t = excluded.t').bind(ora, t), env.DB.prepare('DELETE FROM conti WHERE visto < ?').bind(t), env.DB.prepare('DELETE FROM tolti WHERE t < ?').bind(t)]);
     await aggiornaCambi(env.DB, ora);
   }
 };

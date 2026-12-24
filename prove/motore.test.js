@@ -378,7 +378,7 @@ const nuovaSpesa = (id, t, da, imp, per, altro) => ({ tipo: 'nuova', mov: mv(id,
   const p1 = P.proponi(c, { tipo: 'persona', per: g }, 'm1', 100), i = P.impatto(c, p1);
   t('persona proposta: in attesa non è nel conto', P.persone(c).length === 3 && eq(i.entra, ['Gino']) && eq(i.tot, [12000, 12000]) && !i.saldi.length);
   const p2 = P.proponi(c, { ...nuovaSpesa('g2', 0, 'gg', 800, ['gg', 'a1'], { desc: 'Pane' }), pers: [g] }, 'm1', 110);
-  t('persona dentro la spesa: la proposta conosce il nome', P.nomeDi(P.conPersone(c, p2), 'gg') === 'Gino' && P.nomeDi(c, 'gg') === '?');
+  t('persona dentro la spesa: la proposta conosce il nome', P.nomeDi(P.conPersone(c, p2), 'gg') === 'Gino' && P.nomeDi(contoRuoli(), 'gg') === '?');
   t('persona dentro la spesa: approvando la spesa entra anche la persona', P.decidi(c, p2.id, true, 'a1', '', 200) && P.persone(c).length === 4 && P.nomeDi(c, 'gg') === 'Gino' && P.saldi(c).find(x => x.id === 'gg').saldo === 400);
   t('persona proposta e già entrata con la spesa: approvarla non la raddoppia', P.decidi(c, p1.id, true, 'a1', '', 210) && P.persone(c).filter(x => x.nome === 'Gino').length === 1);
   const d = contoRuoli(); const q = P.proponi(d, { ...nuovaSpesa('g3', 0, 'gg', 800, ['gg', 'a1'], {}), pers: [g] }, 'm1', 100); P.decidi(d, q.id, false, 'a1', '', 200);

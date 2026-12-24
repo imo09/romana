@@ -63,10 +63,12 @@ function sincro(id, forza) {
       g.male = g.poi = 0; const x = S.rete[id]; if (x) delete x.st; g.t = ora();
     } catch (e) {
       const n = e.message === 'richiesta' || e.message === 'ruolo' ? 'guasto' : e.message, x = S.rete[id];
-      if (FERMI.includes(n)) { if (x) x.st = n; } else { g.male++; g.poi = ora() + Math.max(e.fra * 1000 || 0, Math.min(3e5, 5000 * 2 ** g.male)); }
+      if (FERMI.includes(n)) { if (x) { x.st = n; if (n === 'assente') for (const k in x.mie) x.mie[k] = 0; } } // tolto dall'online con le proposte che aspettavano: se torna, si rimandano
+       else { g.male++; g.poi = ora() + Math.max(e.fra * 1000 || 0, Math.min(3e5, 5000 * 2 ** g.male)); }
     }
     g.corsa = null; const x = S.rete[id]; if (x && [x.st, !!g.male].join() !== era) { salva(); aggiornaSchermo(); }
     else if (['condividi', 'proposta'].includes(top()?.t)) aggiornaSchermo();
+    if (x?.sp && !daMandare(id)) delete x.sp;
     battito(); return !!x && !x.st && !g.male;
   })();
 }
@@ -84,7 +86,7 @@ async function allinea(id) {
     }
     if (g) {
       ({ c: rem, kp } = await leggiConto(r, g.dati)); if (rem.id !== id) throw guaio('guasto');
-      for (const q of g.prop || []) {
+      for (const q of (g.prop || []).slice(0, 200)) { // il resto al giro dopo
         let x = null; try { x = await decifra(r, q.dati, cod + '/' + q.id); } catch { }
         if (x && x.v > P.VD) continue; // fatta da una versione più nuova: resta lì per chi la sa leggere
         const p = x && P.controllaProposta(x.p); if (p && p.id === q.id) L.push(p);
@@ -94,7 +96,14 @@ async function allinea(id) {
     if (!stessa()) continue;
     let c = S.conti[id];
     if (!mod) {
-      if (rem) { const mie = r.mie || {}; riscrivi(c, P.partecipa(rem, c, Object.keys(mie))); r.ver = g.ver; salva(); for (const k in mie) { const q = (rem.prop || []).find(p => p.id === k); if (q && (q.del || q.stato === 'ok' || (q.stato === 'no' && !(c.prop || []).find(p => p.id === k)?.del))) delete mie[k]; } }
+      if (rem) {
+        const mie = r.mie || {}, n = P.partecipa(rem, c, Object.keys(mie));
+        for (const k in mie) {
+          const q = (rem.prop || []).find(p => p.id === k); if (!q) mie[k] = 0; // consegnata ma non ancora nel conto: si rimanda, chi modifica la riconosce
+          else if (q.del || q.stato === 'ok' || (q.stato === 'no' && !(n.prop || []).find(p => p.id === k)?.del)) delete mie[k];
+        }
+        r.ver = g.ver; riscrivi(c, n); salva();
+      }
       const p = (c.prop || []).find(p => p.id in (r.mie || {}) && p.u > r.mie[p.id]); if (!p) return;
       const u = p.u; await chiedi(r, 'PUT', '/p/' + p.id, { dati: await cifra(r, { v: P.VD, p }, cod + '/' + p.id) });
       if (stessa() && r.mie && p.id in r.mie) { r.mie[p.id] = u; salva(); }
@@ -131,7 +140,7 @@ function battito() {
   for (const id in S.rete) { // anche un conto fermo ogni tanto si riprova: può essere tornato online
     const g = giro(id), r = S.rete[id]; if (!S.conti[id]) continue;
     const ogni = r.st ? (id === qui ? 6e4 : 18e5) : id === qui ? (n - tocco > 3e5 ? 6e4 : 1e4) : qui ? 3e5 : 6e4; // il conto aperto ogni 10 secondi; dopo 5 minuti senza toccare nulla, ogni minuto
-    const quando = Math.max(r.sp && !r.st ? 0 : g.ult + ogni, g.poi);
+    const quando = Math.max(g.ult + (r.sp && !r.st ? 2000 : ogni), g.poi); // mai a raffica
     if (quando <= n && !g.corsa) { sincro(id, true); fra = Math.min(fra, ogni); } else fra = Math.min(fra, quando - n);
   }
   tB = setTimeout(battito, Math.max(1000, fra + 20));
@@ -144,20 +153,20 @@ const presto = () => { clearTimeout(tS); tS = setTimeout(() => { for (const id i
 const NOPE = { rete: 'Serve la rete: riprova fra poco', troppe: 'Troppe richieste: riprova fra poco', grande: 'Il conto è troppo grande per andare online', chiave: 'Questo link è stato rinnovato: chiedi quello nuovo', assente: 'Questo conto non è più online', vecchia: 'Aggiorna romana per aprire questo conto', guasto: 'Link non valido' };
 const perche = (e) => NOPE[e.message] || 'Il servizio non risponde: riprova fra poco';
 async function mettiOnline(c) { // la prima volta, oppure di nuovo con gli stessi link se il servizio non lo ha più
-  const id = c.id, r = S.rete[id] ? { ...S.rete[id] } : { cod: aCaso(16), kc: aCaso(32), km: aCaso(16), kp: aCaso(16) };
+  const id = c.id, r = S.rete[id] ? { ...S.rete[id] } : S.tent[id] = S.tent[id] || { cod: aCaso(16), kc: aCaso(32), km: aCaso(16), kp: aCaso(16) };
   try {
     const n = P.controlla(copiaDi(c)); if (!n) { toast('Questo conto ha dati che non tornano: non può andare online'); return false; }
-    const y = await chiedi(r, 'POST', null, { cod: r.cod, dati: await preparaDati(r, n), hm: await impronta(r.km), hp: await impronta(r.kp) });
+    salva(); const y = await chiedi(r, 'POST', null, { cod: r.cod, dati: await preparaDati(r, n), hm: await impronta(r.km), hp: await impronta(r.kp) });
     if (!S.conti[id]) return false;
-    delete r.st; S.rete[id] = { ...r, ver: y.ver, np: 0, h: y.ver ? P.forma(n) : '' }; giro(id).male = 0; salva(); sincro(id); return true;
-  } catch (e) { toast(perche(e)); return false; }
+    delete S.tent[id]; delete r.st; S.rete[id] = { ...r, ver: y.ver, np: 0, h: y.ver ? P.forma(n) : '' }; giro(id).male = 0; salva(); sincro(id); return true;
+  } catch (e) { toast(e.message === 'esiste' ? 'Il link è stato rinnovato: può rimetterlo online chi ha quello nuovo' : perche(e)); return false; }
 }
 // quello vecchio smette subito di funzionare. Chi modifica conosce anche il link "partecipa": rinnovando il primo cambiano tutti e due
 async function rinnovaLink(id, tutti) {
   try {
     for (let i = 0; i < 5; i++) {
       if (!await sincro(id)) break;
-      let r = S.rete[id]; const c = S.conti[id], h = P.forma(c), kp = aCaso(16), att = { kp, ...(tutti && { km: aCaso(16) }) };
+      let r = S.rete[id]; const c = S.conti[id], h = P.forma(c), vecchio = r.att && !!r.att.km === !!tutti && r.att, att = vecchio || { kp: aCaso(16), ...(tutti && { km: aCaso(16) }) }, kp = att.kp; // un tentativo rimasto a metà si riprende con le stesse chiavi
       r.att = att; salva();
       try {
         const y = await chiedi(r, 'PUT', '', { ver: r.ver, dati: await preparaDati(r, c, kp), hp: await impronta(kp), ...(tutti && { hm: await impronta(att.km) }) });
@@ -179,16 +188,32 @@ const indirizzo = () => location.href.split(/[?#]/)[0];
 const linkDi = (r, m) => `${indirizzo()}#${m}=${r.cod}.${r.kc}.${m === 'm' ? r.km : r.kp}`; // m: modifica, p: partecipa
 const cercaLink = (t) => t.match(/(?:^|#)([mp])=([\w-]{22})\.([\w-]{43})\.([\w-]{20,64})(?![\w-])/) || (/(?:^|#)[evp]=[zj][\w-]{20}/.test(t) ? ['vecchio'] : null);
 function mostraConto(id) { S.ultimo = id; U.vista = 'conto'; U.tab = 'mov'; U.fogli = []; salva(); render(); }
+// il link di un conto che c'è già. La chiave che si ha non si butta mai per una che non funziona, e nessuna modifica sparisce senza dirlo
+async function apriMio(id, m, r, mod, k) {
+  const q0 = S.rete[id] || S.cestino[id].rete, noto = mod ? q0.km === k : q0.km ? q0.st !== 'chiave' : q0.kp === k; let y = null, c = null, kp = '';
+  if (!noto) { // una chiave diversa: prima si prova, poi si cambia
+    try { y = await chiedi(r, 'GET', '?ver=0'); if (!y) throw guaio('servizio'); ({ c, kp } = await leggiConto(r, y.dati)); }
+    catch (e) {
+      if (!FERMI.includes(e.message)) { if (top()?.t === 'apriLink') toast(perche(e)); else apri({ t: 'apriLink', txt: indirizzo() + '#' + m[0].replace(/^#/, ''), nota: perche(e) }); return false; }
+      riprendi(id); mostraConto(id); tuttiSubito(); if (S.rete[id].st) apri({ t: 'linkNo', e: e.message }); else toast(e.message === 'chiave' ? 'Quel link è vecchio: qui resta quello nuovo' : perche(e)); return true;
+    }
+  }
+  const torna = riprendi(id), q = S.rete[id], era = q.km;
+  const vai = () => {
+    if (!noto) { if (mod) q.km = k; else { delete q.km; delete q.att; } q.kp = kp || (mod ? q.kp : k); q.ver = q.np = 0; q.h = ''; delete q.st; }
+    delete S.ro[id]; mostraConto(id); tuttiSubito(); sincro(id, true); toast(!era && q.km ? 'Ora puoi modificare questo conto' : torna ? 'Conto ripristinato' : 'Conto già aperto');
+  };
+  const perse = !noto && !mod && era ? mancanti(S.conti[id], c) : 0; if (!perse) { vai(); return true; }
+  mostraConto(id); apri({ t: 'conferma', tit: 'Ora partecipi', testo: `Con questo link leggi e proponi: la copia online prende il posto della tua e ${perdi(perse)}. Per tenerle chiedi il link di modifica nuovo, oppure salvane prima una copia da Condividi, File.`, ok: 'Continua', neg: true, azione: vai });
+  return true;
+}
+const mancanti = (loc, c) => loc.log.filter(l => l.a !== 'romana' && !c.log.some(x => x.id === l.id)).length;
+const perdi = (n) => `perdi ${n === 1 ? '1 modifica che lì non c\'è' : n + ' modifiche che lì non ci sono'}`;
 async function apriLink(m) {
   if (m[0] === 'vecchio') { apri({ t: 'linkNo', e: 'vecchio' }); return false; }
   const [, tipo, cod, kc, k] = m, mod = tipo === 'm', r = { cod, kc, [mod ? 'km' : 'kp']: k };
   const mio = Object.keys(S.rete).find(id => S.rete[id].cod === cod && S.conti[id]) || Object.keys(S.cestino).find(id => S.cestino[id].rete?.cod === cod);
-  if (mio) { // questo conto c'è già: chi modifica resta tale anche aprendo il link "partecipa"
-    const torna = riprendi(mio), q = S.rete[mio], era = q.km;
-    if (mod) q.km = k; else if (!q.km || q.st === 'chiave') { delete q.km; q.kp = k; }
-    if (q.km !== era || q.st) { delete q.st; q.ver = q.np = 0; } delete S.ro[mio];
-    mostraConto(mio); tuttiSubito(); toast(!era && q.km ? 'Ora puoi modificare questo conto' : torna ? 'Conto ripristinato' : 'Conto già aperto'); return true;
-  }
+  if (mio) return apriMio(mio, m, r, mod, k);
   toast('Apro il conto');
   let c, kp, y;
   try { y = await chiedi(r, 'GET', '?ver=0'); if (!y) throw guaio('servizio'); ({ c, kp } = await leggiConto(r, y.dati)); }
@@ -199,20 +224,21 @@ async function apriLink(m) {
   const rete = { ...r, kp: kp || r.kp, ver: 0, np: 0, h: '' }, id = c.id, cest = !S.conti[id] && riprendi(id), loc = S.conti[id];
   if (!mod) rete.kp = k;
   const entra = () => {
-    const l = S.conti[id]; if (!l || !mod) { S.conti[id] = c; if (!l) letti(c); }
+    const l = S.conti[id], porta = l && !mod ? Object.keys(S.rete[id]?.mie || {}) : []; if (!l || !mod) { S.conti[id] = porta.length ? P.partecipa(c, l, porta) : c; if (!l) letti(c); }
+    if (porta.length) rete.mie = Object.fromEntries(porta.map(k => [k, 0])); // le proprie proposte in attesa passano al link nuovo
     if (S.me[id]) S.me[id] = P.canonica(S.conti[id], S.me[id]);
     S.rete[id] = rete; delete S.ro[id]; giro(id).male = giro(id).poi = 0; mostraConto(id); sincro(id); toast('Conto aperto'); chiediSpazio();
     if (mod && !io(C())) apri({ t: 'chiSei' });
   };
   if (!loc || (cest && !mod)) { entra(); return true; }
   // la stessa copia è già qui per altra via (un file, un backup, un altro link): si passa a questa solo se lo si vuole
-  const mancano = loc.log.filter(l => l.a !== 'romana' && !c.log.some(x => x.id === l.id)).length;
+  const mancano = mancanti(loc, c);
   if (!S.rete[id] && !mancano) { entra(); return true; }
-  apri({ t: 'conferma', tit: 'Hai già questo conto', testo: (S.rete[id] ? 'Sul telefono è collegato a un altro link. ' : '') + (mod ? 'Continuando, le due copie si uniscono e da ora vale questo link.' : `Con questo link partecipi: la copia online prende il posto della tua${mancano ? ` e perdi ${mancano === 1 ? '1 modifica che lì non c\'è' : mancano + ' modifiche che lì non ci sono'}` : ''}.`), ok: 'Continua', neg: !mod && !!mancano, azione: entra });
+  apri({ t: 'conferma', tit: 'Hai già questo conto', testo: (S.rete[id] ? 'Sul telefono è collegato a un altro link. ' : '') + (mod ? 'Continuando, le due copie si uniscono e da ora vale questo link.' : `Con questo link partecipi: la copia online prende il posto della tua${mancano ? ` e ${perdi(mancano)}` : ''}.`), ok: 'Continua', neg: !mod && !!mancano, azione: entra });
   return true;
 }
 function daLink() {
-  const m = cercaLink(location.hash), q = new URLSearchParams(location.search), t = [q.get('titolo'), q.get('testo'), q.get('link')].filter(Boolean);
+  const m = cercaLink(location.hash), q = new URLSearchParams(location.hash.startsWith('#?') ? location.hash.slice(1) : location.search), t = [q.get('titolo'), q.get('testo'), q.get('link')].filter(Boolean);
   if (!m && !t.length) return;
   history.replaceState(history.state, '', location.pathname);
   if (m) return apriLink(m);
