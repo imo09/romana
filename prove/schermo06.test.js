@@ -7,7 +7,7 @@ let ok = 0, ko = 0; const t = (nome, cond, extra = '') => { if (cond) ok++; else
 const MISURE = [[390, 844], [360, 640], [320, 568], [1280, 800]].filter(([w]) => !process.env.LARGHEZZA || process.env.LARGHEZZA.split(',').includes(String(w)));
 const TEMI = [false, true].filter(s => !process.env.TEMA || process.env.TEMA === (s ? 'scuro' : 'chiaro'));
 (async () => {
-  const br = await chromium.launch({ channel: 'chrome' }), sv = await R.servizio();
+  const br = require('./rete.js').isola(await chromium.launch({ channel: 'chrome' })), sv = await R.servizio();
   const telefono = async (et, [w, h], scuro, file = FILE) => {
     const cx = await br.newContext({ viewport: { width: w, height: h }, colorScheme: scuro ? 'dark' : 'light', hasTouch: w < 1000, reducedMotion: 'reduce' });
     await cx.addInitScript(() => Object.defineProperty(navigator, 'share', { value: async (d) => { window.__sh = d; }, configurable: true }));

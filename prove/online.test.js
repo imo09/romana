@@ -5,7 +5,7 @@ const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 let ok = 0, ko = 0; const t = (nome, cond, extra = '') => { if (cond) ok++; else { ko++; console.log('NO  ' + nome, extra); } };
 const chiavi = (u) => u.split('#')[1].slice(2).split('.');
 (async () => {
-  const br = await chromium.launch({ channel: 'chrome' }); let sv = await R.servizio();
+  const br = require('./rete.js').isola(await chromium.launch({ channel: 'chrome' })); let sv = await R.servizio();
   const telefono = async (nome, w = 390) => {
     const cx = await br.newContext({ viewport: { width: w, height: 844 }, reducedMotion: 'reduce', hasTouch: true }), st = await sv.collega(cx);
     await cx.addInitScript(() => Object.defineProperty(navigator, 'share', { value: async (d) => { window.__sh = d; }, configurable: true }));

@@ -17,7 +17,7 @@ function contiDoppi() { // due telefoni: stessa base, ognuno aggiunge "Marta"
 }
 
 (async () => {
-  const br = await chromium.launch({ channel: 'chrome' });
+  const br = require('./rete.js').isola(await chromium.launch({ channel: 'chrome' }));
   if (fa('03')) for (const scuro of TEMI) for (const [w, h] of MISURE) {
     const et = `${w}x${h} ${scuro ? 'scuro' : 'chiaro'}`;
     const cx = await br.newContext({ viewport: { width: w, height: h }, colorScheme: scuro ? 'dark' : 'light', deviceScaleFactor: w > 1000 ? 1 : 2, hasTouch: w < 1000 });

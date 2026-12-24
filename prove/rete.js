@@ -1,5 +1,10 @@
 // i telefoni delle prove parlano con il programma vero del servizio, che gira qui dentro con un archivio in memoria
 exports.SERV = 'https://romana.nautargo.workers.dev';
+// ogni telefono delle prove parte senza rete verso il servizio vero: ci si arriva solo con collega(), che usa quello in memoria
+exports.isola = (br) => {
+  const cx0 = br.newContext.bind(br), chiudi = async (cx) => { await cx.route(exports.SERV + '/**', r => r.abort()); return cx; };
+  br.newContext = async (o) => chiudi(await cx0(o)); br.newPage = async (o) => (await br.newContext(o)).newPage(); return br;
+};
 exports.servizio = async () => {
   const s = (await import('../server/finto.mjs')).creaServizio();
   // st.giu: senza rete; st.persa(metodo): la richiesta arriva ma la risposta si perde; st.prima(metodo, url): qualcosa da fare prima di rispondere

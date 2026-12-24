@@ -25,7 +25,7 @@ const misura = () => {
   return out;
 };
 (async () => {
-  const br = await chromium.launch({ channel: 'chrome' }); let tot = 0, schermate = 0;
+  const br = require('./rete.js').isola(await chromium.launch({ channel: 'chrome' })); let tot = 0, schermate = 0;
   for (const scuro of [true, false]) {
     if (SOLO && SOLO !== (scuro ? 'scuro' : 'chiaro')) continue;
     const cx = await br.newContext({ viewport: { width: 390, height: 844 }, colorScheme: scuro ? 'dark' : 'light', reducedMotion: 'reduce' }); const p = await cx.newPage(); await cx.route('https://romana.nautargo.workers.dev/**', r => r.abort());

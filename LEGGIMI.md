@@ -35,9 +35,11 @@ Servono Node 22 e Playwright con Chrome; gli script lo caricano con `require('pl
 8. **Blocco 0.8**: foto scelta, ridotta, salita, scaricata, proposta, tolta, cambiata, senza rete; codice QR uguale al link; cambio BCE proposto, scritto a mano, ripreso, senza rete.
 9. **Dati guasti**: link ostili e un conto rovinato non bloccano gli altri.
 
+Le prove non raggiungono mai il servizio vero: ogni telefono parte isolato (`isola` in `prove/rete.js`) e parla solo con quello in memoria.
+
 Nelle prove la condivisione è sostituita da una variabile (`window.__sh`), così gli script leggono i link che l'app manderebbe.
 
 ## Esito atteso sulla 0.8.0
 
-1. Motore 264, servizio 66, online 104, schermo 1.948: 0 falliti.
-2. Contrasti: 150 schermate guardate, 0 punti sotto soglia, in chiaro e in scuro.
+1. Motore 275, servizio 68, online 104, schermo 2.428: 0 falliti.
+2. Contrasti: 160 schermate guardate, 0 punti sotto soglia, in chiaro e in scuro.
