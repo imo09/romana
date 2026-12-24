@@ -35,12 +35,12 @@ App nautargo per dividere le spese di gruppo e tornare in pari. La 0.6.0 chiude 
 17. **App vecchia**: la 0.5.1 davanti alla versione 4 dice "Aggiorna romana" e non tocca il conto che ha [fatto].
 18. **Archivio**: stessa chiave `pari.v1`; i conti della 0.3.2 e della 0.5.1 si riaprono con gli stessi saldi [fatto].
 
-## Scelte fatte durante lo sviluppo, da confermare
+## Scelte fatte durante lo sviluppo, confermate il 24/12/2026
 
-19. **Un cambio per tutto il conto**: correggendolo cambiano anche i movimenti già segnati, come dice il piano. Chi vuole il cambio del giorno per una spesa sola la scrive già convertita [aperto].
-20. **Chi segna un pagamento**: chi partecipa può segnare qualunque riga del pareggio, non solo le sue, perché spesso paga uno per due. Si vede sempre chi l'ha segnata [aperto].
-21. **Punto nei cambi**: "1.085" è ambiguo (milleottantacinque o uno virgola zero ottantacinque) e viene rifiutato, con l'invito a usare la virgola [aperto].
-22. **Riapertura con un "ho pagato" in viaggio**: se nel frattempo quel pagamento non è più fra quelli da fare, si può solo rifiutare, così non conta due volte [aperto].
+19. **Un cambio per tutto il conto**: correggendolo cambiano anche i movimenti già segnati, come dice il piano. Chi vuole il cambio del giorno per una spesa sola la scrive già convertita [deciso].
+20. **Chi segna un pagamento**: chi partecipa può segnare qualunque riga del pareggio, non solo le sue, perché spesso paga uno per due. Si vede sempre chi l'ha segnata [deciso].
+21. **Punto nei cambi**: "1.085" è ambiguo (milleottantacinque o uno virgola zero ottantacinque) e viene rifiutato, con l'invito a usare la virgola [deciso].
+22. **Riapertura con un "ho pagato" in viaggio**: se nel frattempo quel pagamento non è più fra quelli da fare, si può solo rifiutare, così non conta due volte [deciso].
 
 ## Revisione di fine fase
 
@@ -68,5 +68,5 @@ Due revisioni indipendenti, sicurezza ed esperienza d'uso, prima della consegna.
 
 ## Per ripartire: fase B, 0.7.0
 
-36. **Prima di iniziare**: esito della prova dell'autore sulla 0.6.0, e risposte ai punti 19-22 qui sopra e 63, 64, 65, 7, 44 e 46 di `romana-progetto-0.6.md`.
+36. **Prima di iniziare**: esito della prova dell'autore sulla 0.6.0, e risposte ai punti 63, 64, 65, 7, 44 e 46 di `romana-progetto-0.6.md`.
 37. **Primo passo**: prova tecnica B1, con la bozza delle richieste in `romana-accordo-0.6.md`.
