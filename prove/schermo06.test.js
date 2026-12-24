@@ -1,20 +1,20 @@
 // prove in Chromium di quello che entra con la 0.6.0: altre valute, percentuali, "ho pagato"
 // uso: node prove/schermo06.test.js app/index.html [cartella foto]; LARGHEZZA e TEMA come in schermo.test.js
-const { chromium } = require('playwright'), path = require('path');
+const { chromium } = require('playwright'), path = require('path'), R = require('./rete.js');
 const FILE = 'file://' + path.resolve(process.argv[2]), FOTO = process.argv[3], V051 = 'file://' + path.join(__dirname, 'riferimento', 'romana-0.5.1.html');
 const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 let ok = 0, ko = 0; const t = (nome, cond, extra = '') => { if (cond) ok++; else { ko++; console.log('NO  ' + nome, extra); } };
 const MISURE = [[390, 844], [360, 640], [320, 568], [1280, 800]].filter(([w]) => !process.env.LARGHEZZA || process.env.LARGHEZZA.split(',').includes(String(w)));
 const TEMI = [false, true].filter(s => !process.env.TEMA || process.env.TEMA === (s ? 'scuro' : 'chiaro'));
 (async () => {
-  const br = await chromium.launch({ channel: 'chrome' });
+  const br = await chromium.launch({ channel: 'chrome' }), sv = await R.servizio();
   const telefono = async (et, [w, h], scuro, file = FILE) => {
     const cx = await br.newContext({ viewport: { width: w, height: h }, colorScheme: scuro ? 'dark' : 'light', hasTouch: w < 1000, reducedMotion: 'reduce' });
     await cx.addInitScript(() => Object.defineProperty(navigator, 'share', { value: async (d) => { window.__sh = d; }, configurable: true }));
-    const p = await cx.newPage(), err = []; p.setDefaultTimeout(5000);
-    p.on('pageerror', e => err.push(e.message)); p.on('console', m => { if (m.type() === 'error') err.push(m.text()); });
+    const st = await sv.collega(cx), p = await cx.newPage(), err = []; p.setDefaultTimeout(5000);
+    p.on('pageerror', e => err.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !R.rumore(m.text())) err.push(m.text()); });
     const testi = (sel) => p.evaluate((sel) => [...document.querySelectorAll(sel)].map(e => { const k = e.cloneNode(true); k.querySelectorAll('.av,.sr').forEach(x => x.previousElementSibling?.matches('svg.fr') ? x.textContent = ' a ' : x.remove()); return k.textContent.replace(/\s+/g, ' ').trim(); }), sel);
-    const x = { p, cx, err, testi };
+    const x = { p, cx, err, testi, agg: () => R.allinea(p, st) };
     x.tocca = async (sel, ms = 90) => { await p.click(sel); await p.waitForTimeout(ms); };
     x.scrivi = (k, v) => p.fill(`[data-k=${k}]`, v);
     x.uno = async (sel) => (await testi(sel))[0] || '';
@@ -26,8 +26,8 @@ const TEMI = [false, true].filter(s => !process.env.TEMA || process.env.TEMA ===
     x.largo = async (dove) => { const d = await p.evaluate(() => { const c = document.querySelector('.foglio:not(.via) .corpo'); return Math.max(document.documentElement.scrollWidth - innerWidth, c ? c.scrollWidth - c.clientWidth : 0); }); t(`${et}: nessuno scorrimento orizzontale (${dove})`, d <= 0, d); };
     x.foto = async (nome) => { if (FOTO) await p.screenshot({ path: `${FOTO}/${nome}-${w}${scuro ? '-scuro' : ''}.png` }); };
     x.link = async (sel) => { await p.evaluate(() => { window.__sh = null; }); await x.tocca(sel, 250); return p.evaluate(() => window.__sh?.url || ''); };
-    x.manda = async (m) => { await x.tocca('[data-a=condividi]', 250); const u = await x.link(`[data-a=link][data-m=${m}]`); await x.esc(); return u; };
-    x.apriLink = async (url) => { await p.evaluate((u) => { location.hash = u.split('#')[1]; }, url); await p.waitForTimeout(400); };
+    x.manda = async (m) => { await x.tocca('[data-a=condividi]', 250); if (await p.$('[data-a=online]')) { await x.tocca('[data-a=online]'); await R.allinea(p, st, false); } const u = await x.link(`[data-a=link][data-m=${m}]`); await x.esc(); return u; };
+    x.apriLink = async (url) => { await p.evaluate((u) => { location.hash = u.split('#')[1]; }, url); await p.waitForTimeout(60); await R.allinea(p, st, false); await p.waitForTimeout(200); };
     x.reg = async (n) => { await x.tocca('[data-a=contoMenu] >> nth=0', 250); await x.tocca('[data-a=registro]', 250); const r = (await testi('.log .lx')).slice(0, n); await x.esc(); await x.esc(); return r; };
     x.tab = (v) => x.tocca(`[data-a=tab][data-v=${v}]`, 150);
     x.totale = () => p.evaluate(() => { const k = document.querySelector('.big').cloneNode(true); k.querySelector('.sr').remove(); return k.textContent; });
@@ -88,49 +88,45 @@ const TEMI = [false, true].filter(s => !process.env.TEMA || process.env.TEMA ===
     await A.tocca('[data-a=condividi]', 250); await A.tocca('[data-a=testo]', 250); t(`${et}: nel testo c'è l'importo originale`, (await A.uno('.testo')).includes('50,00 € (54,00 USD)') && (await A.uno('.testo')).includes('1 € = 1,08 USD')); await A.esc(); await A.esc();
     const prima = await A.saldi(); await A.p.reload(); await A.p.waitForTimeout(300); t(`${et}: dopo la ricarica i conti sono gli stessi`, eq(await A.saldi(), prima) && (await A.totale()) === '170,00€');
     // ---- chi partecipa propone in una valuta che il conto non ha
-    const B = await telefono(et, mis, scuro); await B.apriLink(await A.manda('v')); t(`${et}: chi partecipa vede gli stessi saldi`, eq(await B.saldi(), prima));
+    const passa = async (x, y) => { await x.agg(); await y.agg(); await y.p.waitForTimeout(80); }; // uno manda, l'altro riceve
+    const B = await telefono(et, mis, scuro); await B.apriLink(await A.manda('p')); t(`${et}: chi partecipa vede gli stessi saldi`, eq(await B.saldi(), prima));
     await B.tocca('[data-a=contoMenu] >> nth=0', 250); t(`${et}: chi partecipa legge i cambi e non li tocca`, (await B.uno('.corpo')).includes('1 € = 1,08 USD') && await B.p.evaluate(() => !document.querySelector('.foglio [data-a=cambio]'))); await B.tocca('[data-a=me] >> nth=2'); await B.esc();
     await B.tocca('[data-a=nuovoMov]', 250); await B.scrivi('imp', '47'); await B.scrivi('desc', 'Treno'); await B.tocca('[data-a=vals]'); await B.tocca('[data-a=setVal][data-v=CHF]'); await B.scrivi('x', '0,94'); await B.tocca('[data-a=setDa] >> nth=0'); await B.tocca('[data-a=salvaMov]', 250);
     t(`${et}: la proposta non tocca saldi e cambi`, eq(await B.saldi(), prima) && !(await B.dati()).cambi.CHF && (await B.uno('main [data-a=proposta] .am')) === '50,00');
     await B.tocca('[data-a=nuovoMov]', 250); await B.tocca('[data-a=vals]'); await B.tocca('[data-a=setVal][data-v=CHF]'); t(`${et}: alla seconda proposta il cambio è già scritto`, await B.p.evaluate(() => document.querySelector('[data-k=x]').value === '0,94')); await B.tocca('.fh [data-a=chiudi]', 300);
-    await A.apriLink(await B.link('main [data-a=inviaProposte]')); await A.tocca('main [data-a=proposta]', 250); t(`${et}: chi approva vede il cambio nuovo e l'effetto`, (await A.uno('.corpo')).includes('Porta con sé il cambio 1 € = 0,94 CHF') && (await A.uno('.eff')).includes('170,00') && (await A.uno('.eff')).includes('220,00'), await A.uno('.corpo')); await A.largo('proposta in CHF'); await A.foto('64-proposta-chf');
+    await passa(B, A); await A.tocca('main [data-a=proposta]', 250); t(`${et}: chi approva vede il cambio nuovo e l'effetto`, (await A.uno('.corpo')).includes('Porta con sé il cambio 1 € = 0,94 CHF') && (await A.uno('.eff')).includes('170,00') && (await A.uno('.eff')).includes('220,00'), await A.uno('.corpo')); await A.largo('proposta in CHF'); await A.foto('64-proposta-chf');
     await A.tocca('[data-a=approva]', 250); t(`${et}: approvata: entra con il suo cambio`, (await A.totale()) === '220,00€' && (await A.dati()).cambi.CHF.x === .94 && zero(await A.saldi()));
     // ---- "ho pagato": conto chiuso
-    await A.tab('saldi'); await A.tocca('[data-a=chiudiMovimenti]', 200); await A.tocca('[data-a=confOk]', 250); await B.apriLink(await A.manda('v')); if ((await B.tit()) === 'Cosa cambia') await B.tocca('[data-a=accetta]', 300); await B.tab('saldi');
+    await A.tab('saldi'); await A.tocca('[data-a=chiudiMovimenti]', 200); await A.tocca('[data-a=confOk]', 250); await passa(A, B); await B.tab('saldi');
     await B.tab('mov'); t(`${et}: chi partecipa vede che è chiuso`, (await B.testi('main .pill')).includes('Partecipi') && (await B.testi('main .pill')).includes('Chiuso'), await B.testi('main .pill')); await B.largo('partecipa, chiuso'); await B.tab('saldi');
     const piano = await B.testi('[data-a=hoPagato]'); t(`${et}: a conto chiuso chi partecipa può toccare i pagamenti`, piano.length > 0 && await B.p.evaluate(() => !document.querySelector('[data-a=segna],[data-a=riapri]')), piano);
     const miei = piano.findIndex(x => x.startsWith('Marta a ')), saldiB = await B.saldi(), quanti = piano.length;
-    await B.tocca(`[data-a=hoPagato] >> nth=${Math.max(0, miei)}`, 250); t(`${et}: segnato: in attesa, i saldi non cambiano`, (await B.testi('main .riga [class="tr va"]')).includes('Segnato, da inviare') && (await B.uno('main [data-a=inviaProposte]')) === 'Invia a chi conferma' && await B.p.evaluate(() => document.activeElement.dataset.a === 'proposta') && eq(await B.saldi(), saldiB) && (await B.toast()).startsWith('Segnato')); await B.largo('segnato'); await B.foto('65-segnato');
+    await B.tocca(`[data-a=hoPagato] >> nth=${Math.max(0, miei)}`, 250); t(`${et}: segnato: in attesa, i saldi non cambiano`, (await B.testi('main .riga [class="tr va"]')).includes('In attesa di conferma') && await B.p.evaluate(() => document.activeElement.dataset.a === 'proposta') && eq(await B.saldi(), saldiB) && (await B.toast()).startsWith('Segnato')); await B.largo('segnato'); await B.foto('65-segnato');
     await B.tab('mov'); t(`${et}: a conto chiuso non si propone altro`, await B.p.evaluate(() => !document.querySelector('[data-a=nuovoMov],[data-a=veloce]'))); await B.tab('saldi');
-    const inviato = await B.link('main [data-a=inviaProposte]'); t(`${et}: inviato: in attesa di conferma`, (await B.testi('main .riga [class="tr va"]')).includes('In attesa di conferma'));
-    await A.apriLink(inviato); t(`${et}: arriva a chi conferma`, (await A.toast()) === '1 proposta ricevuta' && (await A.dati()).stato === 'chiuso', await A.toast());
+    await passa(B, A); t(`${et}: arriva a chi conferma`, (await A.dati()).prop.some(p => p.stato === 'attesa' && p.tipo === 'pagato') && (await A.dati()).stato === 'chiuso');
     await A.tocca('[data-a=avvisi]', 250); t(`${et}: la campanella dice chi, quanto e a chi`, /^Marta ha segnato \d+,\d\d a (Anna|Luca)$/.test(await A.uno('.foglio [data-a=proposta] .t1')), await A.uno('.foglio [data-a=proposta] .t1')); t(`${et}: e di che pagamento si tratta`, (await A.uno('.foglio [data-a=proposta] .t2')).startsWith('pagamento Marta'), await A.uno('.foglio [data-a=proposta] .t2')); await A.foto('66-avvisi');
     await A.tocca('.foglio [data-a=proposta]', 250); t(`${et}: il foglio del pagamento`, (await A.tit()) === 'Pagamento' && (await A.uno('[data-a=approva]')) === 'Conferma'); await A.largo('pagamento'); await A.scrivi('nota', 'Non arrivati'); await A.tocca('[data-a=rifiuta]', 250); await A.esc();
     t(`${et}: rifiutato: i saldi restano`, eq(await A.saldi(), saldiB) && (await A.reg(1))[0].startsWith('Ha rifiutato il pagamento Marta'), await A.reg(1));
-    await B.apriLink(await A.manda('v')); if ((await B.tit()) === 'Cosa cambia') await B.tocca('[data-a=accetta]', 300); t(`${et}: chi l'aveva segnato legge il rifiuto`, (await B.uno('main .striscia')).includes('Non arrivati'), await B.uno('main .striscia')); await B.tab('saldi');
-    await B.tocca('[data-a=hoPagato]:has-text("Marta") >> nth=0', 250); await A.apriLink(await B.link('main [data-a=inviaProposte]')); await A.tab('saldi');
+    await passa(A, B); await B.tab('mov'); t(`${et}: chi l'aveva segnato legge il rifiuto`, (await B.uno('main .striscia')).includes('Non arrivati'), await B.uno('main .striscia')); await B.tab('saldi');
+    await B.tocca('[data-a=hoPagato]:has-text("Marta") >> nth=0', 250); await passa(B, A); await A.tab('saldi');
     t(`${et}: la riga del pareggio dice da confermare`, (await A.testi('[data-a=segna] .t2')).join() === 'Segnato da Marta, da confermare', await A.testi('[data-a=segna] .t2')); await A.foto('67-da-confermare');
     await A.tocca('[data-a=segna]:has-text("da confermare")', 250); t(`${et}: toccandola si conferma`, (await A.toast()) === 'Pagamento confermato' && (await A.saldi()).Marta === 0 && (await A.dati()).mov.filter(m => m.pg && !m.del).length === 1 && (await A.dati()).prop.every(p => p.stato !== 'attesa'));
     for (let i = 1; i < quanti; i++) await A.tocca('[data-a=segna]:not(.fatto) >> nth=0', 200); t(`${et}: spuntati tutti, siete pari`, (await A.testi('.pari b')).join() === 'Siete pari' && Object.values(await A.saldi()).every(x => x === 0), await A.saldi());
-    await B.apriLink(await A.manda('v')); if ((await B.tit()) === 'Cosa cambia') await B.tocca('[data-a=accetta]', 300); await B.tab('saldi'); t(`${et}: anche chi partecipa è in pari`, eq(await B.saldi(), await A.saldi()) && (await B.testi('.pari b')).join() === 'Siete pari'); await B.tocca('[data-a=avvisi]', 250); t(`${et}: e legge che è stato confermato`, (await B.testi('.foglio [data-a=proposta] .t1')).includes('Anna ha confermato'), await B.testi('.foglio [data-a=proposta] .t1')); await B.esc();
+    await passa(A, B); await B.tab('saldi'); t(`${et}: anche chi partecipa è in pari`, eq(await B.saldi(), await A.saldi()) && (await B.testi('.pari b')).join() === 'Siete pari'); await B.tocca('[data-a=avvisi]', 250); t(`${et}: e legge che è stato confermato`, (await B.testi('.foglio [data-a=proposta] .t1')).includes('Anna ha confermato'), await B.testi('.foglio [data-a=proposta] .t1')); await B.esc();
     // ---- proposte spente: a conto chiuso non si segna
-    await B.p.evaluate(() => { const S = JSON.parse(localStorage.getItem('pari.v1')), c = S.conti[S.ultimo]; c.noprop = true; c.mov.filter(m => m.pg).forEach(m => { m.del = true; }); localStorage.setItem('pari.v1', JSON.stringify(S)); }); await B.p.reload(); await B.p.waitForTimeout(300); await B.tab('saldi');
-    t(`${et}: con le proposte spente i pagamenti si leggono soltanto`, await B.p.evaluate(() => !document.querySelector('[data-a=hoPagato],[data-a=inviaProposte]') && document.querySelectorAll('.riga .chk').length > 0));
+    await B.p.evaluate(() => { const S = JSON.parse(localStorage.getItem('pari.v1')), c = S.conti[S.ultimo]; c.noprop = true; delete S.rete[c.id].ver; S.rete[c.id].st = 'assente'; c.mov.filter(m => m.pg).forEach(m => { m.del = true; }); localStorage.setItem('pari.v1', JSON.stringify(S)); }); await B.p.reload(); await B.p.waitForTimeout(300); await B.tab('saldi');
+    t(`${et}: con le proposte spente i pagamenti si leggono soltanto`, await B.p.evaluate(() => !document.querySelector('[data-a=hoPagato]') && document.querySelectorAll('.riga .chk').length > 0));
     t(`${et}: nessun errore`, !A.err.length && !B.err.length, [A.err, B.err]); await A.cx.close(); await B.cx.close();
   }
-  if (MISURE.some(([w]) => w === 390) && TEMI.includes(false)) { // ---- con la 0.5.1: i suoi conti si aprono uguali; un conto con altre valute lì viene rifiutato
+  if (MISURE.some(([w]) => w === 390) && TEMI.includes(false)) { // ---- con la 0.5.1: i suoi conti si aprono uguali
     const et = '0.5.1', mis = [390, 844], V = await telefono(et, mis, false, V051), N = await telefono(et, mis, false);
     await V.tocca('[data-a=esempio][data-v=cassa]', 300); await V.tocca('[data-a=nuovoMov]', 250); await V.scrivi('imp', '33,30'); await V.tocca('[data-a=div][data-v=quote]'); await V.tocca('[data-a=peso][data-v="1"] >> nth=0'); await V.tocca('[data-a=salvaMov]', 250);
-    const salvati = await V.p.evaluate(() => localStorage.getItem('pari.v1')), sv = await V.saldi(), link = await V.manda('e');
-    await N.p.evaluate((s) => localStorage.setItem('pari.v1', s), salvati); await N.p.reload(); await N.p.waitForTimeout(300); t('dalla 0.5.1: dati salvati, saldi identici', eq(await N.saldi(), sv) && (await N.totale()) === (await V.totale()));
-    await N.p.evaluate(() => localStorage.clear()); await N.p.reload(); await N.p.waitForTimeout(300); await N.apriLink(link); t('dalla 0.5.1: link di modifica, saldi identici', eq(await N.saldi(), sv)); if (await N.tit()) await N.tocca('.foglio .chip >> nth=0');
-    await V.apriLink(await N.manda('e')); t('verso la 0.5.1: senza novità il conto resta leggibile', (await N.dati()).v === 2 && (await V.toast()) === 'Conto già aggiornato', await V.toast());
-    await N.tocca('[data-a=nuovoMov]', 250); await N.scrivi('imp', '10'); await N.tocca('[data-a=vals]'); await N.tocca('[data-a=setVal][data-v=USD]'); await N.scrivi('x', '1,1'); await N.tocca('[data-a=salvaMov]', 250);
-    await V.apriLink(await N.manda('e')); t('verso la 0.5.1: con altre valute chiede di aggiornare e non tocca nulla', (await V.toast()).startsWith('Aggiorna romana') && eq(await V.saldi(), sv), await V.toast());
+    const salvati = await V.p.evaluate(() => localStorage.getItem('pari.v1')), era = await V.saldi();
+    await N.p.evaluate((s) => localStorage.setItem('pari.v1', s), salvati); await N.p.reload(); await N.p.waitForTimeout(300); t('dalla 0.5.1: dati salvati, saldi identici', eq(await N.saldi(), era) && (await N.totale()) === (await V.totale()));
     t('0.5.1: nessun errore', !V.err.length && !N.err.length, [V.err, N.err]); await V.cx.close(); await N.cx.close();
   }
   if (MISURE.some(([w]) => w === 390) && TEMI.includes(false)) { // ---- un conto guasto non blocca gli altri
-    const A = await telefono('guasto', [390, 844], false), { p } = A; await A.tocca('[data-a=esempio]:not([data-v])', 250); const buono = await A.dati(), manda = (x, m = 'e') => A.apriLink('#' + m + '=j' + Buffer.from(JSON.stringify(x)).toString('base64url'));
+    const A = await telefono('guasto', [390, 844], false), { p } = A; await A.tocca('[data-a=esempio]:not([data-v])', 250); const buono = await A.dati(), manda = async (x) => A.apriLink(await R.metti(sv, (r) => ({ kp: r.kp, c: x })));
     const mov = { ...buono.mov[0], id: 'zz1' }, b = (id, x, y = {}) => ({ ...buono, id, prop: [], mov: [{ ...mov, ...x }], ...y });
     for (const [nome, x] of [['importo enorme', b('g1', { imp: 1e17 + 16 })], ['chi divide non esiste', b('g2', { per: ['nessuno'] })]]) { await manda(x); t(`link ostile: ${nome}`, (await A.toast()) === 'Link non valido' && (await A.dati()).id === buono.id, await A.toast()); }
     await manda(b('g3', { data: ['2026-12-01'], div: 'quote', pesi: Object.fromEntries(mov.per.map(k => [k, 1e308])) })); t('link ostile: date e quote impossibili si leggono pulite', (await A.toast()) === 'Conto aperto'); await A.esc();

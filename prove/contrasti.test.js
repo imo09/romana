@@ -28,7 +28,7 @@ const misura = () => {
   const br = await chromium.launch({ channel: 'chrome' }); let tot = 0, schermate = 0;
   for (const scuro of [true, false]) {
     if (SOLO && SOLO !== (scuro ? 'scuro' : 'chiaro')) continue;
-    const cx = await br.newContext({ viewport: { width: 390, height: 844 }, colorScheme: scuro ? 'dark' : 'light', reducedMotion: 'reduce' }); const p = await cx.newPage();
+    const cx = await br.newContext({ viewport: { width: 390, height: 844 }, colorScheme: scuro ? 'dark' : 'light', reducedMotion: 'reduce' }); const p = await cx.newPage(); await cx.route('https://romana.nautargo.workers.dev/**', r => r.abort());
     const guarda = async (nome) => { await p.waitForTimeout(250); const r = await p.evaluate(misura); schermate++; tot += r.length; if (r.length) console.log(`${scuro ? 'scuro' : 'chiaro'} / ${nome}\n   ` + r.join('\n   ')); };
     const t = async (s) => { await p.click(s); await p.waitForTimeout(120); }, esc = async () => { await p.keyboard.press('Escape'); await p.waitForTimeout(280); };
     await p.goto(FILE); await p.waitForTimeout(300); await guarda('schermata vuota');
@@ -56,24 +56,25 @@ const misura = () => {
       const no = P.proponi(c, { tipo: 'elimina', rif: 's3' }, 'm1', ora + 13), si = P.proponi(c, { tipo: 'nuova', mov: mv('g2', 0, 'versa', 'm1', 2000, ['cassa']) }, 'm1', ora + 14);
       P.decidi(c, no.id, false, 'a1', 'Il pane resta', ora + 20); P.decidi(c, si.id, true, 'a1', '', ora + 21); c.mov.find(m => m.id === 'g2').u += 5e5;
       c.log.push({ id: 'l1', t: ora + 20, a: 'Anna', p: 'a1', x: 'ha rifiutato la proposta di Marta: eliminazione di Pane 15,00 € (Marta) - Il pane resta' }, { id: 'l2', t: ora + 21, a: 'Luca', p: 'b1', x: 'ha modificato Benzina: importo 30,00 → 40,00 €' }, { id: 'l3', t: ora + 22, a: 'Luca', p: 'b1', x: 'ha acceso la Cassa: 100,00 € versati' });
-      Object.assign(c, altro); c.v = 3; localStorage.setItem('pari.v1', JSON.stringify({ conti: { [c.id]: c }, me: { [c.id]: me }, ro: me === 'm1' ? { [c.id]: true } : {}, nov: { [c.id]: ['l2', 'l3'] }, ultimo: c.id, imp: { tema: 'auto', splash: false, info: true } }));
+      Object.assign(c, altro); c.v = 3; localStorage.setItem('pari.v1', JSON.stringify({ conti: { [c.id]: c }, me: { [c.id]: me }, rete: { [c.id]: { cod: 'c'.repeat(22), kc: 'k'.repeat(43), kp: 'p'.repeat(22), ...(me !== 'm1' && { km: 'm'.repeat(22) }), ver: 1, np: 0, h: '' } }, nov: { [c.id]: ['l2', 'l3'] }, ultimo: c.id, imp: { tema: 'auto', splash: false, info: true } }));
     }, [me, altro]).then(() => p.reload()).then(() => p.waitForTimeout(350));
-    // un conto che arriva: stesso conto con qualcosa di diverso, oppure rinnovato
-    const arriva = (tipo, rinnovato) => p.evaluate(([tipo, rinnovato]) => {
-      const S = JSON.parse(localStorage.getItem('pari.v1')), c = Object.values(S.conti)[0], t = Date.now();
-      c.mov.push({ ...c.mov[4], id: 'z1', c: t, u: t, desc: 'Taxi', imp: 2200 }); Object.assign(c.mov[2], { imp: 9900, u: t }); Object.assign(c.mov[3], { del: true, u: t }); c.nome = 'Montagna 2'; c.uf.nome = t; c.noprop = true; c.uf.noprop = t; if (rinnovato) { P.rinnova(c); c.log = []; }
-      location.hash = tipo + '=j' + btoa(unescape(encodeURIComponent(JSON.stringify(c)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-    }, [tipo, rinnovato]).then(() => p.waitForTimeout(400));
+    // un file con lo stesso conto e qualcosa di diverso: si apre l'anteprima
+    const arriva = async () => {
+      const c = await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('pari.v1')), c = Object.values(S.conti)[0], t = Date.now(); c.mov.push({ ...c.mov[4], id: 'z1', c: t, u: t, desc: 'Taxi', imp: 2200 }); Object.assign(c.mov[2], { imp: 9900, u: t }); Object.assign(c.mov[3], { del: true, u: t }); c.nome = 'Montagna 2'; c.uf.nome = t; c.noprop = true; c.uf.noprop = t; return c; });
+      const [fc] = await Promise.all([p.waitForEvent('filechooser'), (async () => { await t('[data-a=conti]'); await t('[data-a=imp]'); await p.waitForTimeout(200); await t('[data-a=importa]'); })()]);
+      await fc.setFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ app: 'romana', v: 1, conti: [c] })) }); await p.waitForTimeout(450);
+    };
+    const rete = (st) => p.evaluate((st) => { const S = JSON.parse(localStorage.getItem('pari.v1')); Object.assign(S.rete[S.ultimo], st); localStorage.setItem('pari.v1', JSON.stringify(S)); }, st).then(() => p.reload()).then(() => p.waitForTimeout(350));
     await prepara('a1'); await guarda('cassa e proposte, chi modifica');
     await t('main [data-a=vedi]'); await guarda('vedi'); await t('[data-a=vista][data-v=chi]'); await p.fill('[data-k=cerca]', 'a'); await guarda('vedi, vista cambiata'); await esc(); await guarda('elenco raggruppato'); await t('main [data-a=azzera]'); await t('[data-a=gruppo]'); await guarda('giorno chiuso'); await t('[data-a=gruppo]');
     await t('[data-a=avvisi]'); await guarda('avvisi di chi modifica'); await t('.foglio [data-a=proposta] >> nth=1'); await guarda('proposta di modifica con effetto'); await esc(); await esc();
     await t('main [data-a=proposta] >> nth=0'); await guarda('proposta con persona nuova'); await esc(); await t('main [data-a=proposta] >> nth=2'); await guarda('proposta di una persona'); await esc();
     await t('main [data-a=altri]'); await guarda('tutti i movimenti del giorno'); await t('main [data-a=mov]:has(svg.sp)'); await p.evaluate(() => document.querySelector('.foglio [data-a=origine]').scrollIntoView()); await guarda('movimento nato da una proposta'); await t('.foglio [data-a=origine]'); await guarda('provenienza'); await esc(); await esc();
     await t('[data-a=tab][data-v=saldi]'); await guarda('saldi con cassa in rosso'); await t('[data-a=estratto][data-id=cassa]'); await guarda('foglio della Cassa'); await esc(); await t('[data-a=chiudiMovimenti]'); await guarda('chiusura con proposte'); await esc();
-    await t('[data-a=contoMenu]'); await guarda('conto con proposte e link'); await t('[data-a=rinnova]'); await guarda('rinnova i link'); await esc(); await t('[data-a=togProp]'); await guarda('proposte spente'); await t('[data-a=registro]'); await guarda('registro con approvazioni'); await esc(); await esc();
+    await t('[data-a=contoMenu]'); await guarda('conto con proposte e link'); await t('[data-a=foglio][data-v=rinnova]'); await guarda('rinnova i link'); await esc(); await t('[data-a=togliOnline]'); await guarda('togli dall\'online'); await esc(); await t('[data-a=togProp]'); await guarda('proposte spente'); await t('[data-a=registro]'); await guarda('registro con approvazioni'); await esc(); await esc();
     await t('[data-a=condividi]'); await guarda('condividi, chi modifica'); await esc();
-    await arriva('e'); await guarda('anteprima all\'arrivo'); await p.evaluate(() => { document.querySelector('.corpo').scrollTop = 9999; }); await guarda('anteprima, in fondo'); await esc();
-    await arriva('v', true); await guarda('anteprima di un conto rinnovato, modifiche perse'); await esc();
+    await rete({ sp: Date.now() - 9e5 }); await p.waitForTimeout(900); await guarda('non ancora aggiornato'); await rete({ st: 'chiave' }); await guarda('link rinnovato da altri'); await rete({ st: 'assente' }); await guarda('non è più online'); await rete({ st: 'vecchia' }); await guarda('versione più nuova'); await prepara('a1');
+    await arriva(); await guarda('anteprima all\'arrivo'); await p.evaluate(() => { document.querySelector('.corpo').scrollTop = 9999; }); await guarda('anteprima, in fondo'); await esc();
     await t('[data-a=conti]'); await t('[data-a=nuovoConto]'); await p.fill('[data-k=np]', 'Anna'); await t('[data-a=addP]'); await t('[data-a=modo]'); await p.fill('[data-k=quota]', '50'); await guarda('nuovo conto con Cassa'); await p.fill('[data-k=quota]', 'x'); await guarda('quota non valida'); await esc(); await p.waitForTimeout(300);
     await prepara('m1'); await guarda('proposte ed esiti, chi partecipa');
     await t('[data-a=avvisi]'); await guarda('avvisi di chi partecipa'); await t('.foglio [data-a=proposta] >> nth=1'); await guarda('proposta decisa'); await esc(); await esc();

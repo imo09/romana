@@ -1,5 +1,5 @@
 // prove in Chromium di romana 0.6.0: misure di telefono e computer, chiaro e scuro
-const { chromium } = require('playwright');
+const R = require('./rete.js'), { chromium } = require('playwright');
 const FILE = 'file://' + process.argv[2], FOTO = process.argv[3];
 const b64u = (s) => Buffer.from(s, 'utf8').toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -116,8 +116,8 @@ function contiDoppi() { // due telefoni: stessa base, ognuno aggiunge "Marta"
     // 48: arriva la copia di un altro telefono con la stessa persona
     const { A, B } = contiDoppi();
     for (const [x, attesa] of [[A, 'Conto aperto'], [B, 'Conto aggiornato']]) {
-      await tocca('[data-a=conti]'); await p.waitForTimeout(250); await tocca('[data-a=apriLink]'); await p.waitForTimeout(250);
-      await p.fill('[data-k=txt]', 'https://romana.nautargo.com/#e=j' + b64u(JSON.stringify(x))); await tocca('[data-a=apriTesto]'); await p.waitForTimeout(400);
+      const [fc] = await Promise.all([p.waitForEvent('filechooser'), (async () => { await tocca('[data-a=conti]'); await p.waitForTimeout(250); await tocca('[data-a=imp]'); await p.waitForTimeout(250); await tocca('[data-a=importa]'); })()]);
+      await fc.setFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ app: 'romana', v: 1, conti: [x] })) }); await p.waitForTimeout(450);
       if (x === B) {
         t(`${et}: un conto che c'è già mostra prima cosa cambia`, await tit() === 'Cosa cambia' && await p.evaluate(() => { const x = document.querySelector('.corpo').textContent; return x.includes('Museo') && x.includes('Marta: due persone con lo stesso nome diventano una') && document.querySelector('.eff').textContent.replace(/\s+/g, ' ').startsWith('Totale spese120,00a180,00'); }), await p.evaluate(() => document.querySelector('.corpo')?.textContent.replace(/\s+/g, ' ')));
         await largo('anteprima'); await tocca('[data-a=accetta]'); await p.waitForTimeout(400);
@@ -154,7 +154,7 @@ function contiDoppi() { // due telefoni: stessa base, ognuno aggiunge "Marta"
     await p.goBack(); await p.waitForTimeout(350);
     t(`${et}: icona cambiata dall'elenco`, (await ico()).includes('M10 2v15'));
     await tocca('[data-a=imp]'); await p.waitForTimeout(250); await p.click('[data-a=foglio][data-v=chi]'); await p.waitForTimeout(300);
-    t(`${et}: informazioni`, await p.evaluate(() => document.querySelector('.chi .wm').textContent === 'romana' && document.querySelector('.chi .mono').textContent === '0.6.0'));
+    t(`${et}: informazioni`, await p.evaluate(() => document.querySelector('.chi .wm').textContent === 'romana' && document.querySelector('.chi .mono').textContent === '0.7.0'));
     await foto('10-informazioni'); await p.goBack(); await p.waitForTimeout(300);
     await p.click('[data-a=foglio][data-v=guida]'); await p.waitForTimeout(300); await largo('guida');
     t(`${et}: la Guida non parla più di "pari" come app`, !(await p.evaluate(() => document.querySelector('.corpo').textContent)).includes('usi pari'));
@@ -171,15 +171,15 @@ function contiDoppi() { // due telefoni: stessa base, ognuno aggiunge "Marta"
   // due telefoni: Anna crea il conto e ha il link di modifica, Marta apre il link "partecipa" e propone
   if (fa('05')) for (const scuro of TEMI) for (const [w, h] of MISURE) {
     const et = `${w}x${h} ${scuro ? 'scuro' : 'chiaro'} 0.5`;
-    const telefono = async () => {
+    const sv = await R.servizio(), telefono = async () => {
       const cx = await br.newContext({ viewport: { width: w, height: h }, colorScheme: scuro ? 'dark' : 'light', deviceScaleFactor: w > 1000 ? 1 : 2, hasTouch: w < 1000, reducedMotion: 'reduce' });
       await cx.addInitScript(() => {
         Object.defineProperty(navigator, 'share', { value: async (d) => { window.__sh = d; }, configurable: true }); // la condivisione finisce in una variabile, così le prove leggono il link
         window.nomi = (sel) => [...document.querySelectorAll(sel)].map(b => [...b.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim() + (b.classList.contains('on') ? '*' : '')).join(); // testo dei chip senza l'iniziale dell'avatar
       });
-      const p = await cx.newPage(); const err = [];
-      p.on('pageerror', e => err.push(e.message)); p.on('console', m => { if (m.type() === 'error') err.push(m.text()); });
-      const x = { p, cx, err };
+      const st = await sv.collega(cx), p = await cx.newPage(); const err = [];
+      p.on('pageerror', e => err.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !R.rumore(m.text())) err.push(m.text()); });
+      const x = { p, cx, err, st }; x.agg = () => R.allinea(p, st);
       x.tocca = async (sel, ms = 90) => { await p.click(sel); await p.waitForTimeout(ms); };
       x.tit = () => p.evaluate(() => document.querySelector('.foglio:not(.via) #tf')?.textContent || '');
       x.fogli = () => p.evaluate(() => document.querySelectorAll('.foglio:not(.via)').length);
@@ -187,7 +187,7 @@ function contiDoppi() { // due telefoni: stessa base, ognuno aggiunge "Marta"
       x.largo = async (dove) => { const d = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); t(`${et}: nessuno scorrimento orizzontale (${dove})`, d <= 0, d); };
       x.foto = async (nome) => { if (FOTO && ((w === 390) || (w === 320 && !scuro))) await p.screenshot({ path: `${FOTO}/${nome}-${w}${scuro ? '-scuro' : ''}.png` }); };
       x.esc = async () => { await p.keyboard.press('Escape'); await p.waitForTimeout(300); };
-      x.apriLink = async (url) => { await p.evaluate((u) => { location.hash = u.split('#')[1]; }, url); await p.waitForTimeout(450); };
+      x.apriLink = async (url) => { await p.evaluate((u) => { location.hash = u.split('#')[1]; }, url); await p.waitForTimeout(60); await R.allinea(p, st, false); await p.waitForTimeout(250); };
       x.link = async (sel) => { await p.evaluate(() => { window.__sh = null; }); await x.tocca(sel, 250); return p.evaluate(() => window.__sh?.url || ''); };
       x.veloce = async (testo) => { await x.tocca('[data-a=veloce]', 250); await p.fill('[data-k=txt]', testo); await p.waitForTimeout(100); };
       x.pillole = () => p.evaluate(() => [...document.querySelectorAll('.hero .pill')].map(e => e.textContent.trim()));
@@ -201,7 +201,8 @@ function contiDoppi() { // due telefoni: stessa base, ognuno aggiunge "Marta"
     const corpo = (x) => x.p.evaluate(() => document.querySelector('.foglio:not(.via) .corpo')?.textContent.replace(/\s+/g, ' ').trim() || '');
     const eff = (x) => x.p.evaluate(() => [...document.querySelectorAll('.foglio:not(.via) .eff > div')].map(r => [...r.querySelector('.nm').childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim() + ' ' + r.querySelector('.mono').textContent.replace(/\s+/g, '')));
     const reg = async (x, n = 1) => { await x.tocca('[data-a=contoMenu]', 300); await x.tocca('[data-a=registro]', 300); const r = await x.p.evaluate((n) => [...document.querySelectorAll('.log .lx')].slice(0, n).map(e => e.textContent.replace(/\s+/g, ' ')), n); await x.esc(); await x.esc(); return r; };
-    const manda = async (x, m) => { await x.tocca('[data-a=condividi]', 300); const u = await x.link(`[data-a=link][data-m=${m}]`); await x.esc(); return u; };
+    const manda = async (x, m) => { await x.tocca('[data-a=condividi]', 300); if (await x.p.$('[data-a=online]')) { await x.tocca('[data-a=online]'); await R.allinea(x.p, x.st, false); await x.p.waitForSelector('[data-a=link]'); } const u = await x.link(`[data-a=link][data-m=${m}]`); await x.esc(); return u; };
+    const tutti = async (...L) => { for (const x of [...L, ...L]) await x.agg(); }; // ognuno manda e riceve
     const avv = (x) => x.p.evaluate(() => document.querySelector('[data-a=avvisi]')?.getAttribute('aria-label') || '');
 
     // ---- 5. Cassa: un solo interruttore, quota iniziale, nomi vietati, due esempi
@@ -247,16 +248,16 @@ function contiDoppi() { // due telefoni: stessa base, ognuno aggiunge "Marta"
     await A.tocca('.piede [data-a=chiudi]', 350); t(`${et}: vista ristretta, con "Azzera"`, eq(await A.movimenti(), ['Caffè 12,00']) && await A.p.evaluate(() => !!document.querySelector('main [data-a=azzera]') && document.querySelector('[data-a=vedi]').classList.contains('dot')));
     await A.largo('vista ristretta'); await A.foto('24-vista');
     await A.p.reload(); await A.p.waitForTimeout(350); t(`${et}: la vista resta sul telefono`, eq(await A.movimenti(), ['Caffè 12,00']));
-    const conVista = await manda(A, 'e'); t(`${et}: la vista non viaggia nel link`, await A.p.evaluate(async (u) => { const b = u.split('=')[1], s = atob(b.slice(1).replace(/-/g, '+').replace(/_/g, '/')), z = Uint8Array.from(s, c => c.charCodeAt(0)); const x = await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text(); return x.includes('Montagna') && !x.includes('"vista"') && !x.includes('caffe"'); }, conVista));
+    const conVista = await manda(A, 'm'); t(`${et}: la vista non va online`, /#m=/.test(conVista) && await A.p.evaluate(() => { const S = JSON.parse(localStorage.getItem('pari.v1')), x = JSON.stringify(S.conti[S.ultimo]); return x.includes('Montagna') && !x.includes('"vista"') && !x.includes('caffe"'); }));
     await A.tocca('main [data-a=azzera]', 250); t(`${et}: "Azzera" torna alla vista di partenza`, (await A.movimenti()).length === 3 && !(await A.p.$('[data-a=azzera]')));
 
     // ---- 1. ruoli: il link decide
     await A.tocca('[data-a=contoMenu]', 300);
-    t(`${et}: nel conto niente più "Chi approva"; ci sono proposte, link e Cassa comune`, await A.p.evaluate(() => { const x = document.querySelector('.corpo').textContent; return !x.includes('Chi approva') && [...document.querySelectorAll('.corpo .sw')].map(b => b.textContent.trim()).slice(0, 3).join() === 'Accetta proposte,Rinnova i link,Cassa comune' && document.querySelector('[data-a=togProp]').getAttribute('aria-checked') === 'true'; }));
+    t(`${et}: nel conto niente più "Chi approva"; ci sono proposte e Cassa comune`, await A.p.evaluate(() => { const x = document.querySelector('.corpo').textContent; return !x.includes('Chi approva') && [...document.querySelectorAll('.corpo .sw')].map(b => b.textContent.trim()).filter(x => ['Accetta proposte', 'Rinnova i link', 'Cassa comune'].includes(x)).join() === 'Accetta proposte,Rinnova i link,Cassa comune' && document.querySelector('[data-a=togProp]').getAttribute('aria-checked') === 'true'; }));
     await A.p.evaluate(() => document.querySelector('[data-a=togProp]').scrollIntoView({ block: 'center' })); await A.largo('conto'); await A.foto('25-conto'); await A.esc();
-    const linkV = await manda(A, 'v'), linkE = await manda(A, 'e');
+    const linkV = await manda(A, 'p'), linkE = await manda(A, 'm');
     const B = await telefono(); await B.apriLink(linkV);
-    t(`${et}: Marta partecipa; al primo arrivo nessuna anteprima e nessun avviso`, (await B.toast()) === 'Conto aperto' && await B.fogli() === 0 && (await B.pillole()).includes('Partecipi') && (await avv(B)) === '', await B.toast());
+    t(`${et}: Marta partecipa; all'arrivo nessuna domanda e nessun avviso`, (await B.toast()) === 'Conto aperto' && await B.fogli() === 0 && (await B.pillole()).includes('Partecipi') && (await avv(B)) === '', await B.toast());
     const L = await telefono(); await L.apriLink(linkE);
     t(`${et}: chi ha il link di modifica modifica, chiunque sia`, await L.tit() === 'Chi sei?'); await L.tocca('.foglio [data-a=me]:has-text("Luca")', 350);
     t(`${et}: Luca non partecipa: modifica`, !(await L.pillole()).includes('Partecipi') && await L.p.evaluate(() => document.querySelector('.fab').getAttribute('aria-label')) === 'Nuovo movimento');
@@ -282,11 +283,9 @@ function contiDoppi() { // due telefoni: stessa base, ognuno aggiunge "Marta"
     t(`${et}: sei proposte in attesa, i conti fermi`, eq(await B.proposte(), PR) && (await B.totale()).includes('132,00'), await B.proposte());
     await B.tocca('main [data-a=proposta] >> nth=0', 300); t(`${et}: anche chi propone vede l'effetto`, (await eff(B))[0] === 'Totale spese 132,00a144,00' && (await corpo(B)).includes('In attesa di chi ha il link di modifica'), await eff(B)); await B.esc();
     await B.largo('proposte in attesa'); await B.foto('31-attesa');
-    const linkP = await B.link('[data-a=inviaProposte]'); t(`${et}: link breve`, linkP.includes('#p=') && linkP.length < linkV.length);
-
-    await A.apriLink(linkP);
-    t(`${et}: arrivano sei proposte, senza anteprima`, (await A.toast()) === '6 proposte ricevute' && eq(await A.proposte(), PR) && await A.fogli() === 0 && (await avv(A)) === 'Avvisi, 6 non letti', await A.toast());
-    await A.apriLink(linkP); t(`${et}: lo stesso link due volte non raddoppia`, (await A.toast()) === 'Proposte già ricevute' && (await A.proposte()).length === 6);
+    await tutti(B, A);
+    t(`${et}: arrivano sei proposte, da sole`, eq(await A.proposte(), PR) && await A.fogli() === 0 && (await avv(A)) === 'Avvisi, 6 non letti', await A.toast());
+    await tutti(B, A); t(`${et}: non si raddoppiano`, (await A.proposte()).length === 6 && (await B.proposte()).length === 6);
     await A.largo('proposte arrivate'); await A.foto('32-arrivate');
     await A.tocca('main [data-a=proposta]:has-text("Gelati")', 300);
     t(`${et}: impatto della spesa con la persona nuova`, eq(await eff(A), ['Totale spese 132,00a144,00', 'In cassa 30,00', 'Anna +18,00a+15,00', 'Luca +6,00a+3,00', 'Marta +6,00a+15,00', 'Gino 0,00a-3,00']) && (await corpo(A)).includes('Entra anche Gino'), JSON.stringify(await eff(A)));
@@ -309,15 +308,11 @@ function contiDoppi() { // due telefoni: stessa base, ognuno aggiunge "Marta"
     await A.p.waitForTimeout(120); await A.p.fill('[data-k=imp]', '37'); await A.tocca('[data-a=salvaMov]', 350); await A.tocca('main [data-a=mov]:has-text("Benzina")', 300); await A.tocca('.foglio [data-a=origine]', 300);
     t(`${et}: corretta dopo: la spunta resta e lo dice`, /Modificato dopo l'approvazione, oggi \d\d:\d\d/.test(await corpo(A)) && (await A.movimenti()).includes('Benzina 37,00 ✓'), await corpo(A)); await A.esc(); await A.esc();
 
-    // ---- 3. sicurezza: anteprima all'arrivo, proposte spente
-    const v1 = await manda(A, 'v'); await B.apriLink(v1);
-    t(`${et}: anteprima: totale, saldi, nuovi, modificati, conto`, await B.tit() === 'Cosa cambia' && (await eff(B))[0] === 'Totale spese 132,00a151,00' && await corpo(B).then(c => ['Nuovi 1', 'Modificati 1', 'Importo 30,00a37,00 €', 'Entra Gino', 'Entra Pia', '3 proposte approvate', '1 proposta rifiutata'].every(x => c.includes(x))), await corpo(B));
-    await B.largo('anteprima'); await B.foto('37-anteprima');
-    await B.tocca('.piede [data-a=chiudi]', 350); t(`${et}: rifiutando non cambia nulla`, (await B.totale()).includes('132,00') && (await B.proposte()).length === 6);
-    await B.apriLink(v1); await B.tocca('[data-a=accetta]', 400);
-    t(`${et}: accettando si aggiorna`, (await B.totale()).includes('151,00') && (await B.proposte()).length === 2 && (await B.toast()) === 'Conto aggiornato', await B.toast());
+    // ---- 3. tutto arriva da solo a chi partecipa
+    await tutti(A, B);
+    t(`${et}: si aggiorna da solo`, (await B.totale()).includes('151,00') && (await B.proposte()).length === 2 && await B.fogli() === 0, await B.totale());
     t(`${et}: la proposta rifiutata resta con la nota`, (await B.p.evaluate(() => document.querySelector('main .striscia.err span')?.textContent.replace(/\s+/g, ' '))) === 'Rifiutata da Anna: eliminazione di Caffè 12,00 € (Anna) - Era giusto');
-    await B.apriLink(v1); t(`${et}: un conto uguale non chiede nulla`, (await B.toast()) === 'Conto già aggiornato' && await B.fogli() === 0);
+    await B.apriLink(linkV); t(`${et}: riaprire il link non chiede nulla`, (await B.toast()) === 'Conto già aperto' && await B.fogli() === 0, await B.toast());
 
     // ---- 4. campanella: esiti e novità dagli altri, una volta sola
     await B.tocca('[data-a=avvisi]', 300);
@@ -326,42 +321,31 @@ function contiDoppi() { // due telefoni: stessa base, ognuno aggiunge "Marta"
     t(`${et}: tutti non letti`, await B.p.evaluate(() => document.querySelectorAll('.foglio .punto').length === document.querySelectorAll('.foglio .riga').length)); await B.largo('avvisi'); await B.foto('38-avvisi'); await B.esc();
     t(`${et}: aprendo l'elenco risultano letti`, (await avv(B)) === 'Avvisi');
     await L.tocca('[data-a=tab][data-v=mov]', 200); await L.veloce('Luca 20 taxi'); await L.tocca('[data-a=aggiungiVeloce]', 350);
-    const e1 = await manda(A, 'e'); await L.apriLink(e1); await L.tocca('[data-a=accetta]', 400);
+    await tutti(L, A);
     t(`${et}: due telefoni che modificano: le spese di Luca restano`, (await L.totale()).includes('171,00') && (await L.movimenti()).length === 3, await L.totale());
     t(`${et}: la campanella di Luca non ha le sue voci`, await L.p.evaluate(() => { document.querySelector('[data-a=avvisi]').click(); return true; }) && await L.p.waitForTimeout(300) === undefined && await L.p.evaluate(() => { const x = [...document.querySelectorAll('.foglio .lx')].map(e => e.textContent); return x.length > 4 && x.every(y => y.startsWith('Anna ')) && !x.some(y => y.includes('Taxi')); }), await corpo(L)); await L.esc();
-    const e2 = await manda(L, 'e'); await A.apriLink(e2); await A.tocca('[data-a=accetta]', 400);
     await A.tocca('[data-a=conti]', 300); t(`${et}: il punto dei non letti nell'elenco dei conti`, await A.p.evaluate(() => !!document.querySelector('.riga.due .t1 .punto'))); await A.tocca('[data-a=apri]:has-text("Montagna")', 300);
 
     // proposte spente
     await A.tocca('[data-a=contoMenu]', 300); await A.tocca('[data-a=togProp]', 250); await A.esc();
     t(`${et}: spente: quelle già arrivate restano da decidere`, (await A.proposte()).length === 2);
-    await B.tocca('[data-a=nuovoMov]', 300); await B.p.fill('[data-k=imp]', '5'); await B.p.fill('[data-k=desc]', 'Chewing gum'); await B.tocca('[data-a=salvaMov]', 350);
-    const lp2 = await B.link('[data-a=inviaProposte]'); await A.apriLink(lp2);
-    t(`${et}: spente: il link delle proposte resta fuori`, (await A.toast()) === 'Proposte spente: non sono entrate' && (await A.proposte()).length === 2, await A.toast());
-    await A.apriLink(await manda(B, 'v')); t(`${et}: spente: fuori anche dal link "partecipa"`, (await A.proposte()).length === 2 && await A.fogli() === 0);
-    await B.apriLink(await manda(A, 'v')); t(`${et}: l'anteprima dice che le proposte sono spente`, (await corpo(B)).includes('Proposte spente')); await B.tocca('[data-a=accetta]', 400);
-    t(`${et}: chi partecipa non propone più`, await B.p.evaluate(() => !document.querySelector('.fab') && !document.querySelector('[data-a=veloce]') && !document.querySelector('[data-a=inviaProposte]') && document.querySelector('main').textContent.includes('Le proposte sono spente')));
+    await B.tocca('[data-a=nuovoMov]', 300); await B.p.fill('[data-k=imp]', '5'); await B.p.fill('[data-k=desc]', 'Chewing gum'); await B.tocca('[data-a=salvaMov]', 350); await tutti(B, A);
+    t(`${et}: spente: quella nuova torna rifiutata`, (await A.proposte()).length === 2 && (await B.p.evaluate(() => [...document.querySelectorAll('main .striscia.err')].map(x => x.textContent).join())).includes('Proposte spente'), await A.proposte());
+    t(`${et}: chi partecipa non propone più`, await B.p.evaluate(() => !document.querySelector('.fab') && !document.querySelector('[data-a=veloce]') && document.querySelector('main').textContent.includes('Le proposte sono spente')));
     await B.tocca('main [data-a=mov]:has-text("Taxi")', 250); t(`${et}: toccando un movimento lo dice`, (await B.toast()) === 'Le proposte sono spente' && await B.fogli() === 0);
     await B.largo('proposte spente'); await B.foto('39-spente');
     await A.tocca('[data-a=contoMenu]', 300); await A.tocca('[data-a=togProp]', 250); await A.esc();
 
-    // ---- rinnova i link: Luca (modifica, con una spesa non inviata), Marta (partecipa), un vecchio link
-    const vecchioE = await manda(A, 'e'); await L.apriLink(vecchioE); if (await L.tit() === 'Cosa cambia') await L.tocca('[data-a=accetta]', 400);
-    await L.veloce('Luca 7 giornale'); await L.tocca('[data-a=aggiungiVeloce]', 350);
-    const M = await telefono(); await M.apriLink(vecchioE); await M.tocca('.foglio [data-a=me]:has-text("Pia")', 300); await M.veloce('Pia 3 acqua, Pia 4 mappa'); await M.tocca('[data-a=aggiungiVeloce]', 350); // Pia aveva la modifica e riceverà "partecipa"
-    await A.tocca('[data-a=contoMenu]', 300); await A.tocca('[data-a=rinnova]', 300); await A.largo('rinnova'); await A.foto('40-rinnova'); await A.tocca('[data-a=confOk]', 400);
-    t(`${et}: rinnovati: si apre Condividi`, await A.tit() === 'Condividi' && (await A.toast()).startsWith('Link rinnovati') && await A.p.evaluate(() => { const s = JSON.parse(localStorage.getItem('pari.v1')), c = Object.values(s.conti).find(x => x.nome === 'Montagna'); return c.ex.length === 1 && !s.conti[c.ex[0]] && !!s.me[c.id] && c.v === 3; }));
-    const nE = await A.link('[data-a=link][data-m=e]'), nV = await A.link('[data-a=link][data-m=v]'); await A.esc();
-    await A.apriLink(vecchioE); t(`${et}: il link vecchio non si unisce e non crea un doppione`, (await A.toast()) === 'Link vecchio: questo conto è stato rinnovato' && await A.p.evaluate(() => Object.values(JSON.parse(localStorage.getItem('pari.v1')).conti).filter(x => x.nome === 'Montagna').length === 1 && document.querySelector('.top h1').textContent === 'Montagna'), await A.toast());
-    await A.apriLink(lp2); t(`${et}: neanche le proposte da un link vecchio`, (await A.toast()) === 'Link vecchio: questo conto è stato rinnovato');
-    await L.apriLink(nE); t(`${et}: Luca vede che il conto è stato rinnovato`, await L.tit() === 'Cosa cambia' && (await corpo(L)).includes('sono stati rinnovati') && !(await L.p.$('.foglio .striscia.err'))); await L.tocca('[data-a=accetta]', 400);
-    t(`${et}: di modifica: la spesa non inviata resta, un conto solo, "Tu sei" passa`, (await L.movimenti()).some(x => x.startsWith('Giornale')) && !(await L.pillole()).includes('Partecipi') && await L.p.evaluate(() => { const s = JSON.parse(localStorage.getItem('pari.v1')); return Object.keys(s.conti).length === 1 && Object.keys(s.me).length === 1; }) && await L.p.evaluate(() => document.querySelector('[data-a=condividi]').classList.contains('dot')), await L.movimenti());
-    await M.apriLink(nV); const cm = await corpo(M);
-    t(`${et}: a chi aveva la modifica e riceve "partecipa" l'app dice cosa perde`, cm.includes('Perdi 2 modifiche non inviate') && cm.includes('non modifichi più'), cm); await M.largo('rinnovo partecipa'); await M.foto('41-perdi'); await M.tocca('[data-a=accetta]', 400);
-    t(`${et}: ora partecipa e la copia è quella nuova`, (await M.pillole()).includes('Partecipi') && !(await M.movimenti()).some(x => x.startsWith('Acqua')));
-    await B.apriLink(nV); await B.tocca('[data-a=accetta]', 400);
-    t(`${et}: Marta tiene le sue proposte in attesa e può rimandarle`, (await B.proposte()).some(x => x.startsWith('Chewing gum')) && await B.p.evaluate(() => document.querySelector('[data-a=inviaProposte]')?.classList.contains('acc')), await B.proposte());
-    await A.apriLink(await B.link('[data-a=inviaProposte]')); t(`${et}: e stavolta arrivano`, (await A.toast()) === '1 proposta ricevuta' && (await A.proposte()).length === 3, await A.toast());
+    // ---- rinnova i link: Luca (modifica, con una spesa fatta senza rete), Marta (partecipa), un link vecchio
+    await tutti(A, L); L.st.giu = true; await L.veloce('Luca 7 giornale'); await L.tocca('[data-a=aggiungiVeloce]', 350);
+    await A.tocca('[data-a=contoMenu]', 300); await A.tocca('[data-a=foglio][data-v=rinnova]', 300); await A.largo('rinnova'); await A.foto('40-rinnova'); await A.tocca('[data-a=rinnova][data-v=m]', 300); await A.tocca('[data-a=confOk]', 300); await A.p.waitForFunction(() => document.querySelector('.foglio:not(.via) #tf')?.textContent === 'Condividi');
+    t(`${et}: rinnovati: si apre Condividi`, (await A.toast()).toLowerCase().includes('rinnovat'), await A.toast()); await A.p.waitForTimeout(300); await A.esc(); while (await A.fogli()) await A.esc();
+    const nE = await manda(A, 'm'), nV = await manda(A, 'p'); t(`${et}: tutti e due nuovi`, nE !== linkE && nV !== linkV);
+    const M = await telefono(); await M.apriLink(linkE); t(`${et}: il link vecchio non si apre`, (await M.toast()).startsWith('Questo link è stato rinnovato') && await M.p.evaluate(() => !Object.keys(JSON.parse(localStorage.getItem('pari.v1') || '{"conti":{}}').conti).length), await M.toast()); while (await M.fogli()) await M.esc();
+    L.st.giu = false; await L.agg(); await B.agg(); t(`${et}: chi aveva i link vecchi lo legge e tiene la sua copia`, (await L.p.evaluate(() => document.querySelector('main .striscia').textContent)).includes('rinnovato') && (await L.movimenti()).some(x => x.startsWith('Giornale')) && (await B.p.evaluate(() => document.querySelector('main').textContent)).includes('rinnovato')); await L.largo('link rinnovato'); await L.foto('41-rinnovato');
+    await L.apriLink(nE); await tutti(L, A); t(`${et}: con il link nuovo la spesa fatta senza rete arriva, un conto solo`, (await A.totale()).includes('178,00') && (await L.totale()).includes('178,00') && await L.p.evaluate(() => { const s = JSON.parse(localStorage.getItem('pari.v1')); return Object.keys(s.conti).length === 1 && Object.keys(s.me).length === 1; }), await A.totale());
+    await B.apriLink(nV); await tutti(B, A); t(`${et}: Marta rientra`, (await B.totale()).includes('178,00') && !!(await B.p.$('.fab')), await B.totale());
+    await B.tocca('[data-a=nuovoMov]', 300); await B.p.fill('[data-k=imp]', '5'); await B.p.fill('[data-k=desc]', 'Mentine'); await B.tocca('[data-a=salvaMov]', 350); await tutti(B, A); t(`${et}: e le sue proposte arrivano`, (await A.proposte()).length === 3, await A.proposte());
 
     // chiusura: rifiuta le proposte in sospeso e lo dice
     await A.tocca('[data-a=tab][data-v=saldi]', 300); await A.tocca('[data-a=chiudiMovimenti]', 300);
@@ -369,9 +353,8 @@ function contiDoppi() { // due telefoni: stessa base, ognuno aggiunge "Marta"
     await A.tocca('[data-a=segna] >> nth=0', 350); await A.tocca('[data-a=tab][data-v=mov]', 250);
     t(`${et}: chiuso: nessuna proposta, e il pagamento non porta la spunta`, (await A.proposte()).length === 0 && await A.p.evaluate(() => { const r = [...document.querySelectorAll('main [data-a=mov]')].find(x => x.textContent.includes('Pareggio')); return !!r && !r.querySelector('svg.sp'); }));
     t(`${et}: la chiusura è nel Registro`, (await reg(A, 2))[1] === 'Ha chiuso i movimenti e rifiutato 3 proposte in sospeso');
-    await B.apriLink(await manda(A, 'v')); t(`${et}: a chi ha proposto tornano rifiutate`, (await corpo(B)).includes('3 proposte rifiutate') && (await corpo(B)).includes('Conto chiuso')); await B.tocca('[data-a=accetta]', 400);
+    await tutti(A, B);
     t(`${et}: con la nota "Conto chiuso"`, await B.p.evaluate(() => [...document.querySelectorAll('main .striscia.err')].filter(x => x.textContent.includes('Conto chiuso')).length === 3));
-    await B.apriLink('x#p=j' + b64u(JSON.stringify({ id: 'boh', prop: [] }))); 
     while (await A.p.$('[data-a=altri]')) await A.tocca('[data-a=altri]', 150);
     await A.tocca('main [data-a=mov]:has-text("Benzina")', 300); t(`${et}: a conto chiuso la provenienza si legge ancora`, await A.tit() === 'Proposta approvata'); await A.esc();
 
@@ -389,11 +372,8 @@ function contiDoppi() { // due telefoni: stessa base, ognuno aggiunge "Marta"
     await A.tocca('[data-a=contoMenu]', 300); await A.tocca('[data-a=togCassa]', 200); t(`${et}: la Cassa con movimenti resta accesa`, (await A.toast()).includes('resta accesa')); await A.esc();
     await A.tocca('[data-a=tab][data-v=saldi]', 300); await A.tocca('[data-a=estratto][data-id=cassa]', 300); t(`${et}: il foglio della Cassa`, (await A.p.evaluate(() => document.querySelector('.somma').textContent.replace(/\s+/g, ' ').trim())) === 'Versato+200,00Speso-96,00In cassa104,00 €'); await A.largo('foglio Cassa'); await A.esc();
 
-    // versioni
-    await B.apriLink('x#e=j' + b64u(JSON.stringify({ id: 'futuro1', v: 5, persone: [], mov: [] })));
-    t(`${et}: conto di una versione più nuova: "Aggiorna romana"`, (await B.toast()) === 'Aggiorna romana per aprire questo conto' && await B.p.evaluate(() => !JSON.parse(localStorage.getItem('pari.v1')).conti.futuro1));
-    await B.apriLink('x#p=j' + b64u(JSON.stringify({ id: 'nonho1', prop: [{ id: 'p1', tipo: 'elimina', rif: 'm1' }] }))); t(`${et}: proposte senza il conto`, (await B.toast()) === 'Sono solo proposte: apri prima il conto');
-    for (const [n, x] of [['Anna', A], ['Marta', B], ['Luca', L], ['Pia', M]]) { t(`${et}: nessun errore (${n})`, x.err.length === 0, x.err); await x.cx.close(); }
+    await M.apriLink('x#e=j' + b64u(JSON.stringify({ id: 'futuro1', v: 5, persone: [], mov: [] }))); t(`${et}: un link di una versione vecchia si dice`, (await M.toast()) === 'Link di una versione vecchia: chiedine uno nuovo', await M.toast());
+    for (const [n, x] of [['Anna', A], ['Marta', B], ['Luca', L], ['chi ha il link vecchio', M]]) { t(`${et}: nessun errore (${n})`, x.err.length === 0, x.err); await x.cx.close(); }
   }
   if (fa('casi')) { // ================= compatibilità: quello che la 0.3.2 ha salvato e condiviso si apre nella 0.5.0 senza perdere nulla =================
     const V032 = 'file://' + (process.argv[4] || require('path').join(__dirname, 'riferimento', 'romana-0.3.2.html'));
@@ -411,8 +391,6 @@ function contiDoppi() { // due telefoni: stessa base, ognuno aggiunge "Marta"
     await tocca(p0, '[data-a=nuovoMov]'); await p0.fill('[data-k=imp]', '33,30'); await p0.fill('[data-k=desc]', 'Taxi'); await tocca(p0, '[data-a=div][data-v=quote]', 100); await tocca(p0, '[data-a=peso][data-v="1"] >> nth=0', 100); await tocca(p0, '[data-a=salvaMov]', 350);
     await tocca(p0, '[data-a=tab][data-v=saldi]'); await tocca(p0, '[data-a=chiudiMovimenti]'); await tocca(p0, '[data-a=confOk]', 350); await tocca(p0, '[data-a=segna]', 350);
     const prima = await leggi(p0), dati = await p0.evaluate(() => localStorage.getItem('pari.v1'));
-    const link = async (m) => { await tocca(p0, '[data-a=condividi]'); await tocca(p0, `[data-a=link][data-m=${m}]`); const u = await p0.evaluate(() => window.__sh.url); await p0.keyboard.press('Escape'); await p0.waitForTimeout(300); return u; };
-    const linkE = await link('e'), linkV = await link('v');
     t('compatibilità: la 0.3.2 di confronto è proprio la 0.3.2', await p0.evaluate(() => !document.querySelector('[data-a=avvisi]')) && prima.mov.length === 8 && prima.reg.length >= 6, JSON.stringify([prima.mov.length, prima.reg.length]));
     // 1) stesso telefono: i dati salvati dalla 0.3.2, letti dalla 0.5.0
     const a = await nuovo(FILE); await a.p.evaluate((d) => localStorage.setItem('pari.v1', d), dati); await a.p.reload(); await a.p.waitForTimeout(400);
@@ -421,16 +399,8 @@ function contiDoppi() { // due telefoni: stessa base, ognuno aggiunge "Marta"
     t('compatibilità: nessun ruolo, nessuna Cassa e nessuna spunta acquistati', await a.p.evaluate(() => { const c = Object.values(JSON.parse(localStorage.getItem('pari.v1')).conti)[0]; return !document.querySelector('.hero .pill:not(.acc):not(.ok)') && !document.querySelector('svg.sp') && !document.querySelector('[data-a=avvisi]') && !c.persone.some(p => p.id === 'cassa') && !c.prop && !c.ex && !c.noprop && !c.mov.some(m => m.pr); }));
     await tocca(a.p, '[data-a=tab][data-v=saldi]'); await tocca(a.p, '[data-a=segna]', 350);
     t('compatibilità: il conto della 0.3.2 si continua a usare e resta alla versione 1', await a.p.evaluate(() => document.querySelectorAll('.riga.fatto').length === 2 && Object.values(JSON.parse(localStorage.getItem('pari.v1')).conti)[0].v === 1));
-    // 2) link di modifica e 3) link di sola lettura creati dalla 0.3.2
-    const b = await nuovo(FILE); await b.p.evaluate((u) => { location.hash = u.split('#')[1]; }, linkE); await b.p.waitForTimeout(450);
-    if (await b.p.evaluate(() => document.querySelector('.foglio:not(.via) #tf')?.textContent) === 'Chi sei?') { await b.p.keyboard.press('Escape'); await b.p.waitForTimeout(300); }
-    t('compatibilità: link di modifica della 0.3.2, tutto uguale', eq(await leggi(b.p), prima) && await b.p.evaluate(() => !!document.querySelector('[data-a=riapri]')));
-    const c = await nuovo(FILE); await c.p.evaluate((u) => { location.hash = u.split('#')[1]; }, linkV); await c.p.waitForTimeout(450);
-    const vis = await leggi(c.p);
-    t('compatibilità: link di sola lettura della 0.3.2, stessi conti', vis.tot === prima.tot && eq(vis.reg, prima.reg) && vis.mov.length === prima.mov.length && vis.sal.length === prima.sal.length);
-    t('compatibilità: il vecchio link di sola lettura si apre come "partecipa"', await c.p.evaluate(() => { document.querySelector('[data-a=tab][data-v=mov]').click(); return true; }) && await c.p.waitForTimeout(250) === undefined && await c.p.evaluate(() => [...document.querySelectorAll('.hero .pill')].some(x => x.textContent.trim() === 'Partecipi')));
-    t('compatibilità: nessun errore', !v0.err.length && !a.err.length && !b.err.length && !c.err.length, JSON.stringify([v0.err, a.err, b.err, c.err]));
-    for (const x of [v0, a, b, c]) await x.cx.close();
+    t('compatibilità: nessun errore', !v0.err.length && !a.err.length, JSON.stringify([v0.err, a.err]));
+    for (const x of [v0, a]) await x.cx.close();
   }
   if (fa('casi')) { // ================= 0.5.0, casi a parte (una misura sola): chi partecipa ritira e a conto chiuso non propone; Cassa in rosso; file, cestino e chi non ha detto chi è =================
     const cx = await br.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' }); const p = await cx.newPage(); const err = []; p.on('pageerror', e => err.push(e.message));
@@ -438,7 +408,7 @@ function contiDoppi() { // due telefoni: stessa base, ognuno aggiunge "Marta"
     const metti = (stato) => p.evaluate((stato) => {
       const c = P.nuovoConto('Mare', '€', [{ id: 'a1', nome: 'Anna' }, { id: 'm1', nome: 'Marta' }]); c.stato = stato;
       c.mov.push({ id: 's1', c: 5, u: 5, tipo: 'spesa', imp: 3000, da: 'a1', per: ['a1', 'm1'], div: 'uguale', quote: null, desc: 'Cena', data: '2026-12-22' });
-      localStorage.setItem('pari.v1', JSON.stringify({ conti: { [c.id]: c }, me: { [c.id]: 'm1' }, ro: { [c.id]: true }, ultimo: c.id, imp: { tema: 'chiaro', splash: false, info: true } }));
+      localStorage.setItem('pari.v1', JSON.stringify({ conti: { [c.id]: c }, me: { [c.id]: 'm1' }, rete: { [c.id]: { cod: 'c'.repeat(22), kc: 'k'.repeat(43), kp: 'p'.repeat(22), ver: 1, np: 0, h: '' } }, ultimo: c.id, imp: { tema: 'chiaro', splash: false, info: true } }));
     }, stato).then(() => p.reload()).then(() => p.waitForTimeout(350));
     const tocca = async (sel, ms = 300) => { await p.click(sel); await p.waitForTimeout(ms); }, toast = () => p.evaluate(() => document.querySelector('.toast span')?.textContent || '');
     const prop = () => p.evaluate(() => [...document.querySelectorAll('main [data-a=proposta]')].map(r => r.querySelector('.t1').textContent.replace(/\s+/g, ' ').trim() + ' ' + r.querySelector('.am').textContent));
@@ -480,18 +450,16 @@ function contiDoppi() { // due telefoni: stessa base, ognuno aggiunge "Marta"
     }); await p.reload(); await p.waitForTimeout(350);
     await tocca('main [data-a=proposta]'); await tocca('[data-a=approva]', 350); await tocca('main [data-a=mov]'); await tocca('.foglio [data-a=origine]');
     t('senza "Tu sei": si approva lo stesso, la "i" dice "Qualcuno"', await p.evaluate(() => { const x = document.querySelector('.foglio .eff').textContent.replace(/\s+/g, ' '); return /Proposta da ?Marta/.test(x) && /Approvata da ?Qualcuno/.test(x); })); await p.keyboard.press('Escape'); await p.waitForTimeout(300); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
-    // file: un conto solo ha l'anteprima, un backup si unisce e salta i conti rinnovati
-    const importa = async (o) => { const [fc] = await Promise.all([p.waitForEvent('filechooser'), (async () => { await tocca('[data-a=conti]'); await tocca('[data-a=imp]'); await p.click('[data-a=importa]'); })()]); await fc.setFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ app: 'romana', v: 1, ...o })) }); await p.waitForTimeout(450); };
+    // file: un conto solo ha l'anteprima, un backup si unisce
+    const importa = async (o) => { const [fc] = await Promise.all([p.waitForEvent('filechooser'), (async () => { if (await p.$('[data-a=conti]')) await tocca('[data-a=conti]'); await tocca('[data-a=imp]'); await p.click('[data-a=importa]'); })()]); await fc.setFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ app: 'romana', v: 1, ...o })) }); await p.waitForTimeout(450); };
     const agg = JSON.parse(JSON.stringify(dati.d)); agg.nome = 'Altro 2'; agg.uf.nome = Date.now() + 5; await importa({ conti: [agg] });
     t('file con un conto: prima l\'anteprima', await p.evaluate(() => document.querySelector('#tf').textContent === 'Cosa cambia' && document.querySelector('.nov').textContent.replace(/\s+/g, '').includes('Nome:AltroaAltro2'))); await tocca('[data-a=accetta]', 400);
     if (await p.evaluate(() => document.querySelector('.foglio:not(.via) #tf')?.textContent) === 'Chi sei?') { await p.keyboard.press('Escape'); await p.waitForTimeout(300); }
     t('file accettato', await p.evaluate(() => document.querySelector('.top h1').textContent) === 'Altro 2');
-    await tocca('[data-a=contoMenu]'); await tocca('[data-a=rinnova]'); await tocca('[data-a=confOk]', 400); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
-    await importa({ conti: [dati.c, dati.d] }); t('backup vecchio: il conto rinnovato non si raddoppia', await p.evaluate(() => Object.values(JSON.parse(localStorage.getItem('pari.v1')).conti).map(c => c.nome).sort().join() === 'Altro 2,Senza nome'));
-    // cestino: un conto rinnovato e buttato riconosce il link vecchio; lo stesso conto torna dal cestino
+    await importa({ conti: [dati.c, dati.d] }); t('backup vecchio: si unisce, senza doppioni', await p.evaluate(() => Object.values(JSON.parse(localStorage.getItem('pari.v1')).conti).map(c => c.nome).sort().join() === 'Altro 2,Senza nome'));
+    // cestino: lo stesso conto torna da un file
     await tocca('[data-a=menuC]:right-of(:text("Altro 2")) >> nth=0'); await tocca('[data-a=elimConto]'); await tocca('[data-a=confOk]', 350);
-    await p.evaluate((d) => { location.hash = 'e=j' + btoa(unescape(encodeURIComponent(JSON.stringify(d)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }, dati.d); await p.waitForTimeout(400);
-    t('cestino: un link vecchio non riapre un doppione', (await toast()) === 'Link vecchio: questo conto è stato rinnovato');
+    await importa({ conti: [dati.d] }); t('cestino: riaprendo il file il conto torna, uno solo e aggiornato', await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('pari.v1')); return Object.values(S.conti).map(c => c.nome).sort().join() === 'Altro 2,Senza nome' && !Object.keys(S.cestino || {}).length; }));
     t('casi a parte: nessun errore', err.length === 0, err); await cx.close();
   }
   // senza animazioni: "riduci movimento"
