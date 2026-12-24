@@ -1,10 +1,10 @@
 # romana - accordo su dati e servizio
 
-Disegno comune del punto 13 di `romana-progetto-0.6.md`: il formato dei dati (in uso dalla 0.6.0) e le richieste al servizio (in uso dalla 0.7.0), con le aggiunte fino alla 0.9.0. Chi cambia una di queste cose cambia prima questo documento.
+Disegno comune del punto 13 di `romana-progetto-0.6.md`: il formato dei dati (in uso dalla 0.6.0) e le richieste al servizio (in uso dalla 0.7.0), con le aggiunte fino alla 0.10.0. Chi cambia una di queste cose cambia prima questo documento.
 
 ## Dati
 
-1. **Versione**: 5 se un movimento o una proposta ha una categoria della casa scelta a mano (`cat` fra `affitto`, `condominio`, `bollette`, `luce`, `gas`, `acqua`, `internet`, `pulizie`, `riparazioni`, `arredo`, `tasse`, `abbonamenti`), perché le app prima della 0.9.0 la butterebbero. Se l'app la riconosce da sola dalla descrizione non si scrive, e la versione non cambia. 4 se il conto ha un cambio, un movimento in un'altra valuta, o un pagamento segnato da chi partecipa. Altrimenti resta 3, 2 o 1 come nella 0.5. Un'app che conosce solo la 3 rifiuta la 4 con "Aggiorna romana".
+1. **Versione**: 6 (dalla 0.10.0) se il conto ha ricorrenti automatiche, o una proposta con i mesi coperti. 5 se un movimento o una proposta ha una categoria della casa scelta a mano (`cat` fra `affitto`, `condominio`, `bollette`, `luce`, `gas`, `acqua`, `internet`, `pulizie`, `riparazioni`, `arredo`, `tasse`, `abbonamenti`), perché le app prima della 0.9.0 la butterebbero. Se l'app la riconosce da sola dalla descrizione non si scrive, e la versione non cambia. 4 se il conto ha un cambio, un movimento in un'altra valuta, o un pagamento segnato da chi partecipa. Altrimenti resta 3, 2 o 1 come nella 0.5. Un'app che conosce solo la 3 rifiuta la 4 con "Aggiorna romana".
 2. **Importi**: sempre in centesimi interi, nella valuta in cui sono stati scritti. Chi scrive può arrivare a 1.000.000.000,00 nella valuta del conto; in lettura si accetta fino a 1.000.000.000.000,00, oltre si rifiuta.
 3. **Valuta del conto**: `valuta`, "€" oppure una sigla (`USD`, `GBP`, `CHF`, o quella scritta a mano, massimo 8 caratteri). Vale per saldi, pareggio, Cassa, arrotondamento.
 4. **Valuta del movimento**: `val`, presente solo se diversa da quella del conto. `imp` e `quote` sono allora in quella valuta.
@@ -22,6 +22,10 @@ Disegno comune del punto 13 di `romana-progetto-0.6.md`: il formato dei dati (in
     - **Quante** (dalla 0.9.0): nel conto entrano al massimo 300 proposte in attesa e 150.000 caratteri; le altre restano nella cassetta del servizio e entrano quando si libera posto. Di quelle decise restano le 500 più recenti; a pari ora decide l'`id`, così ogni telefono tiene le stesse. Oltre 100.000 caratteri le rifiutate diventano un segno senza contenuto, come le ritirate. La sola potatura non fa partire un salvataggio. Prima della 0.9.0 il massimo era 1.000 in tutto.
     - **Segno del telefono** (dalla 0.9.0): `fk` nella proposta è l'inizio (32 cifre esadecimali) dell'impronta SHA-256 di un segreto che resta sul telefono di chi l'ha mandata. Una proposta in attesa con `fk` si cambia o si ritira solo mandando lo stesso segreto. `fk` lo scrive chi modifica quando la riceve; quello scritto da chi propone si butta. Se una copia passata dalla 0.8.1 lo ha perso, l'unione lo rimette.
     - **Rimandi** (dalla 0.9.0): una proposta consegnata che non compare nel conto si rimanda al massimo 5 volte. Un ritiro che non risulta si rimanda, se il segno è il proprio.
+    - **Mesi coperti** (dalla 0.10.0): `cp: { da: 'aaaa-mm', n }` nel movimento, `n` da 1 a 24. Serve solo all'Analisi. Da solo non alza la versione: la 0.9.0 lo conserva. In una proposta di modifica `null` vuol dire toglierlo.
+    - **Ricorrenti** (dalla 0.10.0): `ric: [{ id, c, u, ogni, dal, g, m, cp, ferma, del }]`. `ogni` è 1, 2, 3, 4, 6 o 12 mesi; `dal` la prima data da inserire; `g` il giorno del mese, accorciato nei mesi più brevi; `m` il movimento da ripetere, senza data; `cp: { n, s }` i mesi coperti e di quanto il primo è spostato dal mese della data. Nell'unione vince `u` più recente. Senza ricorrenti il campo non c'è.
+    - **Movimenti nati da una ricorrente**: `id` è `rc-` seguito dall'`id` della regola e da anno e mese, `rc` è la regola. `id`, ore e voce del Registro si ricavano da regola e data, quindi due telefoni scrivono la stessa cosa. Un movimento eliminato resta come segno e non rinasce.
+    - **Registro a codici** (dalla 0.10.0): una voce ha `k` (codice, massimo 20 caratteri) e `v` (valori, massimo 6.000 caratteri) accanto a `x`, la frase italiana. Se `k` è sconosciuto o `v` non basta, si mostra `x`. Le voci delle ricorrenti hanno `k: 'auto'` e autore `romana`.
 
 ## Richieste al servizio
 
@@ -30,7 +34,7 @@ Disegno comune del punto 13 di `romana-progetto-0.6.md`: il formato dei dati (in
 15. **Contenuto**: `{ kp, c: conto }` in JSON compresso e cifrato con AES-GCM a 256 bit, un vettore iniziale nuovo a ogni salvataggio. Dato associato: `cod` per il conto, `cod/id` per una proposta, `cod/f/id` per una foto.
 16. **Versione sul servizio**: `ver` nasce dall'ora in millisecondi e cresce di uno a ogni salvataggio. Così un conto tolto e rimesso non può sembrare quello di prima a un telefono rimasto indietro.
 17. **Cassetta**: le proposte aspettano fuori dal conto finché passa un telefono che può modificare; lui le unisce e, salvando, dice quali ha preso (`prese`, coppie `[id, n]`). `np` cresce a ogni proposta arrivata.
-    - **Contenuto di una proposta**: `{ v, p, s }`. `v` è 5 se la proposta ha una categoria della casa scelta a mano, altrimenti 4. `s` (dalla 0.9.0) è il segreto del telefono: lo legge solo chi modifica, perché la cassetta è chiusa a chi partecipa. Un'app 0.8.1 ignora `s`. Di quelle con `v` più nuova se ne lasciano in cassetta al massimo 50.
+    - **Contenuto di una proposta**: `{ v, p, s }`. `v` è 6 se la proposta ha i mesi coperti, 5 se ha una categoria della casa scelta a mano, altrimenti 4. `s` (dalla 0.9.0) è il segreto del telefono: lo legge solo chi modifica, perché la cassetta è chiusa a chi partecipa. Un'app 0.8.1 ignora `s`. Di quelle con `v` più nuova se ne lasciano in cassetta al massimo 50.
     - **Proposte rimaste fuori**: chi modifica non le mette in `prese` e tiene `np` a -1, così al giro dopo riguarda la cassetta.
 
 | Richiesta | Chiave | Manda | Riceve |
